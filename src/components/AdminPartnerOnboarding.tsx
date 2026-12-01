@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -15,33 +15,27 @@ import { isValidPhone, normalizePhone } from "@/lib/clientAuth";
 type PartnerRole = "business" | "fleet" | "driver";
 type ProvisionResult = { ok?: boolean; invited?: boolean };
 
-export const AdminPartnerOnboarding = ({ adminId, onSaved }: { adminId: string; onSaved: () => void }) => {
+export const AdminPartnerOnboarding = ({ onSaved }: { onSaved: () => void }) => {
   const { t } = useTranslation();
   const [role, setRole] = useState<PartnerRole>("business");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
-  const [fleetId, setFleetId] = useState("independent");
+  const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const fleets = useQuery({
-    queryKey: ["admin-partner-fleets", adminId],
-    enabled: role === "driver",
-    queryFn: async () => {
-      const { data, error } = await supabase.from("fleets").select("id, name").order("name");
-      if (error) throw error;
-      return data;
-    },
-  });
+  const needsPassword = role !== "business";
+  const ready = !!name.trim() && isValidPhone(phone) && !!email.trim()
+    && (!needsPassword || (password.trim().length >= 8 && new TextEncoder().encode(password).length <= 72));
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (submitting || !name.trim() || !isValidPhone(phone) || !email.trim()) return;
+    if (submitting || !ready) return;
     setSubmitting(true);
     try {
       const number = normalizePhone(phone);
       const { data, error } = await supabase.functions.invoke<ProvisionResult>("admin-provision-partner", {
         body: { role, name: name.trim(), phone: number, email: email.trim(),
-          fleetId: role === "driver" && fleetId !== "independent" ? fleetId : null },
+          ...(needsPassword ? { password } : {}) },
       });
       if (error) {
         const response = "context" in error ? error.context : undefined;
@@ -54,7 +48,7 @@ export const AdminPartnerOnboarding = ({ adminId, onSaved }: { adminId: string; 
       setName("");
       setPhone("");
       setEmail("");
-      void fleets.refetch();
+      setPassword("");
       onSaved();
     } catch {
       toast.error(t("admin.partnerCreateError"));
@@ -70,12 +64,12 @@ export const AdminPartnerOnboarding = ({ adminId, onSaved }: { adminId: string; 
           <fieldset disabled={submitting} className="space-y-4">
             <div className="space-y-1">
               <Label htmlFor="partner-role">{t("admin.partnerType")}</Label>
-              <Select value={role} onValueChange={(value) => setRole(value as PartnerRole)} disabled={submitting}>
+              <Select value={role} onValueChange={(value) => { setRole(value as PartnerRole); setPassword(""); }} disabled={submitting}>
                 <SelectTrigger id="partner-role"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="business">{t("admin.restaurants")}</SelectItem>
                   <SelectItem value="fleet">{t("admin.notifFleets")}</SelectItem>
-                  <SelectItem value="driver">{t("admin.notifDrivers")}</SelectItem>
+                  <SelectItem value="driver">{t("auth.independentDriver")}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -91,24 +85,19 @@ export const AdminPartnerOnboarding = ({ adminId, onSaved }: { adminId: string; 
               <Label htmlFor="partner-email">{t("auth.email")}</Label>
               <Input id="partner-email" type="email" required maxLength={254} value={email}
                 onChange={(e) => setEmail(e.target.value)} />
-              <p className="text-sm text-muted-foreground">{t("admin.partnerEmailHint")}</p>
+              {!needsPassword && <p className="text-sm text-muted-foreground">{t("admin.partnerEmailHint")}</p>}
             </div>
-            {role === "driver" && (
+            {needsPassword && (
               <div className="space-y-1">
-                <Label htmlFor="partner-fleet">{t("admin.notifFleets")}</Label>
-                <Select value={fleetId} onValueChange={setFleetId} disabled={submitting}>
-                  <SelectTrigger id="partner-fleet"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="independent">{t("auth.independentDriver")}</SelectItem>
-                    {(fleets.data ?? []).map((fleet) => <SelectItem key={fleet.id} value={fleet.id}>{fleet.name}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-                {fleets.isError && (
-                  <Button type="button" size="sm" variant="link" onClick={() => void fleets.refetch()}>{t("common.tryAgain")}</Button>
-                )}
+                <Label htmlFor="partner-password">{t("auth.password")}</Label>
+                <Input id="partner-password" type="password" autoComplete="new-password" required
+                  minLength={8} maxLength={72} value={password} onChange={(e) => setPassword(e.target.value)} />
+                <Link to="/login?mode=email" target="_blank" rel="noopener noreferrer" className="text-sm text-primary underline">
+                  {t("auth.loginTab")} · {t("auth.email")}
+                </Link>
               </div>
             )}
-            <Button type="submit" className="min-h-11" disabled={submitting || !name.trim() || !isValidPhone(phone) || !email.trim()}>
+            <Button type="submit" className="min-h-11" disabled={submitting || !ready}>
               {submitting ? t("common.saving") : t("admin.addPartner")}
             </Button>
           </fieldset>

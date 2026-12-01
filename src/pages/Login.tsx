@@ -38,7 +38,7 @@ const Login = () => {
   const [mode, setMode] = useState<AuthMode>(() => {
     const m = searchParams.get("mode");
     if (m === "cliente" || m === "motorista" || m === "equipa") return "client";
-    if (m === "restaurante" || m === "profissional" || m === "email") return "professional";
+    if (m === "restaurante" || m === "profissional" || m === "email" || m === "frota") return "professional";
     return "choose";
   });
   const [tab, setTab] = useState<"login" | "signup">(

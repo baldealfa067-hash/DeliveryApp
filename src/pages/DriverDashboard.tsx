@@ -189,7 +189,7 @@ const DriverDashboard = () => {
         <main className="max-w-2xl mx-auto px-4 py-6 flex flex-col items-center justify-center min-h-[60vh] text-center">
           <Navigation className="h-12 w-12 text-muted-foreground/40 mb-4" />
           <h1 className="text-xl font-bold mb-2">{t("driverDashboard.registerTitle")}</h1>
-          <Button onClick={() => navigate("/login?mode=cliente")}>{t("auth.loginTab")}</Button>
+          <Button onClick={() => navigate("/login")}>{t("auth.loginTab")}</Button>
         </main>
       </div>
     );

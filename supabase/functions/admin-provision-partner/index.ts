@@ -20,7 +20,7 @@ Deno.serve(async (request) => {
   if (!authorization?.startsWith("Bearer ")) return json({ error: "Sem sessão" }, 401);
 
   try {
-    const { email: rawEmail, phone, name, role, fleetId } = (await request.json()) ?? {};
+    const { email: rawEmail, phone, name, role, fleetId, password } = (await request.json()) ?? {};
     const email = typeof rawEmail === "string" ? rawEmail.trim().toLowerCase() : "";
     if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.endsWith("@deliveryapp.gw")
       || typeof phone !== "string" || !/^[1-9][0-9]{6,8}$/.test(phone)
@@ -34,6 +34,51 @@ Deno.serve(async (request) => {
       headers: { Authorization: authorization, apikey: anonKey, "Content-Type": "application/json" },
       body: JSON.stringify({ p_email: email, p_phone: phone, p_name: name, p_role: role, p_fleet_id: fleetId ?? null }),
     });
+
+    if (role !== "business") {
+      if (fleetId != null || typeof password !== "string" || password.trim().length < 8
+        || new TextEncoder().encode(password).length > 72) {
+        return json({ error: "Usa uma palavra-passe com pelo menos 8 caracteres e até 72 bytes." }, 400);
+      }
+
+      const caller = await fetch(`${url}/auth/v1/user`, { headers: { Authorization: authorization, apikey: anonKey } });
+      if (!caller.ok) return json({ error: "Sem sessão" }, 401);
+      const { id: callerId } = await caller.json();
+      const serviceHeaders = { Authorization: `Bearer ${serviceKey}`, apikey: serviceKey, "Content-Type": "application/json" };
+      const roleQuery = new URLSearchParams({ select: "role", user_id: `eq.${callerId}`, role: "eq.admin", limit: "1" });
+      const membership = await fetch(`${url}/rest/v1/user_roles?${roleQuery}`, { headers: serviceHeaders });
+      if (!membership.ok) return json({ error: "Não foi possível verificar a sessão de administrador" }, 502);
+      if (!(await membership.json()).length) return json({ error: "Sem permissão de administrador" }, 403);
+
+      const created = await fetch(`${url}/auth/v1/admin/users`, {
+        method: "POST",
+        headers: serviceHeaders,
+        body: JSON.stringify({ email, password, email_confirm: true, user_metadata: { name: name.trim() } }),
+      });
+      const account = await created.json().catch(() => null);
+      if (!created.ok) {
+        const code = account?.error_code ?? account?.code;
+        if (code === "email_exists" || code === "user_already_exists") {
+          return json({ error: "Já existe uma conta com este e-mail. Usa a recuperação de palavra-passe para essa conta." }, 409);
+        }
+        if (code === "weak_password") return json({ error: "Escolhe uma palavra-passe mais forte." }, 400);
+        return json({ error: "O Supabase não conseguiu criar a conta. Verifique os dados." }, 502);
+      }
+      if (!account?.id) return json({ error: "Não foi possível confirmar a criação da conta." }, 502);
+
+      const result = await provision();
+      const partnerId = await result.json().catch(() => null);
+      if (!result.ok || partnerId !== account.id) {
+        if (result.status >= 400 && result.status < 500) {
+          const removed = await fetch(`${url}/auth/v1/admin/users/${encodeURIComponent(account.id)}`, {
+            method: "DELETE", headers: serviceHeaders,
+          });
+          if (removed.ok) return json({ error: partnerId?.message ?? "Não foi possível ativar o parceiro." }, result.status);
+        }
+        return json({ error: "Não foi possível confirmar a ativação. Verifique a conta antes de repetir." }, 502);
+      }
+      return json({ ok: true, invited: false });
+    }
 
     // This call verifies the administrator before the service key is used.
     let result = await provision();

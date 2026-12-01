@@ -1246,7 +1246,7 @@ const AdminDashboard = () => {
           {menu === "onboarding" && user && (
             <section className="space-y-4">
               <h1 className="text-2xl font-bold">{t("admin.addPartner")}</h1>
-              <AdminPartnerOnboarding adminId={user.id} onSaved={() => void loadAll()} />
+              <AdminPartnerOnboarding onSaved={() => void loadAll()} />
             </section>
           )}
 
