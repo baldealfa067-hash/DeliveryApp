@@ -1,3 +1,4 @@
+import { RestaurantCashier } from "@/components/RestaurantCashier";
 import { useRestaurantTeamAccess } from "@/hooks/useRestaurantTeamAccess";
 import { RestaurantTeam } from "@/components/RestaurantTeam";
 import { useEffect, useRef, useState } from "react";
@@ -69,6 +70,7 @@ const BusinessDashboard = () => {
   const commissionAccess = owner || staffPermissions.includes("commission");
   const tabs = [
     ["pedidos", ShoppingCart, "businessDashboard.ordersManagement", ordersAccess],
+    ["caixa", DollarSign, "cashier.tab", ordersAccess],
     ["vendas", TrendingUp, "businessDashboard.salesTab", financeAccess],
     ["conta", DollarSign, "businessDashboard.accountTab", financeAccess],
     ["comissoes", DollarSign, "restaurantTeam.commission", commissionAccess],
@@ -287,6 +289,10 @@ const BusinessDashboard = () => {
                   && Math.abs(profile.lat) <= 90 && Math.abs(profile.lng) <= 180}
               />
               <OrderManagement businessId={profile.id} canCancel={owner} />
+            </TabsContent>}
+
+            {ordersAccess && user && <TabsContent value="caixa" className="mt-0">
+              <RestaurantCashier businessId={profile.id} userId={user.id} />
             </TabsContent>}
 
             {financeAccess && <TabsContent value="vendas" className="mt-0 space-y-4">

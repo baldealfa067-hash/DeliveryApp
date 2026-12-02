@@ -1,0 +1,101 @@
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { supabase } from "@/integrations/supabase/client";
+import { formatCFA } from "@/lib/format";
+import type { Database } from "@/integrations/supabase/types";
+
+type CashierDay = Database["public"]["Functions"]["get_restaurant_cashier_day"]["Returns"][number];
+
+const todayInBissau = () => new Intl.DateTimeFormat("sv-SE", {
+  timeZone: "Africa/Bissau", year: "numeric", month: "2-digit", day: "2-digit",
+}).format(new Date());
+
+export function RestaurantCashier({ businessId, userId }: { businessId: string; userId: string }) {
+  const { t } = useTranslation();
+  const [day, setDay] = useState(todayInBissau);
+  const report = useQuery({
+    queryKey: ["restaurant-cashier", businessId, userId, day],
+    enabled: !!day,
+    refetchInterval: 15000,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("get_restaurant_cashier_day", {
+        p_business_id: businessId, p_day: day,
+      }).single();
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  return (
+    <section className="space-y-3 rounded-lg border bg-card p-4">
+      <h2 className="font-semibold">{t("cashier.daily")}</h2>
+      <p className="text-sm text-muted-foreground">{t("cashier.myPayments")}</p>
+      <label className="block space-y-1 text-sm">
+        <span>{t("cashier.day")}</span>
+        <Input type="date" max={todayInBissau()} value={day} onChange={(event) => setDay(event.target.value)} />
+      </label>
+      {report.isError && <p role="alert" className="text-sm">{t("cashier.loadFailed")}</p>}
+      {report.data && <CountForm key={`${userId}-${day}`} businessId={businessId} day={day} summary={report.data} />}
+    </section>
+  );
+}
+
+function CountForm({ businessId, day, summary }: { businessId: string; day: string; summary: CashierDay }) {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const [cash, setCash] = useState(summary.counted_cash?.toString() ?? "");
+  const [orange, setOrange] = useState(summary.counted_orange?.toString() ?? "");
+  const save = useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase.rpc("save_restaurant_cashier_count", {
+        p_business_id: businessId, p_day: day, p_cash: Number(cash), p_orange: Number(orange),
+      });
+      if (error) throw error;
+    },
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ["restaurant-cashier", businessId] });
+      toast.success(t("cashier.countSaved"));
+    },
+    onError: (error) => toast.error(error.message),
+  });
+  const inputs = [
+    { method: "cash", value: cash, setValue: setCash, expected: summary.cash },
+    { method: "orange_money", value: orange, setValue: setOrange, expected: summary.orange },
+  ];
+  const countsMatch = summary.counted_cash !== null && summary.counted_orange !== null
+    && Number(cash) === summary.counted_cash && Number(orange) === summary.counted_orange
+    && summary.expected_cash === summary.cash && summary.expected_orange === summary.orange
+    && summary.expected_sales === summary.sale_count;
+  return (
+    <div className="space-y-3 text-sm">
+      <p className="font-medium">{t("cashier.saleCount", { count: summary.sale_count })} · {formatCFA(summary.cash + summary.orange)}</p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {inputs.map(({ method, value, setValue, expected }) => {
+          const difference = Number(value) - expected;
+          return (
+            <div key={method} className="space-y-2 rounded-lg border p-3">
+              <p className="font-medium">{t(`cashier.${method}`)} · {formatCFA(expected)}</p>
+              <label className="block space-y-1">
+                <span>{t("cashier.counted", { method: t(`cashier.${method}`) })}</span>
+                <Input inputMode="numeric" maxLength={9} value={value} disabled={save.isPending}
+                  onChange={(event) => setValue(event.target.value.replace(/\D/g, ""))} />
+              </label>
+              {value !== "" && <p aria-live="polite">
+                {difference === 0 ? t("cashier.balanced")
+                  : t(difference < 0 ? "cashier.short" : "cashier.over", { amount: formatCFA(Math.abs(difference)) })}
+              </p>}
+            </div>
+          );
+        })}
+      </div>
+      {countsMatch && <p>{t("cashier.countSaved")}</p>}
+      <Button type="button" disabled={countsMatch || !cash || !orange || save.isPending} onClick={() => save.mutate()}>
+        {t("cashier.saveCount")}
+      </Button>
+    </div>
+  );
+}

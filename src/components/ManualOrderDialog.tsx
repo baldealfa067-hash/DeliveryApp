@@ -118,7 +118,7 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
   };
 
   const criar = useMutation({
-    mutationFn: async (concluir: boolean) => {
+    mutationFn: async () => {
       if (mesaInvalida) throw new Error(t("manualOrder.tableRequired"));
       const itens = Object.entries(quantidades).flatMap(([menu_item_id, qty]) => {
         const freeQty = ofertas[menu_item_id] ?? 0;
@@ -140,7 +140,7 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
         p_customer_phone: telefone || null,
         p_bairro: modo === "entrega" ? bairro || null : null,
         p_address: modo === "entrega" ? morada || null : null,
-        p_concluir: concluir,
+        p_concluir: false,
         ...(modo === "comer_no_local" ? { p_table_number: numeroMesa } : {}),
         ...(modo === "entrega" && precoEntrega?.quoteId ? { p_delivery_quote_id: precoEntrega.quoteId } : {}),
         p_customer_lat: modo === "entrega" ? destino?.lat ?? null : null,
@@ -317,16 +317,9 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
           </p>
 
           <div className="space-y-2">
-            {modo !== "entrega" && (
-              <Button className="w-full h-12" disabled={criar.isPending || nArtigos === 0 || mesaInvalida}
-                onClick={() => criar.mutate(true)}>
-                {criar.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-                {t("manualOrder.createAndFinish")}
-              </Button>
-            )}
             <Button variant={modo === "entrega" ? "default" : "outline"}
               className="w-full h-12" disabled={criar.isPending || nArtigos === 0 || entregaIncompleta || mesaInvalida}
-              onClick={() => criar.mutate(false)}>
+              onClick={() => criar.mutate()}>
               {criar.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
               {modo === "entrega" ? t("manualOrder.createAndDispatch") : t("manualOrder.createAsPreparing")}
             </Button>

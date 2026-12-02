@@ -43,10 +43,12 @@ function printTicket(title: string, lines: string[]) {
   }
 }
 
-export function OrderPrintActions({ order, receiptOnly, receiptOrderNumbers }: {
+export function OrderPrintActions({ order, receiptOnly, receiptOrderNumbers, hideReceipt, receiptDetails }: {
   order: Order;
   receiptOnly?: boolean;
   receiptOrderNumbers?: number[];
+  hideReceipt?: boolean;
+  receiptDetails?: string[];
 }) {
   const { t, i18n } = useTranslation();
   const [selection, setSelection] = useState<number[]>([]);
@@ -83,6 +85,7 @@ export function OrderPrintActions({ order, receiptOnly, receiptOrderNumbers }: {
       }
       lines.push("────────────", `${t(order.payment_status === "validado" ? "orderTracking.total" : "orderPrint.amountDue")} · ${formatCFA(totalAPagar(order.total, order.consumption_option, order.delivery_fee))}`);
     }
+    if (receipt && receiptDetails) lines.push(...receiptDetails);
     try {
       printTicket(title, lines);
     } catch {
@@ -115,7 +118,9 @@ export function OrderPrintActions({ order, receiptOnly, receiptOrderNumbers }: {
       <div className="flex flex-wrap gap-2">
         <Button type="button" size="sm" variant="outline" disabled={!selection.length} onClick={() => print("kitchen")}>{t("orderPrint.kitchen")}</Button>
         <Button type="button" size="sm" variant="outline" disabled={!selection.length} onClick={() => print("bar")}>{t("orderPrint.bar")}</Button>
-        <Button type="button" size="sm" variant="outline" onClick={() => print("receipt")}>{t("orderPrint.receipt")}</Button>
+        {!hideReceipt && (
+          <Button type="button" size="sm" variant="outline" onClick={() => print("receipt")}>{t("orderPrint.receipt")}</Button>
+        )}
       </div>
     </div>
   );

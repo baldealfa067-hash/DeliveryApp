@@ -2169,6 +2169,31 @@ export type Database = {
         Args: { p_order_id: string; p_expected_items: Json; p_item_index?: number | null }
         Returns: undefined
       }
+      get_restaurant_checkout_receipt: {
+        Args: { p_order_id: string }
+        Returns: Json
+      }
+      confirm_restaurant_checkout: {
+        Args: { p_order_id: string; p_order_ids: string[]; p_expected_total: number; p_method: string; p_received: number }
+        Returns: undefined
+      }
+      get_restaurant_cashier_day: {
+        Args: { p_business_id: string; p_day: string }
+        Returns: {
+          sale_count: number
+          cash: number
+          orange: number
+          counted_cash: number | null
+          counted_orange: number | null
+          expected_cash: number | null
+          expected_orange: number | null
+          expected_sales: number | null
+        }[]
+      }
+      save_restaurant_cashier_count: {
+        Args: { p_business_id: string; p_day: string; p_cash: number; p_orange: number }
+        Returns: undefined
+      }
       move_manual_order_table: {
         Args: { p_order_id: string; p_table_number: number }
         Returns: boolean

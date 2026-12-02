@@ -1,4 +1,5 @@
-import { RestaurantOrderGroup, RestaurantOrderOffers } from "@/components/RestaurantOrderGroup";
+import { RestaurantCheckout, usesRestaurantCheckout } from "@/components/RestaurantCheckout";
+import { RestaurantOrderOffers } from "@/components/RestaurantOrderOffers";
 import { ManualOrderDialog } from "@/components/ManualOrderDialog";
 import { supabase } from "@/integrations/supabase/client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -256,7 +257,7 @@ const OrderManagement = ({ businessId, canCancel }: OrderManagementProps) => {
   // discreta ao lado de "Ver" (§5.5: uma accao principal larga, em baixo).
   const statusActions = (order: Order, onSuccess?: () => void) => {
     const { steps, requiresDriverProof } = restaurantOrderActions(order.status, order.consumption_option);
-    const avancar = steps.find((s) => s !== "cancelado" && (s !== "concluido" || !order.restaurant_group_id));
+    const avancar = steps.find((s) => s !== "cancelado" && (s !== "concluido" || !usesRestaurantCheckout(order)));
     const podeCancelar = canCancel && steps.includes("cancelado");
     const agir = (newStatus: string) => {
       void handleStatusChange(order.id, newStatus, onSuccess);
@@ -376,7 +377,9 @@ const OrderManagement = ({ businessId, canCancel }: OrderManagementProps) => {
 
               {detailFor(selected)}
               <RestaurantOrderOffers key={`offers-${selected.id}`} order={selected} />
-              <RestaurantOrderGroup key={`group-${selected.id}`} order={selected} orders={allOrders} onOpenOrder={openOrder} />
+              {usesRestaurantCheckout(selected) && (
+                <RestaurantCheckout key={selected.id} order={selected} orders={allOrders} onOpenOrder={openOrder} />
+              )}
               {selected.source === "manual" && selected.consumption_option === "comer_no_local"
                 && ["novo", "confirmado", "em_preparacao", "pronto"].includes(selected.status) && (
                   <div className="space-y-2">
@@ -387,7 +390,7 @@ const OrderManagement = ({ businessId, canCancel }: OrderManagementProps) => {
                     )}
                   </div>
                 )}
-              <OrderPrintActions key={selected.id} order={selected} />
+              <OrderPrintActions key={selected.id} order={selected} hideReceipt={usesRestaurantCheckout(selected)} />
 
               <DialogFooter className="sm:flex-col sm:space-x-0">
                 <OrderActions
