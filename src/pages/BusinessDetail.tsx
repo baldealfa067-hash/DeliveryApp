@@ -1,3 +1,4 @@
+import { searchKey } from "@/lib/searchKey";
 import { useParams, useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
@@ -1228,7 +1229,6 @@ const BusinessDetail = () => {
   );
 };
 
-const searchKey = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
 
 const RestaurantMenu = ({ items, categories, cart, onAdd, onRemove }: {
   items: MenuItem[];

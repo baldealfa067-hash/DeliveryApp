@@ -1303,6 +1303,8 @@
     "contested": "Kontestadu. Dibida ta fika."
   },
   "manualOrder": {
+    "searchProducts": "Buska produtus",
+    "noSearchResults": "Ka atcha ninhun produtu.",
     "tableNumber": "Numeru di mesa",
     "tableRequired": "Pui numeru di mesa.",
     "table": "Mesa {{number}}",

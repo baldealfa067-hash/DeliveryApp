@@ -1653,6 +1653,8 @@
     "contested": "Contesté. La dette est maintenue."
   },
   "manualOrder": {
+    "searchProducts": "Rechercher des produits",
+    "noSearchResults": "Aucun produit trouvé.",
     "tableNumber": "Numéro de table",
     "tableRequired": "Indiquez le numéro de table.",
     "table": "Table {{number}}",

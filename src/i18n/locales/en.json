@@ -1653,6 +1653,8 @@
     "contested": "Disputed. The debt stays."
   },
   "manualOrder": {
+    "searchProducts": "Search products",
+    "noSearchResults": "No products found.",
     "tableNumber": "Table number",
     "tableRequired": "Enter a table number.",
     "table": "Table {{number}}",

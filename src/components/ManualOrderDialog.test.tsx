@@ -19,6 +19,7 @@ const rpc = vi.fn();
 const configurePickup = vi.fn();
 const menu = [
   { id: "m1", name: "Caldo de Mancarra", price: 3500, is_orderable: true, track_stock: false, stock_qty: null },
+  { id: "m2", name: "Água", price: 500, is_orderable: true, track_stock: false, stock_qty: null },
 ];
 
 vi.mock("@/integrations/supabase/client", () => ({
@@ -82,6 +83,27 @@ describe("ManualOrderDialog — bairro da lista", () => {
     await i18n.changeLanguage("pt");
     rpc.mockReset();
     rpc.mockResolvedValue({ data: "novo-id", error: null });
+  });
+
+  it("pesquisa sem acentos e mantém os artigos selecionados ao filtrar", async () => {
+    desenhar(true);
+    fireEvent.click(screen.getByRole("button", { name: /Lançar pedido manual/ }));
+    const dialog = within(await screen.findByRole("dialog"));
+    await dialog.findByText("Caldo de Mancarra");
+    const search = dialog.getByRole("searchbox", { name: "Pesquisar produtos" });
+    fireEvent.change(search, { target: { value: "  AGUA " } });
+    expect(dialog.getByText("Água")).toBeVisible();
+    expect(dialog.queryByText("Caldo de Mancarra")).toBeNull();
+    const add = dialog.getAllByRole("button").find((button) => button.querySelector("svg.lucide-plus"))!;
+    fireEvent.click(add);
+
+    fireEvent.change(search, { target: { value: "sem resultado" } });
+    expect(dialog.getByText("Nenhum produto encontrado.")).toBeVisible();
+    fireEvent.change(dialog.getByLabelText("Número da mesa"), { target: { value: "1" } });
+    fireEvent.click(dialog.getByRole("button", { name: /preparação/i }));
+    await waitFor(() => expect(rpc).toHaveBeenCalledWith("create_manual_order", expect.objectContaining({
+      p_items: [{ menu_item_id: "m2", qty: 1, complimentary: false }],
+    })));
   });
 
   it("exige uma mesa e separa as unidades cobradas das unidades de oferta", async () => {

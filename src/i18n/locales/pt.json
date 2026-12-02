@@ -1653,6 +1653,8 @@
     "contested": "Contestado. A dívida mantém-se."
   },
   "manualOrder": {
+    "searchProducts": "Pesquisar produtos",
+    "noSearchResults": "Nenhum produto encontrado.",
     "tableNumber": "Número da mesa",
     "tableRequired": "Indica o número da mesa.",
     "table": "Mesa {{number}}",

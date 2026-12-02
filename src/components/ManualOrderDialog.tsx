@@ -4,7 +4,7 @@ import { lazy, Suspense, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Loader2, Minus, Plus, ShoppingBag } from "lucide-react";
+import { Loader2, Minus, Plus, Search, ShoppingBag } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,6 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { OrderTotals } from "@/components/OrderTotals";
 import { useBairros } from "@/hooks/useBairros";
 import { useDeliveryPrice } from "@/hooks/useFleet";
+import { searchKey } from "@/lib/searchKey";
 import { formatCFA } from "@/lib/format";
 import type { Order } from "@/hooks/useOrders";
 import type { GeoPosition } from "@/hooks/useGeolocation";
@@ -61,6 +62,7 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
   const { t } = useTranslation();
   const qc = useQueryClient();
   const [aberto, setAberto] = useState(false);
+  const [pesquisa, setPesquisa] = useState("");
   const [quantidades, setQuantidades] = useState<Record<string, number>>({});
   const [ofertas, setOfertas] = useState<Record<string, number>>({});
   const [nome, setNome] = useState(previousOrder?.customer_name ?? "");
@@ -97,6 +99,8 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
   });
 
   const disponiveis = useMemo(() => menu.filter((m) => m.is_orderable), [menu]);
+  const termo = searchKey(pesquisa);
+  const resultados = disponiveis.filter((item) => searchKey(item.name).includes(termo));
   const totalPrevisto = useMemo(
     () => disponiveis.reduce((s, m) => s + m.price * ((quantidades[m.id] ?? 0) - (ofertas[m.id] ?? 0)), 0),
     [disponiveis, quantidades, ofertas],
@@ -104,6 +108,7 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
   const nArtigos = Object.values(quantidades).reduce((s, n) => s + n, 0);
 
   const limpar = () => {
+    setPesquisa("");
     setQuantidades({});
     setOfertas({});
     setNome(previousOrder?.customer_name ?? "");
@@ -178,12 +183,18 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
         <div className="space-y-4">
           <div className="space-y-2">
             <Label>{t("manualOrder.items")}</Label>
-            {disponiveis.length === 0 ? (
+            <div className="relative">
+              <Search aria-hidden="true" className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input type="search" className="h-11 pl-9" aria-label={t("manualOrder.searchProducts")}
+                placeholder={t("manualOrder.searchProducts")} value={pesquisa}
+                onChange={(event) => setPesquisa(event.target.value)} />
+            </div>
+            {resultados.length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                {t("manualOrder.noItems")}
+                {t(disponiveis.length ? "manualOrder.noSearchResults" : "manualOrder.noItems")}
               </p>
             ) : (
-              disponiveis.map((m) => (
+              resultados.map((m) => (
                 <div key={m.id} className="space-y-1">
                   <div className="flex items-center gap-2">
                     <div className="min-w-0 flex-1">
