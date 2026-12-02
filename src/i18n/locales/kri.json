@@ -1498,6 +1498,8 @@
     "toPickup": "Te pontu di toma na linha reta · {{distance}}"
   },
   "orderPrint": {
+    "unitPrice": "Presu pa unidade",
+    "subtotal": "Subtotal",
     "title": "Imprimi pididu",
     "selectItems": "Skodji artigus pa kuzinha o bar.",
     "kitchen": "Komanda di kuzinha",

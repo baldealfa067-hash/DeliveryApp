@@ -54,7 +54,14 @@ export function OrderPrintActions({ order }: { order: Order }) {
       order.business_name,
       `#${order.order_number} · ${new Date(order.created_at).toLocaleString(i18n.language)}`,
       "────────────",
-      ...items.map((item) => `${item.qty} × ${item.name}${receipt ? ` · ${formatCFA(item.qty * item.price)}` : ""}`),
+      ...items.map((item) => {
+        const itemLabel = `${item.qty} × ${item.name}`;
+        if (!receipt) return itemLabel;
+
+        const unitPrice = formatCFA(item.price);
+        const subtotal = formatCFA(item.qty * item.price);
+        return `${itemLabel}\n${t("orderPrint.unitPrice")} ${unitPrice} · ${t("orderPrint.subtotal")} ${subtotal}`;
+      }),
     ].filter((line): line is string => Boolean(line));
     if (order.notes && !receipt) lines.push(`${t("orderTracking.notes")} · ${order.notes}`);
     if (receipt) {

@@ -1812,6 +1812,8 @@
     "toPickup": "Straight-line distance to pickup · {{distance}}"
   },
   "orderPrint": {
+    "unitPrice": "Unit price",
+    "subtotal": "Subtotal",
     "title": "Print order",
     "selectItems": "Select the items for the kitchen or bar.",
     "kitchen": "Kitchen ticket",

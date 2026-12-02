@@ -36,6 +36,7 @@ describe("OrderPrintActions", () => {
       expect(ticket()).not.toContain("CFA");
       fireEvent.click(screen.getByText("orderPrint.receipt"));
       expect(ticket()).toContain("Arroz");
+      expect(ticket()).toMatch(/2 × Sumo\norderPrint.unitPrice 250\sCFA · orderPrint.subtotal 500\sCFA/);
       expect(ticket()).toMatch(/orderPrint.amountDue · 2\s?200\sCFA/);
       expect(print).toHaveBeenCalledTimes(2);
     } finally {

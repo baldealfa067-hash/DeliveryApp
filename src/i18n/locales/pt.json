@@ -1812,6 +1812,8 @@
     "toPickup": "Até à recolha em linha reta · {{distance}}"
   },
   "orderPrint": {
+    "unitPrice": "Preço unitário",
+    "subtotal": "Subtotal",
     "title": "Imprimir pedido",
     "selectItems": "Seleciona os artigos para a cozinha ou para o bar.",
     "kitchen": "Comanda de cozinha",
