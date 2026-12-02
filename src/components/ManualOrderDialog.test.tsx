@@ -72,7 +72,7 @@ const abrirComEntrega = async (pickupConfigured = true) => {
   return d;
 };
 const escolher = async (d: HTMLElement, bairro: string) => {
-  fireEvent.keyDown(within(d).getByRole("combobox"), { key: "Enter" });
+  fireEvent.keyDown(within(d).getByRole("combobox", { name: /bairro/i }), { key: "Enter" });
   fireEvent.click(await screen.findByRole("option", { name: bairro }));
 };
 const despachar = (d: HTMLElement) => within(d).getByRole("button", { name: /Lançar e procurar motorista/ });
@@ -84,10 +84,32 @@ describe("ManualOrderDialog — bairro da lista", () => {
     rpc.mockResolvedValue({ data: "novo-id", error: null });
   });
 
+  it("exige uma mesa e separa as unidades cobradas das unidades de oferta", async () => {
+    desenhar(true);
+    fireEvent.click(screen.getByRole("button", { name: /Lançar pedido manual/ }));
+    const d = within(await screen.findByRole("dialog"));
+    await d.findByText("Caldo de Mancarra");
+    const add = d.getAllByRole("button").find((b) => b.querySelector("svg.lucide-plus"))!;
+    fireEvent.click(add);
+    fireEvent.click(add);
+    const launch = d.getByRole("button", { name: /preparação/i });
+    expect(launch).toBeDisabled();
+    fireEvent.change(d.getByLabelText("Número da mesa"), { target: { value: "5" } });
+    fireEvent.change(d.getByLabelText(/Unidades de oferta/), { target: { value: "1" } });
+    fireEvent.click(launch);
+    await waitFor(() => expect(rpc).toHaveBeenCalledWith("create_manual_order", expect.objectContaining({
+      p_table_number: 5,
+      p_items: [
+        expect.objectContaining({ qty: 1, complimentary: false }),
+        expect.objectContaining({ qty: 1, complimentary: true }),
+      ],
+    })));
+  });
+
   it("não tem campo de texto para o bairro: é uma lista", async () => {
     const d = await abrirComEntrega();
     expect(within(d).queryByPlaceholderText(/Bairro/i)).toBeNull();
-    expect(within(d).getByRole("combobox")).toBeTruthy();
+    expect(within(d).getByRole("combobox", { name: /bairro/i })).toBeTruthy();
   });
 
   it("sem bairro escolhido não deixa despachar", async () => {

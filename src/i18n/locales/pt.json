@@ -1653,6 +1653,15 @@
     "contested": "Contestado. A dívida mantém-se."
   },
   "manualOrder": {
+    "tableNumber": "Número da mesa",
+    "tableRequired": "Indica o número da mesa.",
+    "table": "Mesa {{number}}",
+    "freeUnits": "Unidades de oferta · {{name}}",
+    "addForCustomer": "Novo pedido para este cliente",
+    "destinationTable": "Mesa de destino",
+    "moveTable": "Mudar de mesa",
+    "tableMoved": "Pedido movido para a mesa {{number}}.",
+    "moveFailed": "Não foi possível mudar a mesa deste pedido.",
     "configurePickup": "Configurar ponto de recolha",
     "pickupRequired": "Configura o ponto de recolha no perfil do restaurante para criar entregas.",
     "destinationPoint": "Destino da entrega",
@@ -1812,6 +1821,8 @@
     "toPickup": "Até à recolha em linha reta · {{distance}}"
   },
   "orderPrint": {
+    "selectedTotal": "Subtotal desta comanda",
+    "complimentary": "Oferta",
     "unitPrice": "Preço unitário",
     "subtotal": "Subtotal",
     "title": "Imprimir pedido",

@@ -1,3 +1,6 @@
+import { ManualOrderDialog } from "@/components/ManualOrderDialog";
+import { supabase } from "@/integrations/supabase/client";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { OrderPrintActions } from "@/components/OrderPrintActions";
 import { CustomerContactLinks } from "@/components/CustomerContactLinks";
 import { DeliveryConfirmationCode } from "@/components/DeliveryConfirmationCode";
@@ -371,6 +374,16 @@ const OrderManagement = ({ businessId, canCancel }: OrderManagementProps) => {
               </DialogHeader>
 
               {detailFor(selected)}
+              {selected.source === "manual" && selected.consumption_option === "comer_no_local"
+                && ["novo", "confirmado", "em_preparacao", "pronto"].includes(selected.status) && (
+                  <div className="space-y-2">
+                    <MoveOrderTable key={selected.id} order={selected} />
+                    {selected.table_number && (
+                      <ManualOrderDialog key={`add-${selected.id}-${selected.table_number}`}
+                        businessId={businessId} pickupConfigured={false} previousOrder={selected} />
+                    )}
+                  </div>
+                )}
               <OrderPrintActions key={selected.id} order={selected} />
 
               <DialogFooter className="sm:flex-col sm:space-x-0">
@@ -492,6 +505,40 @@ const OrderActions = ({
   );
 };
 
+function MoveOrderTable({ order }: { order: Order }) {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const [destination, setDestination] = useState("");
+  const tableNumber = Number(destination);
+  const move = useMutation({
+    mutationFn: async () => {
+      const { data, error } = await supabase.rpc("move_manual_order_table", {
+        p_order_id: order.id,
+        p_table_number: tableNumber,
+      });
+      if (error || !data) throw new Error(t("manualOrder.moveFailed"));
+    },
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ["business-orders", order.business_id] });
+      setDestination("");
+      toast.success(t("manualOrder.tableMoved", { number: tableNumber }));
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
+  return (
+    <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); move.mutate(); }}>
+      <label className="flex-1 space-y-1 text-sm">
+        <span>{t("manualOrder.destinationTable")}</span>
+        <Input inputMode="numeric" maxLength={10} value={destination}
+          onChange={(event) => setDestination(event.target.value.replace(/\D/g, ""))} />
+      </label>
+      <Button variant="outline" type="submit" disabled={move.isPending || tableNumber < 1
+        || tableNumber > 2147483647 || tableNumber === order.table_number}>{t("manualOrder.moveTable")}</Button>
+    </form>
+  );
+}
+
 const OrderCardSkeleton = () => (
   <Card>
     <CardContent className="space-y-3 p-4">
@@ -558,7 +605,7 @@ const OrderCard = ({ order, onOpen }: { order: Order; onOpen: () => void }) => {
           para não competir com o único badge que indica o estado do pedido. */}
       <p className="mt-2 truncate text-body">
         {order.customer_name}
-        <span className="text-muted-foreground"> · {consumo}</span>
+        <span className="text-muted-foreground"> · {consumo}{order.table_number ? ` · ${t("manualOrder.table", { number: order.table_number })}` : ""}</span>
       </p>
 
       <p className="mt-0.5 truncate text-caption text-muted-foreground">{resumo}</p>
@@ -602,6 +649,7 @@ const OrderDetail = ({
       <div>
         <p className="text-caption text-muted-foreground">{t("orderManagement.customer")}</p>
         <p className="text-body font-medium">{order.customer_name}</p>
+        {order.table_number && <p className="text-sm">{t("manualOrder.table", { number: order.table_number })}</p>}
         {order.customer_phone && (
           <div className="mt-1 flex flex-wrap items-center gap-2">
             <CustomerContactLinks phone={order.customer_phone} />
@@ -667,7 +715,7 @@ const OrderDetail = ({
         <div className="mt-1 space-y-1">
           {order.items.map((item, idx) => (
             <div key={idx} className="flex justify-between gap-3 text-body">
-              <span className="min-w-0">{item.name} x{item.qty}</span>
+              <span className="min-w-0">{item.name} x{item.qty}{item.complimentary ? ` · ${t("orderPrint.complimentary")}` : ""}</span>
               <span className="shrink-0 font-medium">{formatCFA(item.price * item.qty)}</span>
             </div>
           ))}

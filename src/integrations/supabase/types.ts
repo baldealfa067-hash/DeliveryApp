@@ -2157,8 +2157,13 @@ export type Database = {
         Args: { p_bairro?: string; p_name: string; p_phone: string }
         Returns: string
       }
+      move_manual_order_table: {
+        Args: { p_order_id: string; p_table_number: number }
+        Returns: boolean
+      }
       create_manual_order: {
         Args: {
+          p_table_number?: number
           p_delivery_quote_id?: string
           p_address?: string
           p_bairro?: string
@@ -2322,6 +2327,7 @@ export type Database = {
       get_business_orders: {
         Args: { p_business_id: string; p_status?: string }
         Returns: {
+          table_number: number | null
           address: string
           bairro: string
           business_id: string

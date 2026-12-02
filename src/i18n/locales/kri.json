@@ -1303,6 +1303,15 @@
     "contested": "Kontestadu. Dibida ta fika."
   },
   "manualOrder": {
+    "tableNumber": "Numeru di mesa",
+    "tableRequired": "Pui numeru di mesa.",
+    "table": "Mesa {{number}}",
+    "freeUnits": "Unidadis di oferta · {{name}}",
+    "addForCustomer": "Pedido nobu pa es kliente",
+    "destinationTable": "Mesa di destinu",
+    "moveTable": "Muda mesa",
+    "tableMoved": "Pedido muda pa mesa {{number}}.",
+    "moveFailed": "I ka pudi muda mesa di es pedido.",
     "configurePickup": "Konfigura lugar di rekodja",
     "pickupRequired": "Marka lugar di rekodja na perfil di restoran pa cria ntrega.",
     "destinationPoint": "Destinu di ntrega",
@@ -1498,6 +1507,8 @@
     "toPickup": "Te pontu di toma na linha reta · {{distance}}"
   },
   "orderPrint": {
+    "selectedTotal": "Subtotal di es komanda",
+    "complimentary": "Oferta",
     "unitPrice": "Presu pa unidade",
     "subtotal": "Subtotal",
     "title": "Imprimi pididu",

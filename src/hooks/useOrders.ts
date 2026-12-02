@@ -7,10 +7,11 @@ export interface Order {
   order_number: number;
   customer_id?: string | null;
   customer_name: string | null;
+  table_number?: number | null;
   customer_phone: string | null;
   business_id: string;
   business_name?: string;
-  items: Array<{ menu_item_id?: string | null; name: string; price: number; qty: number }>;
+  items: Array<{ menu_item_id?: string | null; name: string; price: number; qty: number; complimentary?: boolean }>;
   total: number;
   /** Taxa de entrega congelada no checkout. `null` em pedidos anteriores à
    *  Fase 3 e em bairros que nenhuma frota serve. `total` é só a comida. */

@@ -1653,6 +1653,15 @@
     "contested": "Disputed. The debt stays."
   },
   "manualOrder": {
+    "tableNumber": "Table number",
+    "tableRequired": "Enter a table number.",
+    "table": "Table {{number}}",
+    "freeUnits": "Complimentary units · {{name}}",
+    "addForCustomer": "New order for this customer",
+    "destinationTable": "Destination table",
+    "moveTable": "Move to table",
+    "tableMoved": "Order moved to table {{number}}.",
+    "moveFailed": "Could not move this order to another table.",
     "configurePickup": "Set pickup point",
     "pickupRequired": "Set the pickup point in the restaurant profile to create deliveries.",
     "destinationPoint": "Delivery destination",
@@ -1812,6 +1821,8 @@
     "toPickup": "Straight-line distance to pickup · {{distance}}"
   },
   "orderPrint": {
+    "selectedTotal": "Ticket subtotal",
+    "complimentary": "Complimentary",
     "unitPrice": "Unit price",
     "subtotal": "Subtotal",
     "title": "Print order",

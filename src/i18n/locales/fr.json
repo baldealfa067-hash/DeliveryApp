@@ -1653,6 +1653,15 @@
     "contested": "Contesté. La dette est maintenue."
   },
   "manualOrder": {
+    "tableNumber": "Numéro de table",
+    "tableRequired": "Indiquez le numéro de table.",
+    "table": "Table {{number}}",
+    "freeUnits": "Unités offertes · {{name}}",
+    "addForCustomer": "Nouvelle commande pour ce client",
+    "destinationTable": "Table de destination",
+    "moveTable": "Changer de table",
+    "tableMoved": "Commande déplacée vers la table {{number}}.",
+    "moveFailed": "Impossible de déplacer cette commande.",
     "configurePickup": "Configurer le point de retrait",
     "pickupRequired": "Configurez le point de retrait dans le profil du restaurant pour créer des livraisons.",
     "destinationPoint": "Destination de la livraison",
@@ -1812,6 +1821,8 @@
     "toPickup": "À vol d’oiseau jusqu’au retrait · {{distance}}"
   },
   "orderPrint": {
+    "selectedTotal": "Sous-total du bon",
+    "complimentary": "Offert",
     "unitPrice": "Prix unitaire",
     "subtotal": "Sous-total",
     "title": "Imprimer la commande",

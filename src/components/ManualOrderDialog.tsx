@@ -17,6 +17,7 @@ import { OrderTotals } from "@/components/OrderTotals";
 import { useBairros } from "@/hooks/useBairros";
 import { useDeliveryPrice } from "@/hooks/useFleet";
 import { formatCFA } from "@/lib/format";
+import type { Order } from "@/hooks/useOrders";
 import type { GeoPosition } from "@/hooks/useGeolocation";
 
 const DeliveryLocationMap = lazy(() => import("@/components/DeliveryLocationMap"));
@@ -51,18 +52,24 @@ const rpc = supabase.rpc.bind(supabase) as unknown as (
   fn: string, args?: Record<string, unknown>,
 ) => Promise<{ data: unknown; error: { message: string } | null }>;
 
-export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePickup }: {
+export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePickup, previousOrder }: {
   businessId: string;
   pickupConfigured: boolean;
   onConfigurePickup?: () => void;
+  previousOrder?: Pick<Order, "customer_name" | "customer_phone" | "table_number">;
 }) => {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const [aberto, setAberto] = useState(false);
   const [quantidades, setQuantidades] = useState<Record<string, number>>({});
-  const [nome, setNome] = useState("");
-  const [telefone, setTelefone] = useState("");
+  const [ofertas, setOfertas] = useState<Record<string, number>>({});
+  const [nome, setNome] = useState(previousOrder?.customer_name ?? "");
+  const [telefone, setTelefone] = useState(previousOrder?.customer_phone ?? "");
+  const [mesa, setMesa] = useState(previousOrder?.table_number?.toString() ?? "");
   const [modo, setModo] = useState<"comer_no_local" | "para_levar" | "entrega">("comer_no_local");
+  const numeroMesa = Number(mesa);
+  const mesaInvalida = modo === "comer_no_local" &&
+    (!/^\d+$/.test(mesa) || numeroMesa < 1 || numeroMesa > 2147483647);
   const [bairro, setBairro] = useState("");
   const [morada, setMorada] = useState("");
   const [destino, setDestino] = useState<GeoPosition | null>(null);
@@ -91,21 +98,30 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
 
   const disponiveis = useMemo(() => menu.filter((m) => m.is_orderable), [menu]);
   const totalPrevisto = useMemo(
-    () => disponiveis.reduce((s, m) => s + m.price * (quantidades[m.id] ?? 0), 0),
-    [disponiveis, quantidades],
+    () => disponiveis.reduce((s, m) => s + m.price * ((quantidades[m.id] ?? 0) - (ofertas[m.id] ?? 0)), 0),
+    [disponiveis, quantidades, ofertas],
   );
   const nArtigos = Object.values(quantidades).reduce((s, n) => s + n, 0);
 
   const limpar = () => {
-    setQuantidades({}); setNome(""); setTelefone("");
+    setQuantidades({});
+    setOfertas({});
+    setNome(previousOrder?.customer_name ?? "");
+    setTelefone(previousOrder?.customer_phone ?? "");
+    setMesa(previousOrder?.table_number?.toString() ?? "");
     setModo("comer_no_local"); setBairro(""); setMorada(""); setDestino(null);
   };
 
   const criar = useMutation({
     mutationFn: async (concluir: boolean) => {
-      const itens = Object.entries(quantidades)
-        .filter(([, q]) => q > 0)
-        .map(([menu_item_id, qty]) => ({ menu_item_id, qty }));
+      if (mesaInvalida) throw new Error(t("manualOrder.tableRequired"));
+      const itens = Object.entries(quantidades).flatMap(([menu_item_id, qty]) => {
+        const freeQty = ofertas[menu_item_id] ?? 0;
+        return [
+          { menu_item_id, qty: qty - freeQty, complimentary: false },
+          { menu_item_id, qty: freeQty, complimentary: true },
+        ].filter((item) => item.qty > 0);
+      });
       if (itens.length === 0) throw new Error(t("manualOrder.pickAtLeastOne"));
       if (modo === "entrega" && deliveryQuoteExpired(precoEntrega)) {
         void pricing.refetch();
@@ -120,6 +136,7 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
         p_bairro: modo === "entrega" ? bairro || null : null,
         p_address: modo === "entrega" ? morada || null : null,
         p_concluir: concluir,
+        ...(modo === "comer_no_local" ? { p_table_number: numeroMesa } : {}),
         ...(modo === "entrega" && precoEntrega?.quoteId ? { p_delivery_quote_id: precoEntrega.quoteId } : {}),
         p_customer_lat: modo === "entrega" ? destino?.lat ?? null : null,
         p_customer_lng: modo === "entrega" ? destino?.lng ?? null : null,
@@ -129,6 +146,7 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
     },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["delivery-price"] });
+      void qc.invalidateQueries({ queryKey: ["business-orders", businessId] });
       qc.invalidateQueries({ queryKey: ["orders"] });
       qc.invalidateQueries({ queryKey: ["business"] });
       toast.success(t("manualOrder.created"));
@@ -138,20 +156,18 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
     onError: (e: Error) => toast.error(e.message),
   });
 
-  const mudar = (id: string, delta: number) =>
-    setQuantidades((q) => {
-      const n = Math.max(0, (q[id] ?? 0) + delta);
-      const novo = { ...q };
-      if (n === 0) delete novo[id]; else novo[id] = n;
-      return novo;
-    });
+  const mudar = (id: string, delta: number) => {
+    const qty = Math.max(0, (quantidades[id] ?? 0) + delta);
+    setQuantidades({ ...quantidades, [id]: qty });
+    if ((ofertas[id] ?? 0) > qty) setOfertas({ ...ofertas, [id]: qty });
+  };
 
   return (
     <Dialog open={aberto} onOpenChange={(o) => { setAberto(o); if (!o) limpar(); }}>
       <DialogTrigger asChild>
         <Button className="w-full h-12" variant="outline">
           <ShoppingBag className="h-4 w-4 mr-2" />
-          {t("manualOrder.open")}
+          {t(previousOrder ? "manualOrder.addForCustomer" : "manualOrder.open")}
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto">
@@ -168,29 +184,42 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
               </p>
             ) : (
               disponiveis.map((m) => (
-                <div key={m.id} className="flex items-center gap-2">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm truncate">{m.name}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {formatCFA(m.price)}
-                      {m.track_stock && ` · ${t("manualOrder.inStock", { count: m.stock_qty ?? 0 })}`}
-                    </p>
+                <div key={m.id} className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm truncate">{m.name}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {formatCFA(m.price)}
+                        {m.track_stock && ` · ${t("manualOrder.inStock", { count: m.stock_qty ?? 0 })}`}
+                      </p>
+                    </div>
+                    <Button type="button" variant="outline" size="icon" className="h-9 w-9 shrink-0"
+                      onClick={() => mudar(m.id, -1)} disabled={!quantidades[m.id]}>
+                      <Minus className="h-4 w-4" />
+                    </Button>
+                    <span className="w-6 text-center text-sm tabular-nums">{quantidades[m.id] ?? 0}</span>
+                    <Button type="button" variant="outline" size="icon" className="h-9 w-9 shrink-0"
+                      onClick={() => mudar(m.id, 1)}>
+                      <Plus className="h-4 w-4" />
+                    </Button>
                   </div>
-                  <Button type="button" variant="outline" size="icon" className="h-9 w-9 shrink-0"
-                    onClick={() => mudar(m.id, -1)} disabled={!quantidades[m.id]}>
-                    <Minus className="h-4 w-4" />
-                  </Button>
-                  <span className="w-6 text-center text-sm tabular-nums">{quantidades[m.id] ?? 0}</span>
-                  <Button type="button" variant="outline" size="icon" className="h-9 w-9 shrink-0"
-                    onClick={() => mudar(m.id, 1)}>
-                    <Plus className="h-4 w-4" />
-                  </Button>
+                  {!!quantidades[m.id] && (
+                    <label className="flex items-center justify-end gap-2 text-xs">
+                      {t("manualOrder.freeUnits", { name: m.name })}
+                      <select className="rounded border bg-background p-1" value={ofertas[m.id] ?? 0}
+                        onChange={(event) => setOfertas({ ...ofertas, [m.id]: Number(event.target.value) })}>
+                        {Array.from({ length: quantidades[m.id] + 1 }, (_, qty) => (
+                          <option key={qty} value={qty}>{qty}</option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
                 </div>
               ))
             )}
           </div>
 
-          <div className="grid grid-cols-3 gap-2">
+          {!previousOrder && <div className="grid grid-cols-3 gap-2">
             {([
               ["comer_no_local", "manualOrder.modeDineIn"],
               ["para_levar", "manualOrder.modeTakeaway"],
@@ -201,9 +230,16 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
                 {t(chave)}
               </Button>
             ))}
-          </div>
+          </div>}
 
           <div className="space-y-2">
+            {modo === "comer_no_local" && (
+              <label className="block space-y-1 text-sm">
+                <span>{t("manualOrder.tableNumber")}</span>
+                <Input inputMode="numeric" maxLength={10} value={mesa}
+                  onChange={(event) => setMesa(event.target.value.replace(/\D/g, ""))} />
+              </label>
+            )}
             <Input placeholder={t("manualOrder.customerName")} className="h-11"
               value={nome} onChange={(e) => setNome(e.target.value)} />
             <Input placeholder={t("manualOrder.customerPhone")} className="h-11" type="tel" autoComplete="tel"
@@ -214,7 +250,7 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
                 <div className="space-y-1.5 pt-1">
                   <Label>{t("manualOrder.bairro")}</Label>
                   <Select value={bairro} onValueChange={(value) => { setBairro(value); setDestino(null); }}>
-                    <SelectTrigger className="h-11">
+                    <SelectTrigger aria-label={t("manualOrder.bairro")} className="h-11">
                       <SelectValue placeholder={t("manualOrder.selectBairro")} />
                     </SelectTrigger>
                     <SelectContent>
@@ -271,14 +307,14 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
 
           <div className="space-y-2">
             {modo !== "entrega" && (
-              <Button className="w-full h-12" disabled={criar.isPending || nArtigos === 0}
+              <Button className="w-full h-12" disabled={criar.isPending || nArtigos === 0 || mesaInvalida}
                 onClick={() => criar.mutate(true)}>
                 {criar.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
                 {t("manualOrder.createAndFinish")}
               </Button>
             )}
             <Button variant={modo === "entrega" ? "default" : "outline"}
-              className="w-full h-12" disabled={criar.isPending || nArtigos === 0 || entregaIncompleta}
+              className="w-full h-12" disabled={criar.isPending || nArtigos === 0 || entregaIncompleta || mesaInvalida}
               onClick={() => criar.mutate(false)}>
               {criar.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
               {modo === "entrega" ? t("manualOrder.createAndDispatch") : t("manualOrder.createAsPreparing")}

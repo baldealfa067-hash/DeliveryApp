@@ -23,8 +23,8 @@ describe("OrderPrintActions", () => {
     try {
       render(<OrderPrintActions order={{
         id: "order-1", order_number: 21, business_name: "Restaurante", created_at: "2026-12-02T10:00:00Z",
-        items: [{ name: "Arroz", price: 1200, qty: 1 }, { name: "Sumo", price: 250, qty: 2 }],
-        total: 1700, consumption_option: "entrega", delivery_fee: 500, payment_status: "pendente",
+        items: [{ name: "Arroz", price: 1200, qty: 1 }, { name: "Sumo", price: 250, qty: 2 }, { name: "Água", price: 0, qty: 1, complimentary: true }],
+        table_number: 5, total: 1700, consumption_option: "entrega", delivery_fee: 500, payment_status: "pendente",
       } as Order} />);
 
       const ticket = () => document.querySelector<HTMLIFrameElement>("#restaurant-print-ticket")?.contentDocument?.body.textContent;
@@ -33,9 +33,14 @@ describe("OrderPrintActions", () => {
       fireEvent.click(screen.getByText("orderPrint.bar"));
       expect(ticket()).toContain("2 × Sumo");
       expect(ticket()).not.toContain("Arroz");
-      expect(ticket()).not.toContain("CFA");
+      expect(ticket()).toMatch(/orderPrint.unitPrice 250\sCFA · orderPrint.subtotal 500\sCFA/);
+      expect(ticket()).toMatch(/orderPrint.selectedTotal · 500\sCFA/);
+      expect(ticket()).toMatch(/orderTracking.total · 1\s?700\sCFA/);
+      expect(ticket()).not.toContain("Água");
       fireEvent.click(screen.getByText("orderPrint.receipt"));
       expect(ticket()).toContain("Arroz");
+      expect(ticket()).toContain("manualOrder.table");
+      expect(ticket()).toMatch(/Água · orderPrint.complimentary\norderPrint.unitPrice 0\sCFA/);
       expect(ticket()).toMatch(/2 × Sumo\norderPrint.unitPrice 250\sCFA · orderPrint.subtotal 500\sCFA/);
       expect(ticket()).toMatch(/orderPrint.amountDue · 2\s?200\sCFA/);
       expect(print).toHaveBeenCalledTimes(2);

@@ -53,17 +53,26 @@ export function OrderPrintActions({ order }: { order: Order }) {
     const lines = [
       order.business_name,
       `#${order.order_number} · ${new Date(order.created_at).toLocaleString(i18n.language)}`,
+      order.table_number ? t("manualOrder.table", { number: order.table_number }) : null,
       "────────────",
       ...items.map((item) => {
         const itemLabel = `${item.qty} × ${item.name}`;
-        if (!receipt) return itemLabel;
+        const offerLabel = item.complimentary ? ` · ${t("orderPrint.complimentary")}` : "";
 
         const unitPrice = formatCFA(item.price);
         const subtotal = formatCFA(item.qty * item.price);
-        return `${itemLabel}\n${t("orderPrint.unitPrice")} ${unitPrice} · ${t("orderPrint.subtotal")} ${subtotal}`;
+        return `${itemLabel}${offerLabel}\n${t("orderPrint.unitPrice")} ${unitPrice} · ${t("orderPrint.subtotal")} ${subtotal}`;
       }),
     ].filter((line): line is string => Boolean(line));
     if (order.notes && !receipt) lines.push(`${t("orderTracking.notes")} · ${order.notes}`);
+    if (!receipt) {
+      lines.push("────────────");
+      if (items.length < order.items.length) {
+        const selectedTotal = items.reduce((sum, item) => sum + item.price * item.qty, 0);
+        lines.push(`${t("orderPrint.selectedTotal")} · ${formatCFA(selectedTotal)}`);
+      }
+      lines.push(`${t("orderTracking.total")} · ${formatCFA(order.total)}`);
+    }
     if (receipt) {
       if (temTaxaDeEntrega(order.consumption_option, order.delivery_fee)) {
         lines.push(`${t("orderTotals.deliveryFee")} · ${formatCFA(order.delivery_fee)}`);
