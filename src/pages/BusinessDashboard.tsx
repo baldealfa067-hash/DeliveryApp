@@ -286,7 +286,7 @@ const BusinessDashboard = () => {
                 pickupConfigured={profile.lat != null && profile.lng != null
                   && Math.abs(profile.lat) <= 90 && Math.abs(profile.lng) <= 180}
               />
-              <OrderManagement businessId={profile.id} />
+              <OrderManagement businessId={profile.id} canCancel={owner} />
             </TabsContent>}
 
             {financeAccess && <TabsContent value="vendas" className="mt-0 space-y-4">

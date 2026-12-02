@@ -164,9 +164,10 @@ const VoiceNote = ({ url, customerName }: { url: string; customerName: string | 
 
 interface OrderManagementProps {
   businessId: string;
+  canCancel: boolean;
 }
 
-const OrderManagement = ({ businessId }: OrderManagementProps) => {
+const OrderManagement = ({ businessId, canCancel }: OrderManagementProps) => {
   const { t } = useTranslation();
   const { data: allOrders = [], isLoading, refetch } = useBusinessOrders(businessId);
   const updateStatus = useUpdateOrderStatus();
@@ -252,7 +253,7 @@ const OrderManagement = ({ businessId }: OrderManagementProps) => {
   const statusActions = (order: Order, onSuccess?: () => void) => {
     const { steps, requiresDriverProof } = restaurantOrderActions(order.status, order.consumption_option);
     const avancar = steps.find((s) => s !== "cancelado");
-    const podeCancelar = steps.includes("cancelado");
+    const podeCancelar = canCancel && steps.includes("cancelado");
     const agir = (newStatus: string) => {
       void handleStatusChange(order.id, newStatus, onSuccess);
     };
