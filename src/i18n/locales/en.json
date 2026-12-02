@@ -85,6 +85,7 @@
     "addImage": "Add image",
     "imagesTooLarge": "Files too large (max 5 MB each)",
     "whatsapp": "WhatsApp",
+    "internationalContactHint": "For a foreign number, include the country code, such as +351 or +221.",
     "call": "Call",
     "reviews": "Reviews",
     "noReviews": "No reviews yet.",

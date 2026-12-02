@@ -85,6 +85,7 @@
     "addImage": "Ajouter une image",
     "imagesTooLarge": "Fichiers trop volumineux (max 5 Mo chacun)",
     "whatsapp": "WhatsApp",
+    "internationalContactHint": "Pour un numéro étranger, indiquez le code du pays, par exemple +351 ou +221.",
     "call": "Appeler",
     "reviews": "Avis",
     "noReviews": "Pas encore d'avis.",

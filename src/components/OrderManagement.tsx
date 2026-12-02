@@ -1,3 +1,4 @@
+import { CustomerContactLinks } from "@/components/CustomerContactLinks";
 import { DeliveryConfirmationCode } from "@/components/DeliveryConfirmationCode";
 import { useState, useEffect } from "react";
 import {
@@ -11,7 +12,6 @@ import {
   Check,
   Truck,
   MapPin,
-  Phone,
   Volume2,
   CreditCard,
   Inbox,
@@ -599,6 +599,12 @@ const OrderDetail = ({
       <div>
         <p className="text-caption text-muted-foreground">{t("orderManagement.customer")}</p>
         <p className="text-body font-medium">{order.customer_name}</p>
+        {order.customer_phone && (
+          <div className="mt-1 flex flex-wrap items-center gap-2">
+            <CustomerContactLinks phone={order.customer_phone} />
+            <CopyButton text={order.customer_phone} label={t("common.copy")} />
+          </div>
+        )}
       </div>
 
       {order.consumption_option === "entrega" && (
@@ -606,15 +612,6 @@ const OrderDetail = ({
           <p className="flex items-center gap-1.5 text-caption font-semibold text-progress-foreground">
             <Truck className="h-4 w-4" aria-hidden="true" /> {t("orderManagement.deliveryInfo")}
           </p>
-          {order.customer_phone && (
-            <div className="flex min-w-0 items-center justify-between gap-2">
-              <a href={`tel:${order.customer_phone.replace(/\s/g, "")}`} className="flex min-w-0 items-center gap-2">
-                <Phone className="h-4 w-4 shrink-0 text-progress-foreground" aria-hidden="true" />
-                <span className="truncate text-body font-bold">{order.customer_phone}</span>
-              </a>
-              <CopyButton text={order.customer_phone} label={t("common.copy")} />
-            </div>
-          )}
           {order.bairro && (
             <div className="flex min-w-0 items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-2">

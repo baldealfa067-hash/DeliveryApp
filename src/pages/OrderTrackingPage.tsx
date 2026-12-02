@@ -29,7 +29,7 @@ import {
 } from "@/hooks/useOrders";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { formatCFA } from "@/lib/format";
+import { formatCustomerPrice } from "@/lib/format";
 import { clientePodeCancelar } from "@/lib/orderTransitions";
 import { ultimoPassoAntesDeCancelar } from "@/lib/orderTimeline";
 import { OrderTotals } from "@/components/OrderTotals";
@@ -361,13 +361,13 @@ const OrderTrackingPage = () => {
             {order.items.map((item, idx) => (
               <div key={idx} className="flex justify-between gap-3 text-sm">
                 <span className="min-w-0">{item.name} x{item.qty}</span>
-                <span className="shrink-0 whitespace-nowrap font-medium">{formatCFA(item.price * item.qty)}</span>
+                <span className="min-w-0 text-right font-medium">{formatCustomerPrice(item.price * item.qty)}</span>
               </div>
             ))}
             {/* Bloco, não `flex justify-between`: dentro de um flex os totais
                 encolhiam à largura do texto e "Taxa de entrega" colava ao valor. */}
             <div className={envio ? undefined : "border-t pt-1.5 mt-1.5"}>
-              <OrderTotals
+              <OrderTotals showEuros
                 total={order.total}
                 deliveryFee={order.delivery_fee}
                 consumptionOption={order.consumption_option}

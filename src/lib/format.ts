@@ -10,3 +10,11 @@ export const formatCFA = (value?: number | null): string => {
   if (value == null) return "";
   return `${value.toLocaleString("pt-PT").replace(/[,\s]/g, "\u00a0")}\u00a0CFA`;
 };
+
+const XOF_PER_EUR = 655.957;
+const euroFormatter = new Intl.NumberFormat("pt-PT", { style: "currency", currency: "EUR" });
+
+export const formatCustomerPrice = (value?: number | null): string => {
+  if (value == null) return "";
+  return `≈ ${euroFormatter.format(value / XOF_PER_EUR)} · ${formatCFA(value)}`;
+};

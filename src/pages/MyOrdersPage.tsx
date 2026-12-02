@@ -17,7 +17,6 @@ import { useAuth } from "@/hooks/useAuth";
 import { useCustomerOrders, type Order } from "@/hooks/useOrders";
 import { LoadError } from "@/components/LoadError";
 import { useTranslation } from "react-i18next";
-import { formatCFA } from "@/lib/format";
 import { OrderTotals } from "@/components/OrderTotals";
 import { ehEnvio } from "@/hooks/useOrders";
 
@@ -130,7 +129,7 @@ const MyOrdersPage = () => {
                         </p>
                         <p className="text-xs text-muted-foreground mt-0.5">
                           {!ehEnvio(order) && <>{order.items.length} {t("myOrders.items")} ·{" "}</>}
-                          <OrderTotals
+                          <OrderTotals showEuros
                             variant="inline"
                             total={order.total}
                             deliveryFee={order.delivery_fee}

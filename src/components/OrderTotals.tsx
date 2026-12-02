@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { formatCFA } from "@/lib/format";
+import { formatCFA, formatCustomerPrice } from "@/lib/format";
 
 /**
  * Decomposição do que o cliente paga: comida + taxa de entrega + total.
@@ -47,6 +47,7 @@ export const OrderTotals = ({
   labelTotal,
   variant = "full",
   envio = false,
+  showEuros = false,
 }: {
   total: number;
   deliveryFee?: number | null;
@@ -60,13 +61,15 @@ export const OrderTotals = ({
    * com um erro — a linha sai, fica a taxa e o total.
    */
   envio?: boolean;
+  showEuros?: boolean;
 }) => {
   const { t } = useTranslation();
+  const formatPrice = showEuros ? formatCustomerPrice : formatCFA;
   const temTaxa = temTaxaDeEntrega(consumptionOption, deliveryFee);
   const aPagar = totalAPagar(total, consumptionOption, deliveryFee);
 
   if (variant === "inline") {
-    return <span>{formatCFA(aPagar)}</span>;
+    return <span>{formatPrice(aPagar)}</span>;
   }
 
   if (variant === "stacked") {
@@ -75,10 +78,10 @@ export const OrderTotals = ({
         {/* A comida em destaque: é o valor que pertence ao restaurante (§28).
             A taxa vai por baixo, em linha própria — empilhadas não competem
             por largura, que era a causa da sobreposição. */}
-        <span className="block text-price text-primary">{formatCFA(total)}</span>
+        <span className="block text-price text-primary">{formatPrice(total)}</span>
         {temTaxa && (
           <span className="block whitespace-nowrap text-caption text-muted-foreground">
-            + {formatCFA(deliveryFee)} {t("orderTotals.deliveryShort")}
+            + {formatPrice(deliveryFee)} {t("orderTotals.deliveryShort")}
           </span>
         )}
       </span>
@@ -89,7 +92,7 @@ export const OrderTotals = ({
     return (
       <div className="flex justify-between">
         <span className="text-body font-semibold">{labelTotal}</span>
-        <span className="text-price text-primary">{formatCFA(total)}</span>
+        <span className="text-price text-primary">{formatPrice(total)}</span>
       </div>
     );
   }
@@ -99,16 +102,16 @@ export const OrderTotals = ({
       {!envio && (
         <div className="flex justify-between text-sm">
           <span className="text-muted-foreground">{t("orderTotals.food")}</span>
-          <span>{formatCFA(total)}</span>
+          <span>{formatPrice(total)}</span>
         </div>
       )}
       <div className="flex justify-between text-sm">
         <span className="text-muted-foreground">{t("orderTotals.deliveryFee")}</span>
-        <span>{formatCFA(deliveryFee)}</span>
+        <span>{formatPrice(deliveryFee)}</span>
       </div>
       <div className="flex justify-between border-t pt-1">
         <span className="text-body font-semibold">{labelTotal}</span>
-        <span className="text-price text-primary">{formatCFA(aPagar)}</span>
+        <span className="text-price text-primary">{formatPrice(aPagar)}</span>
       </div>
     </div>
   );

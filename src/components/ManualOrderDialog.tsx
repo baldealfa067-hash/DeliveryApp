@@ -206,8 +206,9 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
           <div className="space-y-2">
             <Input placeholder={t("manualOrder.customerName")} className="h-11"
               value={nome} onChange={(e) => setNome(e.target.value)} />
-            <Input placeholder={t("manualOrder.customerPhone")} className="h-11" inputMode="tel"
+            <Input placeholder={t("manualOrder.customerPhone")} className="h-11" type="tel" autoComplete="tel"
               value={telefone} onChange={(e) => setTelefone(e.target.value)} />
+            <p className="text-xs text-muted-foreground">{t("common.internationalContactHint")}</p>
             {modo === "entrega" && (
               <>
                 <div className="space-y-1.5 pt-1">

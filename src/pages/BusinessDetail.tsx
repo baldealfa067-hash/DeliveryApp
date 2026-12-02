@@ -7,14 +7,13 @@ import { Card, CardContent } from "@/components/ui/card";
 import { StarRating } from "@/components/StarRating";
 import { AvisoLojaFechada } from "@/components/AvisoLojaFechada";
 import { ImagePreviewModal } from "@/components/ImagePreviewModal";
-import { formatCFA } from "@/lib/format";
+import { formatCFA, formatCustomerPrice } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
-import { PhoneInput } from "@/components/PhoneInput";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import type { AcabadoDeCriar } from "@/components/OrderPlacedDialog";
@@ -685,12 +684,12 @@ const BusinessDetail = () => {
               {cartItems.map((i) => (
                 <div key={i.id} className="flex items-center justify-between text-sm">
                   <span className="min-w-0 truncate">{i.name} x{cart[i.id]}</span>
-                  <span className="font-medium shrink-0">{formatCFA(i.price * (cart[i.id] ?? 0))}</span>
+                  <span className="font-medium shrink-0">{formatCustomerPrice(i.price * (cart[i.id] ?? 0))}</span>
                 </div>
               ))}
               <div className="flex items-center justify-between text-sm font-bold border-t pt-1.5">
                 <span>{t("businessDetail.estimatedTotal")}</span>
-                <span>{formatCFA(cartTotal)}</span>
+                <span>{formatCustomerPrice(cartTotal)}</span>
               </div>
             </div>
 
@@ -721,13 +720,14 @@ const BusinessDetail = () => {
               <>
                 <div className="mb-3">
                   <Label htmlFor="order-delivery-phone">{t("businessDetail.customerPhone")} *</Label>
-                  <PhoneInput
+                  <Input type="tel" autoComplete="tel"
                     id="order-delivery-phone"
                     placeholder={t("businessDetail.phonePlaceholder")}
                     value={deliveryPhone}
                     onChange={(e) => setDeliveryPhone(e.target.value)}
-                    wrapperClassName="mt-1.5"
+                    className="mt-1.5"
                   />
+                  <p className="mt-1 text-xs text-muted-foreground">{t("common.internationalContactHint")}</p>
                 </div>
                 <div className="mb-3">
                   <Label>{t("businessDetail.bairro")} *</Label>
@@ -822,7 +822,7 @@ const BusinessDetail = () => {
                   {(deliveryPricing.byRoad || deliveryPricing.isError) && (
                     <div className="space-y-1">
                       {deliveryPrice && <p className="text-sm font-medium">
-                        {t("sendPage.deliveryPrice")} · {formatCFA(deliveryPrice.preco)}
+                        {t("sendPage.deliveryPrice")} · {formatCustomerPrice(deliveryPrice.preco)}
                       </p>}
                       <DeliveryQuoteStatus pricing={deliveryPricing} />
                     </div>
@@ -1094,14 +1094,14 @@ const BusinessDetail = () => {
               {cartItems.map((i) => (
                 <div key={i.id} className="flex justify-between gap-3">
                   <span className="min-w-0">{i.name} x{i.id ? cart[i.id] : 0}</span>
-                  <span className="shrink-0 whitespace-nowrap font-medium">{formatCFA(i.price * (cart[i.id] ?? 0))}</span>
+                  <span className="min-w-0 text-right font-medium">{formatCustomerPrice(i.price * (cart[i.id] ?? 0))}</span>
                 </div>
               ))}
               {activeConsumption === "entrega" ? (
                 <>
                   <div className="flex justify-between border-t mt-1.5 pt-1.5">
                     <span className="text-muted-foreground">{t("businessDetail.total")}</span>
-                    <span>{formatCFA(cartTotal)}</span>
+                    <span>{formatCustomerPrice(cartTotal)}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Taxa de entrega</span>
@@ -1111,13 +1111,13 @@ const BusinessDetail = () => {
                         : deliveryPriceLoading
                           ? "…"
                           : deliveryPrice
-                            ? formatCFA(deliveryPrice.preco)
+                            ? formatCustomerPrice(deliveryPrice.preco)
                             : "sem entrega"}
                     </span>
                   </div>
                   <div className="flex justify-between font-bold border-t mt-1.5 pt-1.5">
                     <span>Total a pagar</span>
-                    <span>{pricedDelivery ? formatCFA(cartTotal + (deliveryPrice?.preco ?? 0)) : "—"}</span>
+                    <span>{pricedDelivery ? formatCustomerPrice(cartTotal + (deliveryPrice?.preco ?? 0)) : "—"}</span>
                   </div>
                   <DeliveryQuoteStatus pricing={deliveryPricing} />
                   {bairro && !deliveryPricing.byRoad && !deliveryPricing.tariffPending && !deliveryPriceLoading && !deliveryPrice && (
@@ -1130,7 +1130,7 @@ const BusinessDetail = () => {
               ) : (
                 <div className="flex justify-between font-bold border-t mt-1.5 pt-1.5">
                   <span>{t("businessDetail.total")}</span>
-                  <span>{formatCFA(cartTotal)}</span>
+                  <span>{formatCustomerPrice(cartTotal)}</span>
                 </div>
               )}
             </div>
@@ -1160,7 +1160,7 @@ const BusinessDetail = () => {
                 telefone que o motorista vai usar. */}
             <div className="grid gap-2">
               <Label htmlFor="order-phone">{t("businessDetail.customerPhone")}</Label>
-              <PhoneInput
+              <Input type="tel" autoComplete="tel"
                 id="order-phone"
                 placeholder={t("businessDetail.phonePlaceholder")}
                 value={activeConsumption === "entrega" ? deliveryPhone : orderCustomerPhone}
@@ -1168,7 +1168,7 @@ const BusinessDetail = () => {
                   activeConsumption === "entrega" ? setDeliveryPhone(e.target.value) : setOrderCustomerPhone(e.target.value)
                 }
               />
-              <p className="text-xs text-muted-foreground">{t("businessDetail.otherRecipientHint")}</p>
+              <p className="text-xs text-muted-foreground">{t("businessDetail.otherRecipientHint")} {t("common.internationalContactHint")}</p>
             </div>
             <div className="grid gap-2">
               <Label htmlFor="order-notes">{t("businessDetail.orderNotes")}</Label>
@@ -1220,7 +1220,7 @@ const BusinessDetail = () => {
               </span>
             </span>
             <span className="min-w-0 truncate text-body font-semibold">{t("businessDetail.viewCart")}</span>
-            <span className="shrink-0 text-price">{formatCFA(cartTotal)}</span>
+            <span className="shrink-0 text-price">{formatCustomerPrice(cartTotal)}</span>
           </button>
         </div>
       )}
@@ -1321,7 +1321,7 @@ const MenuItemCard = ({ item, qty, onAdd, onRemove }: {
       )}
       <div className="flex flex-1 flex-col gap-1 p-2 sm:p-3">
         <h4 className="break-words text-sm font-semibold leading-tight sm:text-base">{item.name}</h4>
-        <p className="text-sm font-bold">{formatCFA(item.price)}</p>
+        <p className="text-sm font-bold">{formatCustomerPrice(item.price)}</p>
         {soldOut ? (
           <p className="mt-auto pt-1 text-xs font-medium text-destructive">{t("businessDetail.soldOut")}</p>
         ) : (

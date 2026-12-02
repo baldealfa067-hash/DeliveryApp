@@ -20,7 +20,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useBairros } from "@/hooks/useBairros";
 import { useGeolocation, type GeoPosition } from "@/hooks/useGeolocation";
 import { useDeliveryPrice, useCreateSendOrder, type TipoEnvio } from "@/hooks/useSendOrder";
-import { formatCFA } from "@/lib/format";
+import { formatCustomerPrice } from "@/lib/format";
 
 const DeliveryLocationMap = lazy(() => import("@/components/DeliveryLocationMap"));
 
@@ -252,8 +252,9 @@ const SendPage = () => {
         <Label>{t("sendPage.contact")}</Label>
         <Input className="h-12" placeholder={t("sendPage.yourName")} value={nome}
           onChange={(e) => setNome(e.target.value)} />
-        <Input className="h-12" inputMode="tel" placeholder={t("sendPage.phonePlaceholder")}
+        <Input className="h-12" type="tel" autoComplete="tel" placeholder={t("sendPage.phonePlaceholder")}
           value={telefone} onChange={(e) => setTelefone(e.target.value)} />
+        <p className="text-xs text-muted-foreground">{t("common.internationalContactHint")}</p>
       </CardContent></Card>
 
       {/* 5. O preço, ANTES do botão (§14, §83) */}
@@ -271,7 +272,7 @@ const SendPage = () => {
             <>
               <div className="flex items-baseline justify-between gap-2">
                 <span className="text-sm text-muted-foreground">{t("sendPage.deliveryPrice")}</span>
-                <span className="text-2xl font-bold">{formatCFA(preco.preco)}</span>
+                <span className="text-2xl font-bold">{formatCustomerPrice(preco.preco)}</span>
               </div>
               {preco.fleet_name && <p className="text-xs text-muted-foreground mt-1">
                 {t("sendPage.byFleet", { fleet: preco.fleet_name })}
@@ -292,7 +293,7 @@ const SendPage = () => {
       <Button className="w-full h-14 text-base" disabled={!podeEnviar || criar.isPending}
         onClick={submeter}>
         {criar.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-        {preco ? t("sendPage.confirmWithPrice", { price: formatCFA(preco.preco) }) : t("sendPage.confirm")}
+        {preco ? t("sendPage.confirmWithPrice", { price: formatCustomerPrice(preco.preco) }) : t("sendPage.confirm")}
       </Button>
     </div>
   );

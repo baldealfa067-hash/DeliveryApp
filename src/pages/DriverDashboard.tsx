@@ -1,3 +1,4 @@
+import { CustomerContactLinks } from "@/components/CustomerContactLinks";
 import { DeliveryContactImageUpload } from "@/components/DeliveryContactImage";
 import { IndependentDriverFinance, IndependentDriverPrices } from "@/components/IndependentDriverOperations";
 import { lazy, Suspense, useEffect, useState, useRef } from "react";
@@ -452,11 +453,8 @@ const DriverDashboard = () => {
                         <Phone className="h-4 w-4" /> {t("driverDashboard.callRestaurant")}
                       </a>
                     )}
-                    {delivery.status === "recolhido" && delivery.customer_phone && (
-                      <a href={`tel:${delivery.customer_phone.replace(/\s/g, "")}`}
-                        className="inline-flex h-11 items-center gap-1.5 rounded-lg bg-success-soft px-3 text-sm font-medium text-success-foreground">
-                        <Phone className="h-4 w-4" /> {t("driverDashboard.callCustomer", "Ligar ao cliente")}
-                      </a>
+                    {["recolhido", "em_entrega"].includes(delivery.status) && delivery.customer_phone && (
+                      <CustomerContactLinks phone={delivery.customer_phone} />
                     )}
                   </div>
                 </div>
