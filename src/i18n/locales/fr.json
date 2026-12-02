@@ -1810,5 +1810,14 @@
     "grossFee": "Frais de livraison (bruts)",
     "tripDistance": "Du retrait à la destination · {{distance}}",
     "toPickup": "À vol d’oiseau jusqu’au retrait · {{distance}}"
+  },
+  "orderPrint": {
+    "title": "Imprimer la commande",
+    "selectItems": "Sélectionnez les articles pour la cuisine ou le bar.",
+    "kitchen": "Bon de cuisine",
+    "bar": "Bon de bar",
+    "receipt": "Reçu client",
+    "amountDue": "Total à payer",
+    "failed": "Impossible d’ouvrir l’impression."
   }
 }

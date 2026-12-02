@@ -1,3 +1,4 @@
+import { OrderPrintActions } from "@/components/OrderPrintActions";
 import { CustomerContactLinks } from "@/components/CustomerContactLinks";
 import { DeliveryConfirmationCode } from "@/components/DeliveryConfirmationCode";
 import { useState, useEffect } from "react";
@@ -369,6 +370,7 @@ const OrderManagement = ({ businessId }: OrderManagementProps) => {
               </DialogHeader>
 
               {detailFor(selected)}
+              <OrderPrintActions key={selected.id} order={selected} />
 
               <DialogFooter className="sm:flex-col sm:space-x-0">
                 <OrderActions

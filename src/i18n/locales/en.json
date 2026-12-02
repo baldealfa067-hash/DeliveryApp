@@ -1810,5 +1810,14 @@
     "grossFee": "Delivery fee (gross)",
     "tripDistance": "Pickup to destination · {{distance}}",
     "toPickup": "Straight-line distance to pickup · {{distance}}"
+  },
+  "orderPrint": {
+    "title": "Print order",
+    "selectItems": "Select the items for the kitchen or bar.",
+    "kitchen": "Kitchen ticket",
+    "bar": "Bar ticket",
+    "receipt": "Customer receipt",
+    "amountDue": "Total due",
+    "failed": "Could not open printing."
   }
 }

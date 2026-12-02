@@ -1810,5 +1810,14 @@
     "grossFee": "Taxa de entrega (bruta)",
     "tripDistance": "Recolha ao destino · {{distance}}",
     "toPickup": "Até à recolha em linha reta · {{distance}}"
+  },
+  "orderPrint": {
+    "title": "Imprimir pedido",
+    "selectItems": "Seleciona os artigos para a cozinha ou para o bar.",
+    "kitchen": "Comanda de cozinha",
+    "bar": "Comanda de bar",
+    "receipt": "Recibo do cliente",
+    "amountDue": "Total a pagar",
+    "failed": "Não foi possível abrir a impressão."
   }
 }

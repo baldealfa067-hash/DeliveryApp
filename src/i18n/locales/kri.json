@@ -1496,5 +1496,14 @@
     "grossFee": "Taxa di entrega (brutu)",
     "tripDistance": "Di toma te distinu · {{distance}}",
     "toPickup": "Te pontu di toma na linha reta · {{distance}}"
+  },
+  "orderPrint": {
+    "title": "Imprimi pididu",
+    "selectItems": "Skodji artigus pa kuzinha o bar.",
+    "kitchen": "Komanda di kuzinha",
+    "bar": "Komanda di bar",
+    "receipt": "Resibu di kliente",
+    "amountDue": "Total pa paga",
+    "failed": "I ka pudi abri imprenson."
   }
 }
