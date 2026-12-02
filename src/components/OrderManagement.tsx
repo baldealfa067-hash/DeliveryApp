@@ -1,3 +1,4 @@
+import { RestaurantOrderGroup, RestaurantOrderOffers } from "@/components/RestaurantOrderGroup";
 import { ManualOrderDialog } from "@/components/ManualOrderDialog";
 import { supabase } from "@/integrations/supabase/client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -255,7 +256,7 @@ const OrderManagement = ({ businessId, canCancel }: OrderManagementProps) => {
   // discreta ao lado de "Ver" (§5.5: uma accao principal larga, em baixo).
   const statusActions = (order: Order, onSuccess?: () => void) => {
     const { steps, requiresDriverProof } = restaurantOrderActions(order.status, order.consumption_option);
-    const avancar = steps.find((s) => s !== "cancelado");
+    const avancar = steps.find((s) => s !== "cancelado" && (s !== "concluido" || !order.restaurant_group_id));
     const podeCancelar = canCancel && steps.includes("cancelado");
     const agir = (newStatus: string) => {
       void handleStatusChange(order.id, newStatus, onSuccess);
@@ -374,6 +375,8 @@ const OrderManagement = ({ businessId, canCancel }: OrderManagementProps) => {
               </DialogHeader>
 
               {detailFor(selected)}
+              <RestaurantOrderOffers key={`offers-${selected.id}`} order={selected} />
+              <RestaurantOrderGroup key={`group-${selected.id}`} order={selected} orders={allOrders} onOpenOrder={openOrder} />
               {selected.source === "manual" && selected.consumption_option === "comer_no_local"
                 && ["novo", "confirmado", "em_preparacao", "pronto"].includes(selected.status) && (
                   <div className="space-y-2">
@@ -605,9 +608,12 @@ const OrderCard = ({ order, onOpen }: { order: Order; onOpen: () => void }) => {
           para não competir com o único badge que indica o estado do pedido. */}
       <p className="mt-2 truncate text-body">
         {order.customer_name}
-        <span className="text-muted-foreground"> · {consumo}{order.table_number ? ` · ${t("manualOrder.table", { number: order.table_number })}` : ""}</span>
+        <span className="text-muted-foreground"> · {consumo}</span>
       </p>
 
+      {order.table_number && (
+        <p className="mt-0.5 text-caption font-medium">{t("manualOrder.table", { number: order.table_number })}</p>
+      )}
       <p className="mt-0.5 truncate text-caption text-muted-foreground">{resumo}</p>
 
       {/* Pagamento online: discreto. Ícone e texto curto, nunca só a cor (§3). */}

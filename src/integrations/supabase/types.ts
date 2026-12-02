@@ -2157,6 +2157,18 @@ export type Database = {
         Args: { p_bairro?: string; p_name: string; p_phone: string }
         Returns: string
       }
+      group_restaurant_orders: {
+        Args: { p_main_order_id: string; p_order_ids: string[] }
+        Returns: undefined
+      }
+      advance_restaurant_order_group: {
+        Args: { p_main_order_id: string; p_status: string }
+        Returns: undefined
+      }
+      mark_restaurant_order_offer: {
+        Args: { p_order_id: string; p_expected_items: Json; p_item_index?: number | null }
+        Returns: undefined
+      }
       move_manual_order_table: {
         Args: { p_order_id: string; p_table_number: number }
         Returns: boolean
@@ -2328,6 +2340,7 @@ export type Database = {
         Args: { p_business_id: string; p_status?: string }
         Returns: {
           table_number: number | null
+          restaurant_group_id: string | null
           address: string
           bairro: string
           business_id: string

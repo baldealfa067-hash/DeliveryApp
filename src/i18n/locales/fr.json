@@ -1822,6 +1822,21 @@
     "tripDistance": "Du retrait à la destination · {{distance}}",
     "toPickup": "À vol d’oiseau jusqu’au retrait · {{distance}}"
   },
+  "restaurantGroup": {
+    "markOffer": "Marquer comme offert",
+    "offerTarget": "Choisir un article ou toute la commande",
+    "wholeOrder": "Toute la commande",
+    "applyOffer": "Appliquer l’offre",
+    "offerSaved": "Offre enregistrée.",
+    "account": "Addition nº {{number}}",
+    "join": "Regrouper les commandes",
+    "selectOrders": "Sélectionner les commandes du même client",
+    "confirm": "Confirmer les nouvelles commandes",
+    "finish": "Terminer toutes les commandes",
+    "finishHint": "Marquez toutes les commandes de l’addition comme prêtes pour les terminer ensemble.",
+    "receipt": "Imprimer le reçu groupé",
+    "saved": "Addition mise à jour."
+  },
   "orderPrint": {
     "selectedTotal": "Sous-total du bon",
     "complimentary": "Offert",

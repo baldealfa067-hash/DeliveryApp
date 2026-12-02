@@ -43,7 +43,11 @@ function printTicket(title: string, lines: string[]) {
   }
 }
 
-export function OrderPrintActions({ order }: { order: Order }) {
+export function OrderPrintActions({ order, receiptOnly, receiptOrderNumbers }: {
+  order: Order;
+  receiptOnly?: boolean;
+  receiptOrderNumbers?: number[];
+}) {
   const { t, i18n } = useTranslation();
   const [selection, setSelection] = useState<number[]>([]);
   const print = (kind: "kitchen" | "bar" | "receipt") => {
@@ -52,7 +56,7 @@ export function OrderPrintActions({ order }: { order: Order }) {
     const items = receipt ? order.items : order.items.filter((_, index) => selection.includes(index));
     const lines = [
       order.business_name,
-      `#${order.order_number} · ${new Date(order.created_at).toLocaleString(i18n.language)}`,
+      `${(receiptOrderNumbers ?? [order.order_number]).map((number) => `#${number}`).join(" · ")} · ${new Date(order.created_at).toLocaleString(i18n.language)}`,
       order.table_number ? t("manualOrder.table", { number: order.table_number }) : null,
       "────────────",
       ...items.map((item) => {
@@ -85,6 +89,12 @@ export function OrderPrintActions({ order }: { order: Order }) {
       toast.error(t("orderPrint.failed"));
     }
   };
+
+  if (receiptOnly) {
+    return <Button type="button" variant="outline" size="sm" onClick={() => print("receipt")}>
+      {t("restaurantGroup.receipt")}
+    </Button>;
+  }
 
   return (
     <div className="space-y-3 rounded-lg border p-3">

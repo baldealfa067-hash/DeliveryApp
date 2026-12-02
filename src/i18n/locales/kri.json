@@ -1508,6 +1508,21 @@
     "tripDistance": "Di toma te distinu · {{distance}}",
     "toPickup": "Te pontu di toma na linha reta · {{distance}}"
   },
+  "restaurantGroup": {
+    "markOffer": "Marka suma oferta",
+    "offerTarget": "Skodji un artigu o pedido interu",
+    "wholeOrder": "Pedido interu",
+    "applyOffer": "Aplica oferta",
+    "offerSaved": "Oferta registadu.",
+    "account": "Konta #{{number}}",
+    "join": "Junta pedidus na konta",
+    "selectOrders": "Skodji pedidus di mesmu kliente",
+    "confirm": "Konfirma pedidus nobu",
+    "finish": "Konklui tudu pedidus",
+    "finishHint": "Marka tudu pedidus di konta suma prontu pa konklui djuntu.",
+    "receipt": "Imprimi resibu di konta",
+    "saved": "Konta atualizadu."
+  },
   "orderPrint": {
     "selectedTotal": "Subtotal di es komanda",
     "complimentary": "Oferta",

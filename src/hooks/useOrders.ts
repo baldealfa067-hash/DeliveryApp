@@ -8,6 +8,7 @@ export interface Order {
   customer_id?: string | null;
   customer_name: string | null;
   table_number?: number | null;
+  restaurant_group_id?: string | null;
   customer_phone: string | null;
   business_id: string;
   business_name?: string;

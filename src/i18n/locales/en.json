@@ -1822,6 +1822,21 @@
     "tripDistance": "Pickup to destination · {{distance}}",
     "toPickup": "Straight-line distance to pickup · {{distance}}"
   },
+  "restaurantGroup": {
+    "markOffer": "Mark as complimentary",
+    "offerTarget": "Choose an item or the entire order",
+    "wholeOrder": "Entire order",
+    "applyOffer": "Apply offer",
+    "offerSaved": "Offer recorded.",
+    "account": "Bill #{{number}}",
+    "join": "Add orders to bill",
+    "selectOrders": "Select orders for the same customer",
+    "confirm": "Confirm new orders",
+    "finish": "Complete all orders",
+    "finishHint": "Mark all orders on the bill as ready to complete them together.",
+    "receipt": "Print combined receipt",
+    "saved": "Bill updated."
+  },
   "orderPrint": {
     "selectedTotal": "Ticket subtotal",
     "complimentary": "Complimentary",

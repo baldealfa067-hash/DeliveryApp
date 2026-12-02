@@ -1822,6 +1822,21 @@
     "tripDistance": "Recolha ao destino · {{distance}}",
     "toPickup": "Até à recolha em linha reta · {{distance}}"
   },
+  "restaurantGroup": {
+    "markOffer": "Marcar como oferta",
+    "offerTarget": "Escolhe um artigo ou o pedido inteiro",
+    "wholeOrder": "Pedido inteiro",
+    "applyOffer": "Aplicar oferta",
+    "offerSaved": "Oferta registada.",
+    "account": "Conta #{{number}}",
+    "join": "Juntar pedidos à conta",
+    "selectOrders": "Selecionar pedidos do mesmo cliente",
+    "confirm": "Confirmar pedidos novos",
+    "finish": "Concluir todos os pedidos",
+    "finishHint": "Marca todos os pedidos da conta como prontos para os concluir juntos.",
+    "receipt": "Imprimir recibo da conta",
+    "saved": "Conta atualizada."
+  },
   "orderPrint": {
     "selectedTotal": "Subtotal desta comanda",
     "complimentary": "Oferta",
