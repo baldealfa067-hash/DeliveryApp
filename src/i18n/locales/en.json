@@ -1788,5 +1788,26 @@
     "resetActive": "Complete or cancel active orders before resetting.",
     "resetError": "Could not reset the operation.",
     "resetDone": "The dashboard now counts orders and sales for the new operation."
+  },
+  "deliveryTariff": {
+    "title": "Delivery rates",
+    "firstKm": "Up to 1 km (CFA)",
+    "extraKm": "Per extra km (CFA)",
+    "enable": "Enable distance-based pricing",
+    "saved": "Rate saved.",
+    "roadDistance": "Road distance · {{distance}}",
+    "routeUnavailable": "Could not calculate the delivery fee.",
+    "checkPrice": "Check the updated fee before continuing.",
+    "paymentChanged": "The total changed. Check the amount paid before confirming.",
+    "manualHint": "The fee is based on the distance by road.",
+    "routeTooFar": "This route exceeds the 25 km limit.",
+    "tooManyQuotes": "Too many requests. Try again within a minute.",
+    "expiresIn": "Quote valid for another {{time}}.",
+    "refreshing": "Refreshing quote…",
+    "priceChanged": "The fee changed. Confirm the new amount.",
+    "acceptPrice": "Accept new price",
+    "grossFee": "Delivery fee (gross)",
+    "tripDistance": "Pickup to destination · {{distance}}",
+    "toPickup": "Straight-line distance to pickup · {{distance}}"
   }
 }

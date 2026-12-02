@@ -26,6 +26,8 @@ import { useBusinessCategories } from "@/hooks/useProviders";
 import { translateCategoryName } from "@/lib/categoryI18n";
 import { useCreateOrder } from "@/hooks/useOrders";
 import { useBairros } from "@/hooks/useBairros";
+import { DeliveryQuoteStatus } from "@/components/DeliveryQuoteStatus";
+import { deliveryQuoteExpired } from "@/hooks/useDeliveryTariff";
 import { useDeliveryPrice } from "@/hooks/useFleet";
 import { useRequireClientAuth } from "@/hooks/useRequireClientAuth";
 import { ClientSignupDialog } from "@/components/ClientSignupDialog";
@@ -135,6 +137,7 @@ const BusinessDetail = () => {
   const [voiceFieldKey, setVoiceFieldKey] = useState(0);
   const [paymentMethod, setPaymentMethod] = useState<"entrega" | "online">("entrega");
   /** Nome do objecto no bucket privado `comprovativos` (não é uma URL). */
+  const [proofTotal, setProofTotal] = useState<number | null>(null);
   const [paymentProofUrl, setPaymentProofUrl] = useState<string | null>(null);
   /** Miniatura local do ficheiro escolhido: o bucket é privado, não há URL pública. */
   const [paymentProofPreview, setPaymentProofPreview] = useState<string | null>(null);
@@ -168,7 +171,8 @@ const BusinessDetail = () => {
      O preço vem do bairro (§15), não da distância, e é resolvido no servidor --
      get_delivery_price() devolve só o valor aplicável, nunca a grelha de preços
      de nenhuma frota. */
-  const { data: deliveryPrice, isLoading: deliveryPriceLoading } = useDeliveryPrice(bairro || null);
+  const deliveryPricing = useDeliveryPrice(bairro || null, { businessId: id, destination: customerLocation });
+  const { data: deliveryPrice, isLoading: deliveryPriceLoading } = deliveryPricing;
   const bizUserId = business ? String((business as Record<string, unknown>).user_id ?? "") : "";
   const isOwnProfile = user?.id === bizUserId && !!user;
   const { requireAuth, open: signupOpen, setOpen: setSignupOpen, onSignupSuccess } = useRequireClientAuth();
@@ -350,6 +354,7 @@ const BusinessDetail = () => {
       const { error } = await supabase.storage.from(COMPROVATIVOS_BUCKET).upload(fileName, file, { contentType: file.type });
       if (error) throw error;
       setPaymentProofUrl(fileName);
+      setProofTotal(valorOrangeMoney);
       setPaymentProofPreview((antiga) => {
         if (antiga) URL.revokeObjectURL(antiga);
         return URL.createObjectURL(file);
@@ -373,7 +378,9 @@ const BusinessDetail = () => {
 
   const businessMerchantCode = paymentInfo?.merchant_code ?? "";
   const businessPaymentNumber = paymentInfo?.payment_number ?? "";
-  const hasOnlinePayment = !!(businessMerchantCode || businessPaymentNumber);
+  const pricedDelivery = !deliveryPricing.tariffPending && (!deliveryPricing.byRoad ||
+    !!deliveryPrice?.quoteId && !deliveryPricing.isError && !deliveryPricing.priceChanged);
+  const hasOnlinePayment = !!(businessMerchantCode || businessPaymentNumber) && pricedDelivery;
   // Fase 6.1: no Orange Money o restaurante recebe TUDO -- comida e entrega. Mostrar
   // só a comida fazia o cliente transferir a menos.
   const valorOrangeMoney = cartTotal + (deliveryPrice?.preco ?? 0);
@@ -385,6 +392,10 @@ const BusinessDetail = () => {
     if (!pagaOrangeMoney) return false;
     if (paymentProofUploading) {
       toast.info(t("businessDetail.proofStillUploading"));
+      return true;
+    }
+    if (deliveryPricing.byRoad && paymentProofUrl && proofTotal !== valorOrangeMoney) {
+      toast.error(t("deliveryTariff.paymentChanged"));
       return true;
     }
     if (!paymentProofUrl) {
@@ -409,6 +420,14 @@ const BusinessDetail = () => {
     return true;
   };
 
+  const ensureDeliveryQuote = () => {
+    if (activeConsumption !== "entrega") return true;
+    if (pricedDelivery && !deliveryQuoteExpired(deliveryPrice)) return true;
+    if (!deliveryPricing.isFetching && (deliveryPricing.canQuote || deliveryPricing.isError)) void deliveryPricing.refetch();
+    toast.info(t("deliveryTariff.checkPrice"));
+    return false;
+  };
+
   const sendOrder = async () => {
     if (!id) return;
     if (!cartItems.length) return toast.error(t("businessDetail.addItems"));
@@ -420,7 +439,8 @@ const BusinessDetail = () => {
       if (!deliveryPhone.trim()) return toast.error(t("businessDetail.enterPhone"));
       if (!bairro.trim()) return toast.error(t("businessDetail.selectBairro"));
     }
-    if (!hasDeliveryPoints() || travarSemComprovativo()) return;
+    if (!hasDeliveryPoints()) return;
+    if (user && (!ensureDeliveryQuote() || travarSemComprovativo())) return;
     if (user) setOrderConfirmOpen(true);
     else requireAuth(() => setConfirmarAposLogin(true));
   };
@@ -430,6 +450,7 @@ const BusinessDetail = () => {
     if (!orderCustomerName.trim()) return toast.error(t("businessDetail.enterName"));
     const phoneForOrder = activeConsumption === "entrega" ? deliveryPhone.trim() : orderCustomerPhone.trim();
     if (!phoneForOrder) return toast.error(t("businessDetail.enterPhone"));
+    if (!ensureDeliveryQuote()) return;
     if (!hasDeliveryPoints() || travarSemComprovativo()) {
       setOrderConfirmOpen(false);
       return;
@@ -451,6 +472,7 @@ const BusinessDetail = () => {
         address: activeConsumption === "entrega" ? [bairro.trim(), referencePoint.trim()].filter(Boolean).join(" - ") : undefined,
         notes: orderNotes.trim() || undefined,
         bairro: activeConsumption === "entrega" ? bairro.trim() || undefined : undefined,
+        deliveryQuoteId: activeConsumption === "entrega" ? deliveryPrice?.quoteId : undefined,
         customerLat: activeConsumption === "entrega" ? customerLocation?.lat : undefined,
         customerLng: activeConsumption === "entrega" ? customerLocation?.lng : undefined,
         voiceNoteUrl: activeConsumption === "entrega" ? uploadedVoiceUrl || undefined : undefined,
@@ -797,6 +819,14 @@ const BusinessDetail = () => {
                     <span className="font-medium">{t("businessDetail.payOnDelivery")}</span>
                   </button>
 
+                  {(deliveryPricing.byRoad || deliveryPricing.isError) && (
+                    <div className="space-y-1">
+                      {deliveryPrice && <p className="text-sm font-medium">
+                        {t("sendPage.deliveryPrice")} · {formatCFA(deliveryPrice.preco)}
+                      </p>}
+                      <DeliveryQuoteStatus pricing={deliveryPricing} />
+                    </div>
+                  )}
                   {hasOnlinePayment && (
                     <div
                       className={cn(
@@ -1076,7 +1106,7 @@ const BusinessDetail = () => {
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Taxa de entrega</span>
                     <span>
-                      {!bairro
+                      {!bairro || (deliveryPricing.byRoad && !deliveryPrice && !deliveryPricing.canQuote)
                         ? "—"
                         : deliveryPriceLoading
                           ? "…"
@@ -1087,9 +1117,10 @@ const BusinessDetail = () => {
                   </div>
                   <div className="flex justify-between font-bold border-t mt-1.5 pt-1.5">
                     <span>Total a pagar</span>
-                    <span>{formatCFA(cartTotal + (deliveryPrice?.preco ?? 0))}</span>
+                    <span>{pricedDelivery ? formatCFA(cartTotal + (deliveryPrice?.preco ?? 0)) : "—"}</span>
                   </div>
-                  {bairro && !deliveryPriceLoading && !deliveryPrice && (
+                  <DeliveryQuoteStatus pricing={deliveryPricing} />
+                  {bairro && !deliveryPricing.byRoad && !deliveryPricing.tariffPending && !deliveryPriceLoading && !deliveryPrice && (
                     <p className="text-xs text-muted-foreground mt-1.5">
                       Nenhuma frota entrega em {bairro} de momento. O pedido pode
                       ser feito, mas não será atribuído a um motorista.
@@ -1156,7 +1187,7 @@ const BusinessDetail = () => {
             </Button>
             <Button
               onClick={confirmOrder}
-              disabled={sending || faltaComprovativo || !orderCustomerName.trim() || !(activeConsumption === "entrega" ? deliveryPhone : orderCustomerPhone).trim()}
+              disabled={sending || (activeConsumption === "entrega" && !pricedDelivery) || faltaComprovativo || !orderCustomerName.trim() || !(activeConsumption === "entrega" ? deliveryPhone : orderCustomerPhone).trim()}
               className="gap-2 min-h-12"
             >
               {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}

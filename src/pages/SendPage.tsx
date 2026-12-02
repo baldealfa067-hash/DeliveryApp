@@ -1,3 +1,5 @@
+import { DeliveryQuoteStatus } from "@/components/DeliveryQuoteStatus";
+import { deliveryQuoteExpired } from "@/hooks/useDeliveryTariff";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
@@ -66,7 +68,6 @@ const SendPage = () => {
   const [nome, setNome] = useState("");
   const [telefone, setTelefone] = useState("");
 
-  const { data: preco, isLoading: aCarregarPreco } = useDeliveryPrice(destinoBairro || null);
 
   useEffect(() => {
     if (!loading && !user) navigate("/login", { replace: true });
@@ -85,14 +86,22 @@ const SendPage = () => {
   }, [user?.id]);
 
   const pontoRecolha = recolhaPonto ?? geo.position;
+  const pricing = useDeliveryPrice(destinoBairro || null, { pickup: pontoRecolha, destination: destinoPonto });
+  const { data: preco, isLoading: aCarregarPreco } = pricing;
   const podeEnviar = Boolean(recolhaBairro && destinoBairro && telefone.trim() && preco
-    && pontoRecolha && destinoPonto);
+    && pontoRecolha && destinoPonto && !pricing.isError && !pricing.priceChanged);
 
   const submeter = () => {
     if (!podeEnviar || criar.isPending) return;
+    if (deliveryQuoteExpired(preco)) {
+      void pricing.refetch();
+      toast.info(t("deliveryTariff.checkPrice"));
+      return;
+    }
     criar.mutate(
       {
         tipo, descricao,
+        deliveryQuoteId: preco?.quoteId,
         recolhaMorada: [recolhaBairro, recolhaReferencia.trim()].filter(Boolean).join(" - "),
         recolhaBairro,
         recolhaVoz,
@@ -252,7 +261,11 @@ const SendPage = () => {
         <CardContent className="p-4">
           {!destinoBairro ? (
             <p className="text-sm text-muted-foreground">{t("sendPage.pickBairroToSeePrice")}</p>
-          ) : aCarregarPreco ? (
+          ) : pricing.isError ? (
+            <DeliveryQuoteStatus pricing={pricing} />
+          ) : pricing.byRoad && !pricing.canQuote ? (
+            <p className="text-sm text-muted-foreground">{t("sendPage.mapPointsRequired")}</p>
+          ) : aCarregarPreco || pricing.tariffPending ? (
             <p className="text-sm text-muted-foreground">{t("sendPage.loadingPrice")}</p>
           ) : preco ? (
             <>
@@ -260,9 +273,10 @@ const SendPage = () => {
                 <span className="text-sm text-muted-foreground">{t("sendPage.deliveryPrice")}</span>
                 <span className="text-2xl font-bold">{formatCFA(preco.preco)}</span>
               </div>
-              <p className="text-xs text-muted-foreground mt-1">
+              {preco.fleet_name && <p className="text-xs text-muted-foreground mt-1">
                 {t("sendPage.byFleet", { fleet: preco.fleet_name })}
-              </p>
+              </p>}
+              <DeliveryQuoteStatus pricing={pricing} />
             </>
           ) : (
             <p className="text-sm text-destructive">

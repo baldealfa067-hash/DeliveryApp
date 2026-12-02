@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 
 /**
@@ -14,12 +14,6 @@ const rpc = supabase.rpc.bind(supabase) as unknown as (
   fn: string, args?: Record<string, unknown>,
 ) => Promise<{ data: unknown; error: { message: string } | null }>;
 
-export interface PrecoEntrega {
-  fleet_id: string;
-  fleet_name: string;
-  preco: number;
-}
-
 export interface EnvioCriado {
   order_id: string;
   order_number: number;
@@ -31,21 +25,11 @@ export interface EnvioCriado {
 
 export type TipoEnvio = "documento" | "objeto" | "outro";
 
-/** Preço para um bairro de destino. `null` = ninguém entrega lá. */
-export const useDeliveryPrice = (bairro: string | null) =>
-  useQuery({
-    queryKey: ["preco-entrega", bairro],
-    enabled: !!bairro && bairro.trim().length > 0,
-    queryFn: async () => {
-      const { data, error } = await rpc("get_delivery_price", { p_bairro: bairro });
-      if (error) throw new Error(error.message);
-      const linhas = (data ?? []) as PrecoEntrega[];
-      return linhas.length > 0 ? linhas[0] : null;
-    },
-  });
+export { useDeliveryPricing as useDeliveryPrice } from "@/hooks/useDeliveryTariff";
 
 export interface NovoEnvio {
   tipo: TipoEnvio;
+  deliveryQuoteId?: string;
   descricao: string;
   recolhaMorada: string;
   recolhaBairro: string | null;
@@ -81,11 +65,13 @@ export const useCreateSendOrder = () => {
         p_customer_lat: e.destinoLat,
         p_customer_lng: e.destinoLng,
         p_payment_method: "entrega",
+        ...(e.deliveryQuoteId ? { p_delivery_quote_id: e.deliveryQuoteId } : {}),
       });
       if (error) throw new Error(error.message);
       return data as EnvioCriado;
     },
     onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["delivery-price"] });
       qc.invalidateQueries({ queryKey: ["orders"] });
       qc.invalidateQueries({ queryKey: ["customer-orders"] });
     },

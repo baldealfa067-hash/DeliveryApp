@@ -111,6 +111,14 @@ const DriverDashboard = () => {
   const [submittingProof, setSubmittingProof] = useState(false);
   const createProof = useSubmitDeliveryPhoto();
   const [driverPosition, setDriverPosition] = useState<{ lat: number; lng: number } | null>(null);
+  const offerDistances = new Intl.NumberFormat(i18n.language, {
+    style: "unit", unit: "kilometer", maximumFractionDigits: 2,
+  });
+  const distanceToPickup = ({ restaurant_lat, restaurant_lng }: Pick<Delivery, "restaurant_lat" | "restaurant_lng">) => {
+    if (!driverPosition || restaurant_lat == null || restaurant_lng == null
+      || Math.abs(restaurant_lat) > 90 || Math.abs(restaurant_lng) > 180) return null;
+    return offerDistances.format(latLng(driverPosition.lat, driverPosition.lng).distanceTo([restaurant_lat, restaurant_lng]) / 1000);
+  };
   const photoInputRef = useRef<HTMLInputElement>(null);
   const lastLocationPushRef = useRef(0);
 
@@ -533,56 +541,66 @@ const DriverDashboard = () => {
               </div>
             ) : (
               <div className="flex flex-col gap-3 mt-3">
-                {availableDeliveries.map((d) => (
-                  <Card key={d.id}>
-                    {/* O botão vai POR BAIXO, a toda a largura. Numa coluna à
-                        direita ocupava a altura toda do cartão e deixava o
-                        conteúdo espremido, com as moradas cortadas. */}
-                    <CardContent className="p-3">
-                      <div className="min-w-0 space-y-0.5">
-                        <p className="text-base font-bold break-words">{d.restaurant_name}</p>
-                        <p className="line-clamp-2 text-sm text-muted-foreground">📍 {d.restaurant_address ?? t("driverDashboard.notAvailable")}</p>
-                        <p className="line-clamp-2 text-sm text-muted-foreground">🏠 {d.customer_address ?? t("driverDashboard.notAvailable")}</p>
-                        {d.distance_km && (
-                          <p className="text-sm text-muted-foreground">↔ {d.distance_km.toFixed(1)} km</p>
-                        )}
-                      </div>
-                      <DeliveryPayload
-                        items={d.items}
-                        orderTotal={d.order_total}
-                        deliveryFee={d.delivery_fee}
-                        paymentMethod={d.payment_method}
-                        paymentStatus={d.payment_status}
-                      />
-                      <p className="mt-3 text-sm font-medium">
-                        {offerSeconds > 0
-                          ? t("driverDashboard.offerTime", { seconds: offerSeconds })
-                          : t("driverDashboard.offerExpired")}
-                      </p>
-                      <div className="mt-2 flex gap-2">
-                        <Button
-                          variant="outline"
-                          onClick={() => declineDelivery.mutate(d.id, {
-                            onError: () => toast.error(t("driverDashboard.offerUnavailable")),
-                          })}
-                          disabled={responding || offerSeconds === 0}
-                          className="h-12"
-                        >
-                          {t("driverDashboard.declineOffer")}
-                        </Button>
-                        <Button
-                          onClick={() => acceptDelivery.mutate(d.id, {
-                            onError: () => toast.error(t("driverDashboard.offerUnavailable")),
-                          })}
-                          disabled={responding || offerSeconds === 0}
-                          className="h-12 flex-1 text-base"
-                        >
-                          {t("driverDashboard.accept")}
-                        </Button>
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))}
+                {availableDeliveries.map((d) => {
+                  const pickupDistance = distanceToPickup(d);
+                  return (
+                    <Card key={d.id}>
+                      {/* O botão vai POR BAIXO, a toda a largura. Numa coluna à
+                          direita ocupava a altura toda do cartão e deixava o
+                          conteúdo espremido, com as moradas cortadas. */}
+                      <CardContent className="p-3">
+                        <div className="min-w-0 space-y-0.5">
+                          <p className="text-base font-bold break-words">{d.restaurant_name}</p>
+                          <p className="line-clamp-2 text-sm text-muted-foreground">📍 {d.restaurant_address ?? t("driverDashboard.notAvailable")}</p>
+                          <p className="line-clamp-2 text-sm text-muted-foreground">🏠 {d.customer_address ?? t("driverDashboard.notAvailable")}</p>
+                          {d.distance_km != null && (
+                            <p className="text-sm text-muted-foreground">
+                              {t("deliveryTariff.tripDistance", { distance: offerDistances.format(d.distance_km) })}
+                            </p>
+                          )}
+                          {pickupDistance && (
+                            <p className="text-sm text-muted-foreground">
+                              {t("deliveryTariff.toPickup", { distance: pickupDistance })}
+                            </p>
+                          )}
+                        </div>
+                        <DeliveryPayload
+                          items={d.items}
+                          orderTotal={d.order_total}
+                          deliveryFee={d.delivery_fee}
+                          paymentMethod={d.payment_method}
+                          paymentStatus={d.payment_status}
+                        />
+                        <p className="mt-3 text-sm font-medium">
+                          {offerSeconds > 0
+                            ? t("driverDashboard.offerTime", { seconds: offerSeconds })
+                            : t("driverDashboard.offerExpired")}
+                        </p>
+                        <div className="mt-2 flex gap-2">
+                          <Button
+                            variant="outline"
+                            onClick={() => declineDelivery.mutate(d.id, {
+                              onError: () => toast.error(t("driverDashboard.offerUnavailable")),
+                            })}
+                            disabled={responding || offerSeconds === 0}
+                            className="h-12"
+                          >
+                            {t("driverDashboard.declineOffer")}
+                          </Button>
+                          <Button
+                            onClick={() => acceptDelivery.mutate(d.id, {
+                              onError: () => toast.error(t("driverDashboard.offerUnavailable")),
+                            })}
+                            disabled={responding || offerSeconds === 0}
+                            className="h-12 flex-1 text-base"
+                          >
+                            {t("driverDashboard.accept")}
+                          </Button>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  );
+                })}
               </div>
             )}
           </TabsContent>

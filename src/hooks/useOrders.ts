@@ -76,6 +76,7 @@ export const useCreateOrder = () => {
       address?: string;
       notes?: string;
       bairro?: string;
+      deliveryQuoteId?: string;
       customerLat?: number;
       customerLng?: number;
       voiceNoteUrl?: string;
@@ -98,11 +99,13 @@ export const useCreateOrder = () => {
         p_voice_note_url: params.voiceNoteUrl ?? null,
         p_payment_method: params.paymentMethod ?? "entrega",
         p_payment_proof_url: params.paymentProofUrl ?? null,
+        ...(params.deliveryQuoteId ? { p_delivery_quote_id: params.deliveryQuoteId } : {}),
       });
       if (error) throw error;
       return data as string;
     },
     onSuccess: (_data, variables) => {
+      void qc.invalidateQueries({ queryKey: ["delivery-price"] });
       qc.invalidateQueries({ queryKey: ["business-orders", variables.businessId] });
       qc.invalidateQueries({ queryKey: ["customer-orders", variables.customerId] });
       qc.invalidateQueries({ queryKey: ["orders"] });

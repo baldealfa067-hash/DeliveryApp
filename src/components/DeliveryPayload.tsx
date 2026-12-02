@@ -75,7 +75,7 @@ export const DeliveryPayload = ({
         )}
         {taxa > 0 && (
           <div className="flex items-baseline justify-between gap-3 font-semibold text-primary">
-            <dt>{t("deliveryPayload.yourFee")}</dt>
+            <dt>{t("deliveryTariff.grossFee")}</dt>
             <dd className="shrink-0 tabular-nums">{formatCFA(taxa)}</dd>
           </div>
         )}

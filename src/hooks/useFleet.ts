@@ -266,20 +266,4 @@ export const useDriverDetail = (driverId: string | null) =>
     },
   });
 
-/**
- * §14/§83 — o cliente tem de saber o preço da entrega ANTES de confirmar.
- * Devolve só o valor aplicável; a grelha de preços de cada frota é privada.
- */
-export const useDeliveryPrice = (bairro: string | null) =>
-  useQuery({
-    queryKey: ["deliveryPrice", bairro],
-    enabled: !!bairro,
-    queryFn: async () => {
-      const { data, error } = await rpc("get_delivery_price", { p_bairro: bairro });
-      const rows = unwrap<Array<{ fleet_id: string; fleet_name: string; preco: number }>>(
-        data,
-        error,
-      );
-      return rows?.[0] ?? null;
-    },
-  });
+export { useDeliveryPricing as useDeliveryPrice } from "@/hooks/useDeliveryTariff";

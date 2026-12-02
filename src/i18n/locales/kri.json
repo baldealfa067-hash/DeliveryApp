@@ -1474,5 +1474,26 @@
     "resetActive": "Termina o kansela pididus ku sta na anda antis di rinisia.",
     "resetError": "I ka pudi rinisia trabadju.",
     "resetDone": "Painel gosi ta konta pididus ku vendas di trabadju novu."
+  },
+  "deliveryTariff": {
+    "title": "Tarifa di entrega",
+    "firstKm": "Te 1 km (CFA)",
+    "extraKm": "Pa kada km mas (CFA)",
+    "enable": "Ativa kobransa pa distansia",
+    "saved": "Tarifa guardadu.",
+    "roadDistance": "Distansia pa strada · {{distance}}",
+    "routeUnavailable": "I ka pudi kalkula taxa di entrega.",
+    "checkPrice": "Konfirma taxa atual antis di kontinua.",
+    "paymentChanged": "Total muda. Odja balur pagadu antis di konfirma.",
+    "manualHint": "Taxa ta kalkuladu pa distansia na strada.",
+    "routeTooFar": "Es rota pasa limite di 25 km.",
+    "tooManyQuotes": "Manga di konsultas. Torna tenta dipus di un minutu.",
+    "expiresIn": "Presu balidu pa mas {{time}}.",
+    "refreshing": "Na atualiza presu…",
+    "priceChanged": "Taxa muda. Konfirma balur novu.",
+    "acceptPrice": "Aseita presu novu",
+    "grossFee": "Taxa di entrega (brutu)",
+    "tripDistance": "Di toma te distinu · {{distance}}",
+    "toPickup": "Te pontu di toma na linha reta · {{distance}}"
   }
 }

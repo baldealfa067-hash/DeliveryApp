@@ -1788,5 +1788,26 @@
     "resetActive": "Conclui ou cancela os pedidos em andamento antes de reiniciar.",
     "resetError": "Não foi possível reiniciar a operação.",
     "resetDone": "O painel já conta os pedidos e as vendas da nova operação."
+  },
+  "deliveryTariff": {
+    "title": "Tarifas de entrega",
+    "firstKm": "Até 1 km (CFA)",
+    "extraKm": "Por km adicional (CFA)",
+    "enable": "Ativar cobrança por distância",
+    "saved": "Tarifa guardada.",
+    "roadDistance": "Distância por estrada · {{distance}}",
+    "routeUnavailable": "Não foi possível calcular a taxa.",
+    "checkPrice": "Confirma a taxa atualizada antes de avançar.",
+    "paymentChanged": "O total mudou. Verifica o valor pago antes de confirmar.",
+    "manualHint": "A taxa é calculada pela distância por estrada.",
+    "routeTooFar": "Esta rota ultrapassa o limite de 25 km.",
+    "tooManyQuotes": "Demasiadas consultas. Tenta novamente dentro de um minuto.",
+    "expiresIn": "Cotação válida por mais {{time}}.",
+    "refreshing": "A atualizar a cotação…",
+    "priceChanged": "A taxa mudou. Confirma o novo valor.",
+    "acceptPrice": "Aceitar novo preço",
+    "grossFee": "Taxa de entrega (bruta)",
+    "tripDistance": "Recolha ao destino · {{distance}}",
+    "toPickup": "Até à recolha em linha reta · {{distance}}"
   }
 }

@@ -1,3 +1,5 @@
+import { DeliveryQuoteStatus } from "@/components/DeliveryQuoteStatus";
+import { deliveryQuoteExpired } from "@/hooks/useDeliveryTariff";
 import { lazy, Suspense, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -66,12 +68,12 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
   const [destino, setDestino] = useState<GeoPosition | null>(null);
 
   const { data: bairros = [] } = useBairros();
-  const { data: precoEntrega, isLoading: aCarregarPreco } = useDeliveryPrice(
-    modo === "entrega" && bairro ? bairro : null,
-  );
+  const pricing = useDeliveryPrice(aberto && modo === "entrega" ? bairro || null : null,
+    { businessId, destination: pickupConfigured ? destino : null });
+  const { data: precoEntrega, isLoading: aCarregarPreco } = pricing;
   const taxa = modo === "entrega" ? precoEntrega?.preco ?? null : null;
-  const semFrota = modo === "entrega" && !!bairro && !aCarregarPreco && !precoEntrega;
-  const entregaIncompleta = modo === "entrega" && (!bairro || aCarregarPreco || !precoEntrega || !destino || !pickupConfigured);
+  const semFrota = modo === "entrega" && !!bairro && !aCarregarPreco && !precoEntrega && !pricing.byRoad && !pricing.tariffPending && !pricing.isError;
+  const entregaIncompleta = modo === "entrega" && (!bairro || aCarregarPreco || !precoEntrega || !destino || !pickupConfigured || pricing.isError || pricing.priceChanged);
 
   const { data: menu = [] } = useQuery({
     queryKey: ["menu-para-manual", businessId],
@@ -105,6 +107,10 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
         .filter(([, q]) => q > 0)
         .map(([menu_item_id, qty]) => ({ menu_item_id, qty }));
       if (itens.length === 0) throw new Error(t("manualOrder.pickAtLeastOne"));
+      if (modo === "entrega" && deliveryQuoteExpired(precoEntrega)) {
+        void pricing.refetch();
+        throw new Error(t("deliveryTariff.checkPrice"));
+      }
       const { data, error } = await rpc("create_manual_order", {
         p_business_id: businessId,
         p_items: itens,
@@ -114,6 +120,7 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
         p_bairro: modo === "entrega" ? bairro || null : null,
         p_address: modo === "entrega" ? morada || null : null,
         p_concluir: concluir,
+        ...(modo === "entrega" && precoEntrega?.quoteId ? { p_delivery_quote_id: precoEntrega.quoteId } : {}),
         p_customer_lat: modo === "entrega" ? destino?.lat ?? null : null,
         p_customer_lng: modo === "entrega" ? destino?.lng ?? null : null,
       });
@@ -121,6 +128,7 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
       return data as string;
     },
     onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["delivery-price"] });
       qc.invalidateQueries({ queryKey: ["orders"] });
       qc.invalidateQueries({ queryKey: ["business"] });
       toast.success(t("manualOrder.created"));
@@ -248,6 +256,7 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
                 total. Sem bairro escolhido ainda não há taxa, e o número a
                 negrito é só a comida — não se chama "total a pagar" ao que
                 ainda vai crescer. */}
+            {modo === "entrega" && <DeliveryQuoteStatus pricing={pricing} />}
             <OrderTotals
               total={totalPrevisto}
               deliveryFee={taxa}
@@ -256,7 +265,7 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
             />
           </div>
           <p className="text-xs text-muted-foreground -mt-2">
-            {t("manualOrder.totalHint")}
+            {pricing.byRoad ? t("deliveryTariff.manualHint") : t("manualOrder.totalHint")}
           </p>
 
           <div className="space-y-2">

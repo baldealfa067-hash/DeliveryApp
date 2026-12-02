@@ -1,3 +1,4 @@
+import { AdminDeliveryTariff } from "@/components/AdminDeliveryTariff";
 import { AdminPartnerOnboarding } from "@/components/AdminPartnerOnboarding";
 import { useQuery } from "@tanstack/react-query";
 import { LoadError } from "@/components/LoadError";
@@ -1416,6 +1417,7 @@ const AdminDashboard = () => {
           {menu === "settings" && (
             <div className="flex flex-col gap-4 max-w-lg">
               <h1 className="text-2xl font-bold">{t("admin.settings")}</h1>
+              <AdminDeliveryTariff />
               <Card>
                 <CardContent className="p-4 flex flex-col gap-3">
                   <div className="flex items-center justify-between text-sm">

@@ -1321,6 +1321,10 @@ export type Database = {
       }
       orders: {
         Row: {
+          delivery_quote_id: string | null
+          delivery_distance_m: number | null
+          delivery_first_km_cfa: number | null
+          delivery_extra_km_cfa: number | null
           address: string | null
           bairro: string | null
           business_id: string | null
@@ -1356,6 +1360,10 @@ export type Database = {
           voice_note_url: string | null
         }
         Insert: {
+          delivery_quote_id?: string | null
+          delivery_distance_m?: number | null
+          delivery_first_km_cfa?: number | null
+          delivery_extra_km_cfa?: number | null
           address?: string | null
           bairro?: string | null
           business_id?: string | null
@@ -1391,6 +1399,10 @@ export type Database = {
           voice_note_url?: string | null
         }
         Update: {
+          delivery_quote_id?: string | null
+          delivery_distance_m?: number | null
+          delivery_first_km_cfa?: number | null
+          delivery_extra_km_cfa?: number | null
           address?: string | null
           bairro?: string | null
           business_id?: string | null
@@ -2015,6 +2027,22 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      get_delivery_tariff: { Args: Record<PropertyKey, never>; Returns: Json }
+      set_delivery_tariff: {
+        Args: { p_enabled: boolean; p_first_km_cfa: number; p_extra_km_cfa: number }
+        Returns: undefined
+      }
+      quote_delivery_by_road: {
+        Args: {
+          p_business_id: string | null
+          p_bairro: string
+          p_pickup_lat: number | null
+          p_pickup_lng: number | null
+          p_destination_lat: number
+          p_destination_lng: number
+        }
+        Returns: Json
+      }
       get_restaurant_finance_start: {
         Args: { p_business_id: string }
         Returns: string | null
@@ -2131,6 +2159,7 @@ export type Database = {
       }
       create_manual_order: {
         Args: {
+          p_delivery_quote_id?: string
           p_address?: string
           p_bairro?: string
           p_business_id: string
@@ -2159,6 +2188,7 @@ export type Database = {
       }
       create_order: {
         Args: {
+          p_delivery_quote_id?: string
           p_address?: string
           p_bairro?: string
           p_business_id: string
@@ -2179,6 +2209,7 @@ export type Database = {
       }
       create_send_order: {
         Args: {
+          p_delivery_quote_id?: string
           p_address: string
           p_bairro: string
           p_customer_lat?: number

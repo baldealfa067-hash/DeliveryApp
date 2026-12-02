@@ -1788,5 +1788,26 @@
     "resetActive": "Terminez ou annulez les commandes en cours avant la réinitialisation.",
     "resetError": "Impossible de réinitialiser l’activité.",
     "resetDone": "Le tableau de bord compte maintenant les commandes et les ventes de la nouvelle activité."
+  },
+  "deliveryTariff": {
+    "title": "Tarifs de livraison",
+    "firstKm": "Jusqu’à 1 km (CFA)",
+    "extraKm": "Par km supplémentaire (CFA)",
+    "enable": "Activer la tarification à la distance",
+    "saved": "Tarif enregistré.",
+    "roadDistance": "Distance par la route · {{distance}}",
+    "routeUnavailable": "Impossible de calculer les frais de livraison.",
+    "checkPrice": "Vérifiez les frais actualisés avant de continuer.",
+    "paymentChanged": "Le total a changé. Vérifiez le montant payé avant de confirmer.",
+    "manualHint": "Les frais sont calculés selon la distance par la route.",
+    "routeTooFar": "Cet itinéraire dépasse la limite de 25 km.",
+    "tooManyQuotes": "Trop de demandes. Réessayez dans une minute.",
+    "expiresIn": "Devis valable encore {{time}}.",
+    "refreshing": "Actualisation du devis…",
+    "priceChanged": "Les frais ont changé. Confirmez le nouveau montant.",
+    "acceptPrice": "Accepter le nouveau prix",
+    "grossFee": "Frais de livraison (bruts)",
+    "tripDistance": "Du retrait à la destination · {{distance}}",
+    "toPickup": "À vol d’oiseau jusqu’au retrait · {{distance}}"
   }
 }
