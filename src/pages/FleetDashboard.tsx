@@ -2,7 +2,7 @@ import { DeliveryContactImageUpload } from "@/components/DeliveryContactImage";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowLeft, Bike, Power, Trash2, MapPin, KeyRound, LogOut } from "lucide-react";
+import { ArrowLeft, Bike, Plus, Power, Trash2, MapPin, KeyRound, LogOut } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,6 +18,7 @@ import { FleetDriverDetail } from "@/components/FleetDriverDetail";
 import {
   useFleetMetrics,
   useFleetDrivers,
+  useAddDriver,
   useZonePrices,
   useSetDriverActive,
   useRemoveDriver,
@@ -67,6 +68,10 @@ const FleetDashboard = () => {
   const { data: drivers = [] } = useFleetDrivers();
   const { data: prices = [] } = useZonePrices(metrics?.fleet_id ?? null);
 
+  const addDriver = useAddDriver();
+  const [phone, setPhone] = useState("");
+  const [name, setName] = useState("");
+  const [driverPin, setDriverPin] = useState("");
   const setActive = useSetDriverActive();
   const removeDriver = useRemoveDriver();
   const upsertPrice = useUpsertZonePrice();
@@ -80,6 +85,24 @@ const FleetDashboard = () => {
 
   const fail = (e: unknown) =>
     toast.error(e instanceof Error ? e.message : t("fleetDashboard.genericError"));
+
+  const onAddDriver = () => {
+    if (!phone.trim() || !name.trim() || !/^\d{4}$/.test(driverPin)) return;
+    const nome = name.trim();
+    addDriver.mutate(
+      { phone: phone.trim(), name: nome, pin: driverPin },
+      {
+        onSuccess: (r) => {
+          if (r.pin) setPinNovo({ nome, telefone: r.telefone, pin: r.pin });
+          toast.success(t("fleetDashboard.driverCreated"));
+          setPhone("");
+          setName("");
+          setDriverPin("");
+        },
+        onError: fail,
+      },
+    );
+  };
 
   const onSavePrice = () => {
     const valor = Number(preco);
@@ -187,6 +210,47 @@ const FleetDashboard = () => {
 
         {/* ── Motoristas (§12) ─────────────────────────────────────────── */}
         <TabsContent value="motoristas" className="space-y-3 mt-3">
+          <Card>
+            <CardContent className="p-4 space-y-3">
+              <p className="text-sm font-semibold">{t("fleetDashboard.addDriver")}</p>
+              <p className="text-xs text-muted-foreground">
+                {t("fleetDashboard.addDriverHint")}
+              </p>
+              <div className="space-y-2">
+                <Label htmlFor="nome">{t("fleetDashboard.name")}</Label>
+                <Input
+                  id="nome"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder={t("fleetDashboard.driverNamePlaceholder")}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="tel">{t("fleetDashboard.phone")}</Label>
+                <Input
+                  id="tel"
+                  inputMode="tel"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="9XXXXXXXX"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="fleet-driver-pin">{t("auth.pinFourDigits")}</Label>
+                <Input id="fleet-driver-pin" type="password" inputMode="numeric" autoComplete="new-password"
+                  maxLength={4} value={driverPin} onChange={(e) => setDriverPin(e.target.value.replace(/\D/g, ""))} />
+              </div>
+              <Button
+                onClick={onAddDriver}
+                disabled={addDriver.isPending || !name.trim() || !phone.trim() || driverPin.length !== 4}
+                className="w-full h-12"
+              >
+                <Plus className="h-4 w-4 mr-2" />
+                {addDriver.isPending ? t("fleetDashboard.creating") : t("fleetDashboard.createDriver")}
+              </Button>
+            </CardContent>
+          </Card>
+
           {pinNovo && (
             <Card className="border-primary/40 bg-primary/5">
               <CardContent className="p-4 space-y-2">
@@ -197,6 +261,9 @@ const FleetDashboard = () => {
                 <p className="text-xs text-muted-foreground">
                   {t("fleetDashboard.pinHint", { phone: pinNovo.telefone })}
                 </p>
+                <Link to="/login?mode=motorista" target="_blank" rel="noopener noreferrer" className="block text-sm text-primary underline">
+                  {t("auth.loginTab")} · {t("auth.phone")}
+                </Link>
                 <Button variant="outline" size="sm" onClick={() => setPinNovo(null)}>
                   {t("fleetDashboard.pinNoted")}
                 </Button>

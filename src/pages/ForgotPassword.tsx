@@ -20,7 +20,7 @@ const ForgotPassword = () => {
     e.preventDefault();
     setSubmitting(true);
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/redefinir-senha`,
+      redirectTo: "https://itudoo.com/redefinir-senha",
     });
     setSubmitting(false);
     if (error) return toast.error(error.message);

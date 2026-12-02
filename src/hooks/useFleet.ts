@@ -122,9 +122,9 @@ export interface DriverCreated {
 export const useAddDriver = () => {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (p: { phone: string; name: string; vehicleType?: string }) => {
+    mutationFn: async (p: { phone: string; name: string; pin: string; vehicleType?: string }) => {
       const { data, error } = await supabase.functions.invoke("fleet-create-driver", {
-        body: { name: p.name, phone: p.phone, vehicleType: p.vehicleType ?? "moto" },
+        body: { name: p.name, phone: p.phone, pin: p.pin, vehicleType: p.vehicleType ?? "moto" },
       });
       // A Edge Function devolve {error} no corpo com estado 4xx; o supabase-js
       // embrulha isso num FunctionsHttpError cuja mensagem não diz nada de útil.
