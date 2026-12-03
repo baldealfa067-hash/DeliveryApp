@@ -2165,6 +2165,14 @@ export type Database = {
         Args: { p_main_order_id: string; p_status: string }
         Returns: undefined
       }
+      cancel_ready_manual_order: {
+        Args: { p_order_id: string }
+        Returns: undefined
+      }
+      reduce_manual_order_item: {
+        Args: { p_order_id: string; p_expected_items: Json; p_item_index: number; p_reason: string }
+        Returns: undefined
+      }
       mark_restaurant_order_offer: {
         Args: { p_order_id: string; p_expected_items: Json; p_item_index?: number | null }
         Returns: undefined
@@ -2198,8 +2206,13 @@ export type Database = {
         Args: { p_order_id: string; p_table_number: number }
         Returns: boolean
       }
+      assign_restaurant_table_account: {
+        Args: { p_order_id: string; p_account_order_id?: string }
+        Returns: undefined
+      }
       create_manual_order: {
         Args: {
+          p_account_order_id?: string
           p_table_number?: number
           p_delivery_quote_id?: string
           p_address?: string

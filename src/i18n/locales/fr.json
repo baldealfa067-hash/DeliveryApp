@@ -1822,6 +1822,30 @@
     "tripDistance": "Du retrait à la destination · {{distance}}",
     "toPickup": "À vol d’oiseau jusqu’au retrait · {{distance}}"
   },
+  "orderVoid": {
+    "action": "Annuler la commande",
+    "confirm": "Annuler la commande nº {{number}} ?",
+    "description": "La commande passe dans les commandes annulées et son montant est retiré de l’addition.",
+    "done": "Commande annulée."
+  },
+  "orderReduction": {
+    "decrease": "Réduire {{name}} d’une unité",
+    "quantity": "{{name}} · {{from}} → {{to}}",
+    "reason": "Motif de la réduction",
+    "save": "Enregistrer la réduction",
+    "saved": "Quantité mise à jour."
+  },
+  "tableAccount": {
+    "label": "Addition de la table",
+    "new": "Ouvrir une nouvelle addition",
+    "order": "Ajouter à l’addition de la commande nº {{number}}",
+    "addTo": "Cette commande sera ajoutée à l’addition de la commande nº {{number}}.",
+    "unavailable": "Cette addition est indisponible. Choisissez-en une autre ou ouvrez-en une nouvelle.",
+    "changed": "Addition mise à jour.",
+    "manage": "Gérer l’addition de la table",
+    "moveThisOrder": "Déplacer uniquement cette commande vers",
+    "save": "Enregistrer l’addition"
+  },
   "cashier": {
     "tab": "Caisse",
     "daily": "Caisse du jour",

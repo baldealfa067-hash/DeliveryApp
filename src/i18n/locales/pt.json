@@ -1822,6 +1822,30 @@
     "tripDistance": "Recolha ao destino · {{distance}}",
     "toPickup": "Até à recolha em linha reta · {{distance}}"
   },
+  "orderVoid": {
+    "action": "Anular pedido",
+    "confirm": "Anular pedido #{{number}}?",
+    "description": "O pedido passa para Cancelados e sai do total da conta.",
+    "done": "Pedido anulado."
+  },
+  "orderReduction": {
+    "decrease": "Reduzir {{name}} em uma unidade",
+    "quantity": "{{name}} · {{from}} → {{to}}",
+    "reason": "Motivo da redução",
+    "save": "Guardar redução",
+    "saved": "Quantidade atualizada."
+  },
+  "tableAccount": {
+    "label": "Conta da mesa",
+    "new": "Abrir nova conta",
+    "order": "Adicionar à conta do pedido #{{number}}",
+    "addTo": "Este pedido será adicionado à conta do pedido #{{number}}.",
+    "unavailable": "A conta já não está disponível. Escolhe outra ou abre uma nova.",
+    "changed": "Conta atualizada.",
+    "manage": "Gerir conta da mesa",
+    "moveThisOrder": "Mover apenas este pedido para",
+    "save": "Guardar conta"
+  },
   "cashier": {
     "tab": "Caixa",
     "daily": "Caixa do dia",

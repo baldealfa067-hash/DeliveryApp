@@ -14,13 +14,14 @@ const atTable = (number: number, table: number, total: number): Order => ({
   total, items: [], payment_status: "pendente",
 } as Order);
 
-it("combines the same table, shows cash change and submits one payment", async () => {
+it("combines only explicitly grouped orders, shows cash change and submits one payment", async () => {
   await i18n.changeLanguage("pt");
   rpc.mockResolvedValue({ error: null });
-  const order = atTable(41, 1, 3000);
+  const order = { ...atTable(41, 1, 3000), restaurant_group_id: "bill" };
+  const sameBill = { ...atTable(42, 1, 2000), restaurant_group_id: "bill" };
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <RestaurantCheckout order={order} orders={[order, atTable(42, 1, 2000), atTable(43, 2, 500)]}
+      <RestaurantCheckout order={order} orders={[order, sameBill, atTable(43, 1, 12000)]}
         onOpenOrder={vi.fn()} />
     </QueryClientProvider>,
   );

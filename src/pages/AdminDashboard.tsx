@@ -1,3 +1,4 @@
+import { CancelReadyOrder, canCancelReadyOrder } from "@/components/CancelReadyOrder";
 import { AdminDeliveryTariff } from "@/components/AdminDeliveryTariff";
 import { AdminPartnerOnboarding } from "@/components/AdminPartnerOnboarding";
 import { useQuery } from "@tanstack/react-query";
@@ -184,7 +185,7 @@ const useAdminOrders = (shipments: boolean, page: number, enabled: boolean, user
     refetchInterval: 30_000,
     queryFn: async () => {
       const query = supabase.from("orders")
-        .select("id, order_number, business_id, status, created_at", { count: "exact" });
+        .select("id, order_number, business_id, status, created_at, source, consumption_option, payment_status, payment_method, payment_proof_url", { count: "exact" });
       const filtered = shipments ? query.is("business_id", null) : query.not("business_id", "is", null);
       const start = (page - 1) * ORDERS_PER_PAGE;
       const { data, count, error } = await filtered
@@ -733,7 +734,12 @@ const AdminDashboard = () => {
                   {new Date(order.created_at).toLocaleDateString(i18n.language === "kri" ? "pt" : i18n.language)}
                 </p>
               </div>
-              <Badge variant="secondary">{t(`orderStatus.${order.status.replace(/\./g, "_")}`, order.status)}</Badge>
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant="secondary">{t(`orderStatus.${order.status.replace(/\./g, "_")}`, order.status)}</Badge>
+                {!overview && isAdmin && order.business_id && canCancelReadyOrder(order) && (
+                  <CancelReadyOrder orderId={order.id} orderNumber={order.order_number ?? order.id.slice(0, 8)} />
+                )}
+              </div>
             </li>
           ))}
         </ul>

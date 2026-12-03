@@ -18,7 +18,8 @@ import { useBairros } from "@/hooks/useBairros";
 import { useDeliveryPrice } from "@/hooks/useFleet";
 import { searchKey } from "@/lib/searchKey";
 import { formatCFA } from "@/lib/format";
-import type { Order } from "@/hooks/useOrders";
+import { useBusinessOrders, type Order } from "@/hooks/useOrders";
+import { openTableAccounts } from "@/lib/restaurantTableAccounts";
 import type { GeoPosition } from "@/hooks/useGeolocation";
 
 const DeliveryLocationMap = lazy(() => import("@/components/DeliveryLocationMap"));
@@ -57,7 +58,7 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
   businessId: string;
   pickupConfigured: boolean;
   onConfigurePickup?: () => void;
-  previousOrder?: Pick<Order, "customer_name" | "customer_phone" | "table_number">;
+  previousOrder?: Pick<Order, "id" | "order_number" | "customer_name" | "customer_phone" | "table_number">;
 }) => {
   const { t } = useTranslation();
   const qc = useQueryClient();
@@ -67,11 +68,15 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
   const [ofertas, setOfertas] = useState<Record<string, number>>({});
   const [nome, setNome] = useState(previousOrder?.customer_name ?? "");
   const [telefone, setTelefone] = useState(previousOrder?.customer_phone ?? "");
+  const [conta, setConta] = useState("");
   const [mesa, setMesa] = useState(previousOrder?.table_number?.toString() ?? "");
   const [modo, setModo] = useState<"comer_no_local" | "para_levar" | "entrega">("comer_no_local");
   const numeroMesa = Number(mesa);
   const mesaInvalida = modo === "comer_no_local" &&
     (!/^\d+$/.test(mesa) || numeroMesa < 1 || numeroMesa > 2147483647);
+  const { data: pedidos = [] } = useBusinessOrders(aberto && !previousOrder && modo === "comer_no_local" && !mesaInvalida ? businessId : null);
+  const contas = openTableAccounts(pedidos, numeroMesa);
+  const contaIndisponivel = !previousOrder && modo === "comer_no_local" && !!conta && !contas.some((pedido) => pedido.id === conta);
   const [bairro, setBairro] = useState("");
   const [morada, setMorada] = useState("");
   const [destino, setDestino] = useState<GeoPosition | null>(null);
@@ -109,6 +114,7 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
 
   const limpar = () => {
     setPesquisa("");
+    setConta("");
     setQuantidades({});
     setOfertas({});
     setNome(previousOrder?.customer_name ?? "");
@@ -119,6 +125,7 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
 
   const criar = useMutation({
     mutationFn: async () => {
+      if (contaIndisponivel) throw new Error(t("tableAccount.unavailable"));
       if (mesaInvalida) throw new Error(t("manualOrder.tableRequired"));
       const itens = Object.entries(quantidades).flatMap(([menu_item_id, qty]) => {
         const freeQty = ofertas[menu_item_id] ?? 0;
@@ -142,6 +149,7 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
         p_address: modo === "entrega" ? morada || null : null,
         p_concluir: false,
         ...(modo === "comer_no_local" ? { p_table_number: numeroMesa } : {}),
+        ...(modo === "comer_no_local" && (previousOrder || conta) ? { p_account_order_id: previousOrder?.id ?? conta } : {}),
         ...(modo === "entrega" && precoEntrega?.quoteId ? { p_delivery_quote_id: precoEntrega.quoteId } : {}),
         p_customer_lat: modo === "entrega" ? destino?.lat ?? null : null,
         p_customer_lng: modo === "entrega" ? destino?.lng ?? null : null,
@@ -237,7 +245,7 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
               ["entrega", "manualOrder.modeDelivery"],
             ] as const).map(([v, chave]) => (
               <Button key={v} type="button" variant={modo === v ? "default" : "outline"}
-                className="h-11" onClick={() => setModo(v)}>
+                className="h-11" onClick={() => { setModo(v); setConta(""); }}>
                 {t(chave)}
               </Button>
             ))}
@@ -248,8 +256,24 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
               <label className="block space-y-1 text-sm">
                 <span>{t("manualOrder.tableNumber")}</span>
                 <Input inputMode="numeric" maxLength={10} value={mesa}
-                  onChange={(event) => setMesa(event.target.value.replace(/\D/g, ""))} />
+                  disabled={!!previousOrder}
+                  onChange={(event) => { setMesa(event.target.value.replace(/\D/g, "")); setConta(""); }} />
               </label>
+            )}
+            {modo === "comer_no_local" && !mesaInvalida && (
+              previousOrder ? <p className="text-sm">{t("tableAccount.addTo", { number: previousOrder.order_number })}</p> : (
+                <label className="block space-y-1 text-sm">
+                  <span>{t("tableAccount.label")}</span>
+                  <select className="h-11 w-full rounded-lg border bg-background px-2" value={conta}
+                    onChange={(event) => setConta(event.target.value)}>
+                    <option value="">{t("tableAccount.new")}</option>
+                    {contas.map((pedido) => <option key={pedido.id} value={pedido.id}>
+                      {t("tableAccount.order", { number: pedido.order_number })} · {pedido.customer_name}
+                    </option>)}
+                  </select>
+                  {contaIndisponivel && <p role="alert">{t("tableAccount.unavailable")}</p>}
+                </label>
+              )
             )}
             <Input placeholder={t("manualOrder.customerName")} className="h-11"
               value={nome} onChange={(e) => setNome(e.target.value)} />
@@ -318,7 +342,7 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
 
           <div className="space-y-2">
             <Button variant={modo === "entrega" ? "default" : "outline"}
-              className="w-full h-12" disabled={criar.isPending || nArtigos === 0 || entregaIncompleta || mesaInvalida}
+              className="w-full h-12" disabled={criar.isPending || nArtigos === 0 || entregaIncompleta || mesaInvalida || contaIndisponivel}
               onClick={() => criar.mutate()}>
               {criar.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
               {modo === "entrega" ? t("manualOrder.createAndDispatch") : t("manualOrder.createAsPreparing")}

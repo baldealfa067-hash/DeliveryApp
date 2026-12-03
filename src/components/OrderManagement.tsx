@@ -1,3 +1,4 @@
+import { CancelReadyOrder, canCancelReadyOrder } from "@/components/CancelReadyOrder";
 import { RestaurantCheckout, usesRestaurantCheckout } from "@/components/RestaurantCheckout";
 import { RestaurantOrderOffers } from "@/components/RestaurantOrderOffers";
 import { ManualOrderDialog } from "@/components/ManualOrderDialog";
@@ -21,6 +22,7 @@ import {
   Volume2,
   CreditCard,
   Inbox,
+  Minus,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -246,6 +248,7 @@ const OrderManagement = ({ businessId, canCancel }: OrderManagementProps) => {
 
   const detailFor = (order: Order) => (
     <OrderDetail
+      key={order.id}
       order={order}
       onPreviewProof={setProofPreviewUrl}
       onValidatePayment={(status) => validatePayment.mutate({ orderId: order.id, status })}
@@ -375,6 +378,9 @@ const OrderManagement = ({ businessId, canCancel }: OrderManagementProps) => {
                 <DialogDescription>{new Date(selected.created_at).toLocaleString()}</DialogDescription>
               </DialogHeader>
 
+              {canCancel && canCancelReadyOrder(selected) && (
+                <div><CancelReadyOrder orderId={selected.id} orderNumber={selected.order_number} /></div>
+              )}
               {detailFor(selected)}
               <RestaurantOrderOffers key={`offers-${selected.id}`} order={selected} />
               {usesRestaurantCheckout(selected) && (
@@ -390,7 +396,7 @@ const OrderManagement = ({ businessId, canCancel }: OrderManagementProps) => {
                     )}
                   </div>
                 )}
-              <OrderPrintActions key={selected.id} order={selected} hideReceipt={usesRestaurantCheckout(selected)} />
+              <OrderPrintActions key={JSON.stringify([selected.id, selected.items])} order={selected} hideReceipt={usesRestaurantCheckout(selected)} />
 
               <DialogFooter className="sm:flex-col sm:space-x-0">
                 <OrderActions
@@ -648,6 +654,33 @@ const OrderDetail = ({
   validating: boolean;
 }) => {
   const { t } = useTranslation();
+  const qc = useQueryClient();
+  const [adjustment, setAdjustment] = useState<{ index: number; items: Order["items"] } | null>(null);
+  const [reason, setReason] = useState("");
+  const canReduce = usesRestaurantCheckout(order)
+    && ["novo", "confirmado", "em_preparacao", "na_cozinha", "pronto"].includes(order.status)
+    && order.payment_status === "pendente" && !order.payment_proof_url && order.payment_method !== "online";
+  const reduce = useMutation({
+    mutationFn: async ({ index, items }: NonNullable<typeof adjustment>) => {
+      const { error } = await supabase.rpc("reduce_manual_order_item", {
+        p_order_id: order.id, p_expected_items: items, p_item_index: index, p_reason: reason.trim(),
+      });
+      if (error) throw error;
+    },
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["business-orders", order.business_id] }),
+        qc.invalidateQueries({ queryKey: ["menu-para-manual", order.business_id] }),
+      ]);
+      setAdjustment(null);
+      setReason("");
+      toast.success(t("orderReduction.saved"));
+    },
+    onError: (error) => {
+      void qc.invalidateQueries({ queryKey: ["business-orders", order.business_id] });
+      toast.error(error.message);
+    },
+  });
 
   return (
     <div className="space-y-3">
@@ -723,9 +756,37 @@ const OrderDetail = ({
         <p className="text-caption text-muted-foreground">{t("orderTracking.orderDetails")}</p>
         <div className="mt-1 space-y-1">
           {order.items.map((item, idx) => (
-            <div key={idx} className="flex justify-between gap-3 text-body">
-              <span className="min-w-0">{item.name} x{item.qty}{item.complimentary ? ` · ${t("orderPrint.complimentary")}` : ""}</span>
-              <span className="shrink-0 font-medium">{formatCFA(item.price * item.qty)}</span>
+            <div key={idx} className="space-y-2">
+              <div className="flex items-center justify-between gap-3 text-body">
+                <span className="min-w-0 flex-1">{item.name} x{item.qty}{item.complimentary ? ` · ${t("orderPrint.complimentary")}` : ""}</span>
+                <span className="shrink-0 font-medium">{formatCFA(item.price * item.qty)}</span>
+                {canReduce && (item.qty > 1 || order.items.length > 1) && (
+                  <Button type="button" variant="outline" size="icon" className="h-9 w-9 shrink-0"
+                    aria-label={t("orderReduction.decrease", { name: item.name })}
+                    disabled={reduce.isPending}
+                    onClick={() => { setAdjustment({ index: idx, items: order.items }); setReason(""); }}>
+                    <Minus className="h-4 w-4" aria-hidden="true" />
+                  </Button>
+                )}
+              </div>
+              {canReduce && adjustment?.index === idx && (
+                <div className="space-y-2 rounded-lg border p-3 text-sm">
+                  <p className="font-medium">{t("orderReduction.quantity", {
+                    name: adjustment.items[idx].name, from: adjustment.items[idx].qty, to: adjustment.items[idx].qty - 1,
+                  })}</p>
+                  <label className="block space-y-1">
+                    <span>{t("orderReduction.reason")}</span>
+                    <Input value={reason} maxLength={300} disabled={reduce.isPending}
+                      onChange={(event) => setReason(event.target.value)} />
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    <Button type="button" size="sm" disabled={!reason.trim() || reduce.isPending}
+                      onClick={() => reduce.mutate(adjustment)}>{t("orderReduction.save")}</Button>
+                    <Button type="button" size="sm" variant="ghost" disabled={reduce.isPending}
+                      onClick={() => setAdjustment(null)}>{t("common.cancel")}</Button>
+                  </div>
+                </div>
+              )}
             </div>
           ))}
           <div className="flex justify-between border-t pt-1.5">

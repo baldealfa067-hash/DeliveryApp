@@ -1822,6 +1822,30 @@
     "tripDistance": "Pickup to destination · {{distance}}",
     "toPickup": "Straight-line distance to pickup · {{distance}}"
   },
+  "orderVoid": {
+    "action": "Void order",
+    "confirm": "Void order #{{number}}?",
+    "description": "The order moves to Cancelled and its amount is removed from the bill.",
+    "done": "Order voided."
+  },
+  "orderReduction": {
+    "decrease": "Reduce {{name}} by one",
+    "quantity": "{{name}} · {{from}} → {{to}}",
+    "reason": "Reason for reduction",
+    "save": "Save reduction",
+    "saved": "Quantity updated."
+  },
+  "tableAccount": {
+    "label": "Table bill",
+    "new": "Open a new bill",
+    "order": "Add to the bill for order #{{number}}",
+    "addTo": "This order will be added to the bill for order #{{number}}.",
+    "unavailable": "That bill is no longer available. Choose another or open a new one.",
+    "changed": "Bill updated.",
+    "manage": "Manage table bill",
+    "moveThisOrder": "Move only this order to",
+    "save": "Save bill"
+  },
   "cashier": {
     "tab": "Cashier",
     "daily": "Daily cashier report",

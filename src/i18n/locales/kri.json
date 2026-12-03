@@ -1508,6 +1508,30 @@
     "tripDistance": "Di toma te distinu · {{distance}}",
     "toPickup": "Te pontu di toma na linha reta · {{distance}}"
   },
+  "orderVoid": {
+    "action": "Anula pedido",
+    "confirm": "Anula pedido #{{number}}?",
+    "description": "Pedido ta bai pa Kanséladus i si valor ta sai di konta.",
+    "done": "Pedido anuladu."
+  },
+  "orderReduction": {
+    "decrease": "Reduzi {{name}} un unidadi",
+    "quantity": "{{name}} · {{from}} → {{to}}",
+    "reason": "Mutibu di reduson",
+    "save": "Guarda reduson",
+    "saved": "Kuantidadi atualizadu."
+  },
+  "tableAccount": {
+    "label": "Konta di mesa",
+    "new": "Abri konta nobu",
+    "order": "Junta na konta di pedido #{{number}}",
+    "addTo": "Es pedido ta djunta na konta di pedido #{{number}}.",
+    "unavailable": "E konta ka sta disponivel. Skodji utru o abri un konta nobu.",
+    "changed": "Konta atualizadu.",
+    "manage": "Geri konta di mesa",
+    "moveThisOrder": "Muda so es pedido pa",
+    "save": "Guarda konta"
+  },
   "cashier": {
     "tab": "Kaixa",
     "daily": "Kaixa di dia",

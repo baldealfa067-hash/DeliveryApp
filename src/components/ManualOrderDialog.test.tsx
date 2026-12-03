@@ -82,7 +82,7 @@ describe("ManualOrderDialog — bairro da lista", () => {
   beforeEach(async () => {
     await i18n.changeLanguage("pt");
     rpc.mockReset();
-    rpc.mockResolvedValue({ data: "novo-id", error: null });
+    rpc.mockImplementation(async (name) => ({ data: name === "get_business_orders" ? [] : "novo-id", error: null }));
   });
 
   it("pesquisa sem acentos e mantém os artigos selecionados ao filtrar", async () => {

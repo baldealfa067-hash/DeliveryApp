@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { OrderPrintActions } from "@/components/OrderPrintActions";
 import type { Order } from "@/hooks/useOrders";
 import { supabase } from "@/integrations/supabase/client";
+import { isOpenRestaurantOrder, openTableAccounts } from "@/lib/restaurantTableAccounts";
 import { formatCFA } from "@/lib/format";
 
 type PaymentMethod = "cash" | "orange_money";
@@ -23,9 +24,6 @@ type PaidReceipt = {
 export const usesRestaurantCheckout = (order: Order) => order.source === "manual"
   && ["comer_no_local", "para_levar"].includes(order.consumption_option);
 
-const isOpen = (order: Order) =>
-  ["novo", "confirmado", "em_preparacao", "na_cozinha", "pronto"].includes(order.status);
-
 export function RestaurantCheckout({ order, orders, onOpenOrder }: {
   order: Order;
   orders: Order[];
@@ -35,7 +33,8 @@ export function RestaurantCheckout({ order, orders, onOpenOrder }: {
   const qc = useQueryClient();
   const [method, setMethod] = useState<PaymentMethod>("cash");
   const [received, setReceived] = useState("");
-  const open = isOpen(order);
+  const [destination, setDestination] = useState("");
+  const open = isOpenRestaurantOrder(order);
   const hasTable = order.consumption_option === "comer_no_local" && !!order.table_number;
   const receipt = useQuery({
     queryKey: ["restaurant-checkout-receipt", order.id],
@@ -46,13 +45,31 @@ export function RestaurantCheckout({ order, orders, onOpenOrder }: {
       return data as PaidReceipt | null;
     },
   });
-  const members = open ? orders.filter((candidate) => isOpen(candidate) && usesRestaurantCheckout(candidate) &&
+  const members = open ? orders.filter((candidate) => isOpenRestaurantOrder(candidate) && usesRestaurantCheckout(candidate) &&
     candidate.business_id === order.business_id && candidate.consumption_option === order.consumption_option && (
       candidate.id === order.id
-      || (hasTable && candidate.table_number === order.table_number)
-      || (order.consumption_option === "para_levar" && !!order.restaurant_group_id
-        && candidate.restaurant_group_id === order.restaurant_group_id)
+      || (!!order.restaurant_group_id && candidate.restaurant_group_id === order.restaurant_group_id
+        && candidate.table_number === order.table_number)
     )) : [];
+  const accounts = hasTable && open ? openTableAccounts(orders, order.table_number!, order) : [];
+  const accountChange = useMutation({
+    mutationFn: async (accountOrderId?: string) => {
+      const { error } = await supabase.rpc("assign_restaurant_table_account", {
+        p_order_id: order.id, ...(accountOrderId ? { p_account_order_id: accountOrderId } : {}),
+      });
+      if (error) throw error;
+    },
+    onSuccess: async () => {
+      setReceived("");
+      setDestination("");
+      await qc.invalidateQueries({ queryKey: ["business-orders", order.business_id] });
+      toast.success(t("tableAccount.changed"));
+    },
+    onError: (error) => {
+      void qc.invalidateQueries({ queryKey: ["business-orders", order.business_id] });
+      toast.error(error.message);
+    },
+  });
   const total = members.reduce((sum, member) => sum + member.total, 0);
   const receivedAmount = method === "cash" ? Number(received) : total;
   const validAmount = (method === "orange_money" || received !== "") && Number.isInteger(receivedAmount)
@@ -125,6 +142,27 @@ export function RestaurantCheckout({ order, orders, onOpenOrder }: {
           </Button>
         ))}
       </div>
+      {hasTable && (accounts.length > 0 || members.length > 1) && (
+        <details className="space-y-2">
+          <summary className="cursor-pointer font-medium">{t("tableAccount.manage")}</summary>
+          <label className="block space-y-1">
+            <span>{t("tableAccount.moveThisOrder")}</span>
+            <select className="w-full rounded-lg border bg-background px-2 py-2" value={destination}
+              disabled={accountChange.isPending || payment.isPending} onChange={(event) => setDestination(event.target.value)}>
+              <option value="">{t("tableAccount.label")}</option>
+              {members.length > 1 && <option value="new">{t("tableAccount.new")}</option>}
+              {accounts.map((account) => <option key={account.id} value={account.id}>
+                {t("tableAccount.order", { number: account.order_number })} · {account.customer_name}
+              </option>)}
+            </select>
+          </label>
+          <Button type="button" variant="outline" size="sm"
+            disabled={accountChange.isPending || payment.isPending || !(destination === "new" ? members.length > 1 : accounts.some((account) => account.id === destination))}
+            onClick={() => accountChange.mutate(destination === "new" ? undefined : destination)}>
+            {t("tableAccount.save")}
+          </Button>
+        </details>
+      )}
       {!needsTable && <OrderPrintActions receiptOnly receiptOrderNumbers={members.map((member) => member.order_number)}
         order={{ ...order, items: members.flatMap((member) => member.items), total }} />}
       {needsTable ? <p>{t("cashier.assignTable")}</p> : !ready ? <p>{t("cashier.readyHint")}</p> : (
@@ -146,7 +184,7 @@ export function RestaurantCheckout({ order, orders, onOpenOrder }: {
               onChange={(event) => setReceived(event.target.value.replace(/\D/g, ""))} />
           </label>
           {method === "cash" && validAmount && <p>{t("cashier.change")} · <strong>{formatCFA(receivedAmount - total)}</strong></p>}
-          <Button type="button" className="w-full" disabled={!validAmount || payment.isPending}
+          <Button type="button" className="w-full" disabled={!validAmount || payment.isPending || accountChange.isPending}
             onClick={() => payment.mutate()}>{t("cashier.confirm")}</Button>
         </div>
       )}
