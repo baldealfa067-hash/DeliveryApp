@@ -414,6 +414,7 @@
     "noProfile": "Aucun profil de restaurant trouvé.",
     "createProfile": "Créer Profil",
     "configure": "Configurer",
+    "salesBasis": "Tout le restaurant · par date d’encaissement ou de clôture",
     "salesToday": "Ventes Aujourd'hui",
     "orders": "commandes",
     "last7days": "7 derniers jours",

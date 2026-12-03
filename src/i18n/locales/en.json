@@ -414,6 +414,7 @@
     "noProfile": "No restaurant profile found.",
     "createProfile": "Create Profile",
     "configure": "Configure",
+    "salesBasis": "Whole restaurant · by payment or completion date",
     "salesToday": "Sales Today",
     "orders": "orders",
     "last7days": "Last 7 days",

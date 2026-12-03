@@ -302,6 +302,7 @@ const BusinessDashboard = () => {
                   <Card className="border-primary/20 bg-primary/5">
                     <CardContent className="p-4">
                       <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">{t("businessDashboard.salesToday")}</p>
+                      <p className="mb-2 text-xs text-muted-foreground">{t("businessDashboard.salesBasis")}</p>
                       <div className="flex items-baseline gap-3">
                         <span className="text-3xl font-bold text-primary">{formatCFA(salesStats.today_total)}</span>
                         <span className="text-sm text-muted-foreground">{salesStats.today_count} {t("businessDashboard.orders")}</span>
