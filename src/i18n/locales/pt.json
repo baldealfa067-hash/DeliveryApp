@@ -1847,6 +1847,27 @@
     "moveThisOrder": "Mover apenas este pedido para",
     "save": "Guardar conta"
   },
+  "cashierQueue": {
+    "tab": "Por cobrar",
+    "noTable": "Pedidos sem mesa",
+    "empty": "Não há pedidos prontos por cobrar.",
+    "bill": "Conta #{{number}} · {{count}} pedido(s)",
+    "unknownEmployee": "Empregado por identificar",
+    "preview": "Pré-conta",
+    "charge": "Cobrar",
+    "delivery": "Ver pedidos em entrega",
+    "selectionCount": "Pedidos selecionados · {{count}}",
+    "select": "Selecionar pedidos",
+    "reference": "Referência da operação (opcional)",
+    "mobileManual": "Confirma após verificar que recebeste o valor no Orange Money.",
+    "history": "Recibos do dia",
+    "noReceipts": "Ainda não há recibos para este dia.",
+    "viewReceipt": "Ver recibo",
+    "receipt": "Recibo",
+    "print": "Imprimir",
+    "pdf": "Baixar PDF",
+    "pdfFailed": "Não foi possível gerar o PDF."
+  },
   "cashier": {
     "tab": "Caixa",
     "daily": "Caixa do dia",

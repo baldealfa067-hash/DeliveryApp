@@ -91,6 +91,8 @@ export function RestaurantCheckout({ order, orders, onOpenOrder }: {
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["business-orders", order.business_id] }),
         qc.invalidateQueries({ queryKey: ["restaurant-cashier", order.business_id] }),
+        qc.invalidateQueries({ queryKey: ["restaurant-cashier-queue", order.business_id] }),
+        qc.invalidateQueries({ queryKey: ["restaurant-cashier-history", order.business_id] }),
         qc.invalidateQueries({ queryKey: ["business-sales-stats", order.business_id] }),
         qc.invalidateQueries({ queryKey: ["business-daily-sales", order.business_id] }),
       ]);

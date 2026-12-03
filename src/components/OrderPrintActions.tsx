@@ -7,7 +7,7 @@ import { temTaxaDeEntrega, totalAPagar } from "@/components/OrderTotals";
 import type { Order } from "@/hooks/useOrders";
 import { formatCFA } from "@/lib/format";
 
-function printTicket(title: string, lines: string[]) {
+export function printTicket(title: string, lines: string[]) {
   document.getElementById("restaurant-print-ticket")?.remove();
   const frame = document.createElement("iframe");
   frame.id = "restaurant-print-ticket";

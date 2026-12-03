@@ -172,15 +172,16 @@ const VoiceNote = ({ url, customerName }: { url: string; customerName: string | 
 interface OrderManagementProps {
   businessId: string;
   canCancel: boolean;
+  initialTab?: string;
 }
 
-const OrderManagement = ({ businessId, canCancel }: OrderManagementProps) => {
+const OrderManagement = ({ businessId, canCancel, initialTab = "novo" }: OrderManagementProps) => {
   const { t } = useTranslation();
   const { data: allOrders = [], isLoading, refetch } = useBusinessOrders(businessId);
   const updateStatus = useUpdateOrderStatus();
   const validatePayment = useValidateOrderPayment();
   const reoffer = useReofferDelivery();
-  const [activeTab, setActiveTab] = useState("novo");
+  const [activeTab, setActiveTab] = useState(initialTab);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
   const [proofPreviewUrl, setProofPreviewUrl] = useState<string | null>(null);

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import { RestaurantCashierHistory } from "@/components/RestaurantCashierQueue";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
@@ -14,7 +15,7 @@ const todayInBissau = () => new Intl.DateTimeFormat("sv-SE", {
   timeZone: "Africa/Bissau", year: "numeric", month: "2-digit", day: "2-digit",
 }).format(new Date());
 
-export function RestaurantCashier({ businessId, userId }: { businessId: string; userId: string }) {
+export function RestaurantCashier({ businessId, userId, businessName }: { businessId: string; userId: string; businessName: string }) {
   const { t } = useTranslation();
   const [day, setDay] = useState(todayInBissau);
   const report = useQuery({
@@ -40,6 +41,7 @@ export function RestaurantCashier({ businessId, userId }: { businessId: string; 
       </label>
       {report.isError && <p role="alert" className="text-sm">{t("cashier.loadFailed")}</p>}
       {report.data && <CountForm key={`${userId}-${day}`} businessId={businessId} day={day} summary={report.data} />}
+      {day && <RestaurantCashierHistory businessId={businessId} businessName={businessName} day={day} userId={userId} />}
     </section>
   );
 }

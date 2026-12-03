@@ -1,3 +1,4 @@
+import { RestaurantCashierQueue } from "@/components/RestaurantCashierQueue";
 import { RestaurantCashier } from "@/components/RestaurantCashier";
 import { useRestaurantTeamAccess } from "@/hooks/useRestaurantTeamAccess";
 import { RestaurantTeam } from "@/components/RestaurantTeam";
@@ -78,6 +79,7 @@ const BusinessDashboard = () => {
   ] as const;
   const allowedTabs = tabs.filter(([, , , allowed]) => allowed);
   const [selectedTab, setSelectedTab] = useState("pedidos");
+  const [orderInitialTab, setOrderInitialTab] = useState("novo");
   const [fetching, setFetching] = useState(true);
   const [resetOpen, setResetOpen] = useState(false);
   const [resettingOperation, setResettingOperation] = useState(false);
@@ -288,11 +290,23 @@ const BusinessDashboard = () => {
                 pickupConfigured={profile.lat != null && profile.lng != null
                   && Math.abs(profile.lat) <= 90 && Math.abs(profile.lng) <= 180}
               />
-              <OrderManagement businessId={profile.id} canCancel={owner} />
+              <OrderManagement businessId={profile.id} canCancel={owner} initialTab={orderInitialTab} />
             </TabsContent>}
 
             {ordersAccess && user && <TabsContent value="caixa" className="mt-0">
-              <RestaurantCashier businessId={profile.id} userId={user.id} />
+              <Tabs defaultValue="pending">
+                <TabsList className="mb-3 w-full">
+                  <TabsTrigger className="flex-1" value="pending">{t("cashierQueue.tab")}</TabsTrigger>
+                  <TabsTrigger className="flex-1" value="daily">{t("cashier.daily")}</TabsTrigger>
+                </TabsList>
+                <TabsContent value="pending">
+                  <RestaurantCashierQueue businessId={profile.id} businessName={profile.name} userId={user.id}
+                    onDelivery={() => { setOrderInitialTab("em_entrega"); setSelectedTab("pedidos"); }} />
+                </TabsContent>
+                <TabsContent value="daily">
+                  <RestaurantCashier businessId={profile.id} businessName={profile.name} userId={user.id} />
+                </TabsContent>
+              </Tabs>
             </TabsContent>}
 
             {financeAccess && <TabsContent value="vendas" className="mt-0 space-y-4">

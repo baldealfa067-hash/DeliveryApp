@@ -1533,6 +1533,27 @@
     "moveThisOrder": "Muda so es pedido pa",
     "save": "Guarda konta"
   },
+  "cashierQueue": {
+    "tab": "Pa kubra",
+    "noTable": "Pedidus sin mesa",
+    "empty": "Ka ten pedidus prontu pa kubra.",
+    "bill": "Konta #{{number}} · {{count}} pedido(s)",
+    "unknownEmployee": "Impregadu ka identifikadu",
+    "preview": "Pre-konta",
+    "charge": "Kubra",
+    "delivery": "Odja pedidus na entrega",
+    "selectionCount": "Pedidus skodjidu · {{count}}",
+    "select": "Skodji pedidus",
+    "reference": "Referensia di pagamentu (opsional)",
+    "mobileManual": "Konfirma dipus di odja valor risibidu na Orange Money.",
+    "history": "Resibus di dia",
+    "noReceipts": "Ka ten resibu pa es dia inda.",
+    "viewReceipt": "Odja resibu",
+    "receipt": "Resibu",
+    "print": "Imprimi",
+    "pdf": "Baxa PDF",
+    "pdfFailed": "I ka pudi gera PDF."
+  },
   "cashier": {
     "tab": "Kaixa",
     "daily": "Kaixa di dia",

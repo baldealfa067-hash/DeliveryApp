@@ -1847,6 +1847,27 @@
     "moveThisOrder": "Déplacer uniquement cette commande vers",
     "save": "Enregistrer l’addition"
   },
+  "cashierQueue": {
+    "tab": "À encaisser",
+    "noTable": "Commandes sans table",
+    "empty": "Aucune commande prête à encaisser.",
+    "bill": "Addition nº {{number}} · {{count}} commande(s)",
+    "unknownEmployee": "Employé non identifié",
+    "preview": "Pré-addition",
+    "charge": "Encaisser",
+    "delivery": "Voir les commandes en livraison",
+    "selectionCount": "Commandes sélectionnées · {{count}}",
+    "select": "Sélectionner des commandes",
+    "reference": "Référence de la transaction (facultative)",
+    "mobileManual": "Confirmez après avoir vérifié la réception du montant sur Orange Money.",
+    "history": "Reçus du jour",
+    "noReceipts": "Aucun reçu pour cette journée.",
+    "viewReceipt": "Voir le reçu",
+    "receipt": "Reçu",
+    "print": "Imprimer",
+    "pdf": "Télécharger le PDF",
+    "pdfFailed": "Impossible de générer le PDF."
+  },
   "cashier": {
     "tab": "Caisse",
     "daily": "Caisse du jour",

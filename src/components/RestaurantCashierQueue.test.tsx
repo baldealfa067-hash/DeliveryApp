@@ -1,0 +1,75 @@
+import { fireEvent, render, screen, within, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { expect, it, vi } from "vitest";
+import i18n from "@/i18n";
+import { RestaurantCashierHistory, RestaurantCashierQueue } from "@/components/RestaurantCashierQueue";
+
+const { rpc } = vi.hoisted(() => ({ rpc: vi.fn() }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc } }));
+const row = (number: number, total: number, group: string | null = "bill") => ({
+  id: String(number), order_number: number, total, restaurant_group_id: group, table_number: 4,
+  consumption_option: "comer_no_local", created_at: "2026-12-03T11:00:00Z",
+  customer_name: "Cliente", employee: "Caixa", items: [{ name: "Arroz", qty: 1, price: total }],
+});
+const rows = [row(1, 3000), row(2, 12000), row(3, 5000), row(4, 9000, null)];
+const receipt = {
+  receipt_number: 1, recorded_at: "2026-12-03T11:03:00Z", table_number: 4, cashier_name: "Caixa",
+  method: "cash", total: 15000, received: 20000,
+  orders: rows.slice(0, 2).map((order) => ({ number: order.order_number, items: order.items })),
+};
+
+it("charges a selected subset of the account and reuses the request after a network failure", async () => {
+  await i18n.changeLanguage("pt");
+  vi.stubGlobal("crypto", { randomUUID: vi.fn(() => "1a-a") });
+  try {
+    let attempts = 0;
+    rpc.mockImplementation(async (name) => {
+      if (name === "get_restaurant_cashier_queue") return { data: rows, error: null };
+      if (++attempts === 1) return { data: null, error: new Error("offline") };
+      return { data: receipt, error: null };
+    });
+    render(<QueryClientProvider client={new QueryClient()}>
+      <RestaurantCashierQueue businessId="r" userId="u" businessName="Loja" onDelivery={vi.fn()} />
+    </QueryClientProvider>);
+    const charge = await screen.findAllByRole("button", { name: "Cobrar" });
+    expect(charge).toHaveLength(2);
+    fireEvent.click(charge[0]);
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.getByRole("heading", { name: /20\s?000\sCFA/ })).toBeInTheDocument();
+    fireEvent.click(dialog.getByRole("button", { name: "Selecionar pedidos" }));
+    expect(dialog.getAllByRole("checkbox")).toHaveLength(3);
+    fireEvent.click(dialog.getByRole("checkbox", { name: /#3/ }));
+    const amount = dialog.getByRole("textbox", { name: "Valor recebido" });
+    const confirm = dialog.getByRole("button", { name: "Confirmar pagamento recebido" });
+    fireEvent.change(amount, { target: { value: "14000" } });
+    expect(confirm).toBeDisabled();
+    fireEvent.change(amount, { target: { value: "20000" } });
+    expect(dialog.getByText(/Troco/)).toHaveTextContent(/5\s?000\sCFA/);
+    fireEvent.click(confirm);
+    await waitFor(() => expect(attempts).toBe(1));
+    await waitFor(() => expect(confirm).toBeEnabled());
+    fireEvent.click(confirm);
+    expect(await screen.findByRole("heading", { name: "Recibo #1" })).toBeVisible();
+    const calls = rpc.mock.calls.filter(([name]) => name === "charge_restaurant_cashier_orders");
+    expect(calls).toHaveLength(2);
+    expect(calls[0][1]).toEqual(calls[1][1]);
+    expect(calls[1][1]).toMatchObject({ p_order_ids: ["1", "2"], p_expected_total: 15000, p_received: 20000 });
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it("opens the stored receipt from the cashier history", async () => {
+  await i18n.changeLanguage("pt");
+  rpc.mockResolvedValue({ data: [{ ...receipt, order_id: "1" }], error: null });
+  render(<QueryClientProvider client={new QueryClient()}>
+    <RestaurantCashierHistory businessId="r" businessName="Loja" userId="u" day="2026-12-03" />
+  </QueryClientProvider>);
+  fireEvent.click(await screen.findByRole("button", { name: "Ver recibo" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  expect(dialog.getByRole("heading", { name: "Recibo #1" })).toBeVisible();
+  expect(dialog.getByText("#1")).toBeVisible();
+  expect(dialog.getByText("#2")).toBeVisible();
+  expect(dialog.getByRole("button", { name: "Imprimir" })).toBeEnabled();
+  expect(dialog.getByRole("button", { name: "Baixar PDF" })).toBeEnabled();
+});

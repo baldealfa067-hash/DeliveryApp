@@ -1847,6 +1847,27 @@
     "moveThisOrder": "Move only this order to",
     "save": "Save bill"
   },
+  "cashierQueue": {
+    "tab": "Awaiting payment",
+    "noTable": "Orders without a table",
+    "empty": "No ready orders awaiting payment.",
+    "bill": "Bill #{{number}} · {{count}} order(s)",
+    "unknownEmployee": "Employee not identified",
+    "preview": "Print bill",
+    "charge": "Charge",
+    "delivery": "View orders out for delivery",
+    "selectionCount": "Selected orders · {{count}}",
+    "select": "Select orders",
+    "reference": "Transaction reference (optional)",
+    "mobileManual": "Confirm after checking the amount was received in Orange Money.",
+    "history": "Daily receipts",
+    "noReceipts": "No receipts for this day yet.",
+    "viewReceipt": "View receipt",
+    "receipt": "Receipt",
+    "print": "Print",
+    "pdf": "Download PDF",
+    "pdfFailed": "Could not generate the PDF."
+  },
   "cashier": {
     "tab": "Cashier",
     "daily": "Daily cashier report",
