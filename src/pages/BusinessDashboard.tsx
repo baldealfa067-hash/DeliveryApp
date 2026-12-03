@@ -33,7 +33,7 @@ import { PanelHeader } from "@/components/PanelHeader";
 import { useBusinessCategories } from "@/hooks/useProviders";
 import { translateCategoryName } from "@/lib/categoryI18n";
 import OrderManagement from "@/components/OrderManagement";
-import { useBusinessSalesStats, useBusinessDailySales } from "@/hooks/useBusinessSales";
+import { useBusinessSalesStats, useBusinessDailySales, useRestaurantSalesShift } from "@/hooks/useBusinessSales";
 import { useBusinessCommission, useCommissionPayments, useCreateCommissionPayment, usePlatformSettings } from "@/hooks/useCommission";
 import { formatCFA } from "@/lib/format";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
@@ -101,6 +101,7 @@ const BusinessDashboard = () => {
   const { data: stats = { profile_views: 0, whatsapp_clicks: 0, call_clicks: 0 } } = useProviderStatsQuery(profile?.id ?? null);
   const { data: bizCats = [] } = useBusinessCategories();
   const { data: salesStats } = useBusinessSalesStats(financeAccess ? profile?.id ?? null : null);
+  const { data: salesShift } = useRestaurantSalesShift(financeAccess ? profile?.id ?? null : null);
   const { data: dailySales = [] } = useBusinessDailySales(financeAccess ? profile?.id ?? null : null);
   const { data: commission } = useBusinessCommission(commissionAccess ? profile?.id ?? null : null);
   const { data: commissionPayments = [] } = useCommissionPayments(commissionAccess ? profile?.id ?? null : null);
@@ -310,10 +311,28 @@ const BusinessDashboard = () => {
             </TabsContent>}
 
             {financeAccess && <TabsContent value="vendas" className="mt-0 space-y-4">
+              {salesShift && (
+                <Card className="border-primary/20 bg-primary/5">
+                  <CardContent className="space-y-1 p-4">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                      {t("businessDashboard.shiftSales", {
+                        date: new Intl.DateTimeFormat(i18n.language, { dateStyle: "short", timeZone: "UTC" })
+                          .format(new Date(salesShift.shift_date)),
+                        time: salesShift.start_time,
+                      })}
+                    </p>
+                    <p className="text-xs text-muted-foreground">{t("businessDashboard.shiftSalesBasis")}</p>
+                    <div className="flex items-baseline gap-3">
+                      <span className="text-3xl font-bold text-primary">{formatCFA(salesShift.total)}</span>
+                      <span className="text-sm text-muted-foreground">{salesShift.order_count} {t("businessDashboard.orders")}</span>
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
               {salesStats && (
                 <>
                   {/* Today */}
-                  <Card className="border-primary/20 bg-primary/5">
+                  {!salesShift?.is_today && <Card className="border-primary/20 bg-primary/5">
                     <CardContent className="p-4">
                       <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">{t("businessDashboard.salesToday")}</p>
                       <p className="mb-2 text-xs text-muted-foreground">{t("businessDashboard.salesBasis")}</p>
@@ -322,7 +341,7 @@ const BusinessDashboard = () => {
                         <span className="text-sm text-muted-foreground">{salesStats.today_count} {t("businessDashboard.orders")}</span>
                       </div>
                     </CardContent>
-                  </Card>
+                  </Card>}
 
                   {/* Semana + mês + ticket médio. No telemóvel, uma coluna com o
                       rótulo à esquerda e o valor à direita: em 3 colunas a 360px

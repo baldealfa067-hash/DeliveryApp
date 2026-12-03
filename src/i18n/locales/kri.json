@@ -638,6 +638,8 @@
     "noProfile": "Nenhum profilu di restauranti enkontadu.",
     "createProfile": "Kria Profilu",
     "configure": "Konfigura",
+    "shiftSales": "Vendas di turnu · {{date}} di {{time}}",
+    "shiftSalesBasis": "Pedidus lansadu i pagu na es turnu · total di bas usa dia interu",
     "salesBasis": "Restoranti interu · pa data di pagamentu o di konkluson",
     "salesToday": "Vendas Oji",
     "orders": "pedidus",

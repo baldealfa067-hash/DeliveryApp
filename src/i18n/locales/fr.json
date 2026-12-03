@@ -414,6 +414,8 @@
     "noProfile": "Aucun profil de restaurant trouvé.",
     "createProfile": "Créer Profil",
     "configure": "Configurer",
+    "shiftSales": "Ventes du service · {{date}} à partir de {{time}}",
+    "shiftSalesBasis": "Commandes créées et payées pendant ce service · les totaux ci-dessous couvrent la journée entière",
     "salesBasis": "Tout le restaurant · par date d’encaissement ou de clôture",
     "salesToday": "Ventes Aujourd'hui",
     "orders": "commandes",

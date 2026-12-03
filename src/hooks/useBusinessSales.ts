@@ -54,3 +54,15 @@ export const useBusinessDailySales = (businessId: string | null, days = 7) =>
     enabled: !!businessId,
     staleTime: 30_000,
   });
+
+export const useRestaurantSalesShift = (businessId: string | null) =>
+  useQuery({
+    queryKey: ["business-sales-shift", businessId],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("get_restaurant_sales_shift", { p_business_id: businessId! });
+      if (error) throw error;
+      return data?.[0] ?? null;
+    },
+    enabled: !!businessId,
+    refetchInterval: 30_000,
+  });

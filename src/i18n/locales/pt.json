@@ -414,6 +414,8 @@
     "noProfile": "Nenhum perfil de restaurante encontrado.",
     "createProfile": "Criar Perfil",
     "configure": "Configurar",
+    "shiftSales": "Vendas do turno · {{date}} a partir das {{time}}",
+    "shiftSalesBasis": "Pedidos lançados e pagos neste turno · os totais abaixo usam o dia inteiro",
     "salesBasis": "Todo o restaurante · pela data da cobrança ou conclusão",
     "salesToday": "Vendas Hoje",
     "orders": "pedidos",

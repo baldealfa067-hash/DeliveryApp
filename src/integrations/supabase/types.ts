@@ -2438,6 +2438,10 @@ export type Database = {
           rating: number
         }[]
       }
+      get_restaurant_sales_shift: {
+        Args: { p_business_id: string }
+        Returns: { shift_date: string; start_time: string; is_today: boolean; total: number; order_count: number }[]
+      }
       get_business_sales_stats: {
         Args: { p_business_id: string }
         Returns: {

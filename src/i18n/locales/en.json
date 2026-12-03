@@ -414,6 +414,8 @@
     "noProfile": "No restaurant profile found.",
     "createProfile": "Create Profile",
     "configure": "Configure",
+    "shiftSales": "Shift sales · {{date}} from {{time}}",
+    "shiftSalesBasis": "Orders placed and paid in this shift · the totals below cover full days",
     "salesBasis": "Whole restaurant · by payment or completion date",
     "salesToday": "Sales Today",
     "orders": "orders",
