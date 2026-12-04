@@ -1,4 +1,4 @@
-import { CancelReadyOrder, canCancelReadyOrder } from "@/components/CancelReadyOrder";
+import { CancelReadyOrder } from "@/components/CancelReadyOrder";
 import { RestaurantCheckout, usesRestaurantCheckout } from "@/components/RestaurantCheckout";
 import { RestaurantOrderOffers } from "@/components/RestaurantOrderOffers";
 import { ManualOrderDialog } from "@/components/ManualOrderDialog";
@@ -51,6 +51,7 @@ import { BUCKET_PRIVADO } from "@/lib/armazenamentoPrivado";
 import { AudioPrivado, ImagemPrivada } from "@/components/MediaPrivada";
 
 const DELIVERY_IN_PROGRESS_STATUSES = [
+  "saiu_para_entrega",
   "aguardando_motorista",
   "motorista_encontrado",
   "pedido_recolhido",
@@ -194,10 +195,12 @@ const OrderManagement = ({ businessId, canCancel, initialTab = "novo" }: OrderMa
     return () => clearInterval(interval);
   }, [refetch]);
 
-  const getOrdersByStatus = (status: string) =>
-    status === "em_entrega"
-      ? allOrders.filter((o) => DELIVERY_IN_PROGRESS_STATUSES.includes(o.status))
-      : allOrders.filter((o) => o.status === status);
+  const getOrdersByStatus = (status: string) => allOrders.filter((order) => {
+    if (status === "em_entrega") return DELIVERY_IN_PROGRESS_STATUSES.includes(order.status);
+    if (status === "em_preparacao") return order.status === status || order.status === "na_cozinha";
+    if (status === "concluido") return order.status === status || order.status === "entregue";
+    return order.status === status;
+  });
 
   // O pedido escolhido vem sempre da lista actual, para o painel lateral não
   // ficar preso a uma cópia velha quando o estado muda por baixo (a lista
@@ -262,7 +265,6 @@ const OrderManagement = ({ businessId, canCancel, initialTab = "novo" }: OrderMa
   const statusActions = (order: Order, onSuccess?: () => void) => {
     const { steps, requiresDriverProof } = restaurantOrderActions(order.status, order.consumption_option);
     const avancar = steps.find((s) => s !== "cancelado" && (s !== "concluido" || !usesRestaurantCheckout(order)));
-    const podeCancelar = canCancel && steps.includes("cancelado");
     const agir = (newStatus: string) => {
       void handleStatusChange(order.id, newStatus, onSuccess);
     };
@@ -286,7 +288,7 @@ const OrderManagement = ({ businessId, canCancel, initialTab = "novo" }: OrderMa
               t("common.error", "Nao foi possivel voltar a oferecer")
           ),
       });
-    return { avancar, podeCancelar, agir, podeReoferecer, reoferecer, requiresDriverProof };
+    return { avancar, agir, podeReoferecer, reoferecer, requiresDriverProof };
   };
 
   return (
@@ -379,8 +381,12 @@ const OrderManagement = ({ businessId, canCancel, initialTab = "novo" }: OrderMa
                 <DialogDescription>{new Date(selected.created_at).toLocaleString()}</DialogDescription>
               </DialogHeader>
 
-              {canCancel && canCancelReadyOrder(selected) && (
-                <div><CancelReadyOrder orderId={selected.id} orderNumber={selected.order_number} /></div>
+              {canCancel && selected.status !== "cancelado" && (
+                <div>
+                  <CancelReadyOrder key={selected.id} orderId={selected.id} orderNumber={selected.order_number}
+                    ownerCancellation mayBePaid={selected.total > 0
+                      && (selected.payment_status === "validado" || ["concluido", "entregue"].includes(selected.status))} />
+                </div>
               )}
               {detailFor(selected)}
               <RestaurantOrderOffers key={`offers-${selected.id}`} order={selected} />
@@ -462,7 +468,6 @@ const OrderManagement = ({ businessId, canCancel, initialTab = "novo" }: OrderMa
  */
 const OrderActions = ({
   avancar,
-  podeCancelar,
   agir,
   pending,
   podeReoferecer,
@@ -471,7 +476,6 @@ const OrderActions = ({
   requiresDriverProof,
 }: {
   avancar?: string;
-  podeCancelar: boolean;
   agir: (status: string) => void;
   pending: boolean;
   podeReoferecer?: boolean;
@@ -504,16 +508,7 @@ const OrderActions = ({
           {t(`orderManagement.advanceTo.${avancar}`, t(`orderStatus.${avancar}`, avancar))}
         </Button>
       )}
-      {podeCancelar && (
-        <Button
-          variant="ghost"
-          onClick={() => agir("cancelado")}
-          disabled={pending}
-          className="h-11 w-full text-body text-destructive hover:text-destructive"
-        >
-          {t("common.cancel")}
-        </Button>
-      )}
+
     </div>
   );
 };

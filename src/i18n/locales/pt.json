@@ -1826,6 +1826,11 @@
     "toPickup": "Até à recolha em linha reta · {{distance}}"
   },
   "orderVoid": {
+    "reason": "Motivo da anulação",
+    "confirmRefund": "Confirmo que já devolvi ao cliente o valor deste pedido.",
+    "receiptAdjustment": "Valor anulado · {{amount}}",
+    "receiptNet": "Total após anulação · {{amount}}",
+    "adjustedReceipt": "Recibo com anulação",
     "action": "Anular pedido",
     "confirm": "Anular pedido #{{number}}?",
     "description": "O pedido passa para Cancelados e sai do total da conta.",

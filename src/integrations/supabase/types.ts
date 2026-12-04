@@ -2165,6 +2165,10 @@ export type Database = {
         Args: { p_main_order_id: string; p_status: string }
         Returns: undefined
       }
+      void_restaurant_order: {
+        Args: { p_order_id: string; p_reason: string; p_refund_confirmed?: boolean }
+        Returns: undefined
+      }
       cancel_ready_manual_order: {
         Args: { p_order_id: string }
         Returns: undefined

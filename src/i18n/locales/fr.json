@@ -1826,6 +1826,11 @@
     "toPickup": "À vol d’oiseau jusqu’au retrait · {{distance}}"
   },
   "orderVoid": {
+    "reason": "Motif de l’annulation",
+    "confirmRefund": "Je confirme avoir déjà remboursé cette commande au client.",
+    "receiptAdjustment": "Montant annulé · {{amount}}",
+    "receiptNet": "Total après annulation · {{amount}}",
+    "adjustedReceipt": "Reçu avec annulation",
     "action": "Annuler la commande",
     "confirm": "Annuler la commande nº {{number}} ?",
     "description": "La commande passe dans les commandes annulées et son montant est retiré de l’addition.",

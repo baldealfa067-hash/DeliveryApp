@@ -19,6 +19,8 @@ type PaidReceipt = {
   method: PaymentMethod;
   cashier_name: string | null;
   recorded_at: string;
+  void_amount?: number;
+  void_count?: number;
 };
 
 export const usesRestaurantCheckout = (order: Order) => order.source === "manual"
@@ -38,7 +40,7 @@ export function RestaurantCheckout({ order, orders, onOpenOrder }: {
   const hasTable = order.consumption_option === "comer_no_local" && !!order.table_number;
   const receipt = useQuery({
     queryKey: ["restaurant-checkout-receipt", order.id],
-    enabled: order.status === "concluido",
+    enabled: ["concluido", "cancelado"].includes(order.status),
     queryFn: async () => {
       const { data, error } = await supabase.rpc("get_restaurant_checkout_receipt", { p_order_id: order.id });
       if (error) throw error;
@@ -108,12 +110,16 @@ export function RestaurantCheckout({ order, orders, onOpenOrder }: {
     const paid = receipt.data;
     const details = [
       t(`cashier.${paid.method}`),
+      ...(paid.void_count ? [
+        t("orderVoid.receiptAdjustment", { amount: formatCFA(paid.void_amount ?? 0) }),
+        t("orderVoid.receiptNet", { amount: formatCFA(paid.total - (paid.void_amount ?? 0)) }),
+      ] : []),
       `${t("cashier.received")} · ${formatCFA(paid.received)}`,
       ...(paid.method === "cash" ? [`${t("cashier.change")} · ${formatCFA(paid.received - paid.total)}`] : []),
     ];
     return (
       <section className="space-y-2 rounded-lg border p-3 text-sm">
-        <h3 className="font-semibold">{t("cashier.confirmed")} · {formatCFA(paid.total)}</h3>
+        <h3 className="font-semibold">{t(paid.void_count ? "orderVoid.adjustedReceipt" : "cashier.confirmed")} · {formatCFA(paid.total - (paid.void_amount ?? 0))}</h3>
         {details.map((detail) => <p key={detail}>{detail}</p>)}
         <p className="text-muted-foreground">
           {paid.cashier_name && `${paid.cashier_name} · `}{new Date(paid.recorded_at).toLocaleString(i18n.language)}

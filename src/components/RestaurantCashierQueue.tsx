@@ -22,6 +22,8 @@ type Receipt = {
   total: number;
   received: number;
   payment_reference: string | null;
+  void_amount?: number;
+  void_count?: number;
   orders: { number: number; items: QueueOrder["items"] }[];
 };
 type Group = { id: string; orders: QueueOrder[] };
@@ -248,7 +250,7 @@ export function RestaurantCashierHistory({ businessId, businessName, day, userId
       {history.data?.map((row) => (
         <div key={row.order_id} className="flex flex-wrap items-center justify-between gap-2 border-b py-2 text-sm">
           <p>#{row.receipt_number ?? row.orders[0]?.number} · {new Date(row.recorded_at).toLocaleTimeString(i18n.language, { hour: "2-digit", minute: "2-digit" })}
-            {" · "}{t(`cashier.${row.method}`)} · {formatCFA(row.total)}</p>
+            {" · "}{t(`cashier.${row.method}`)} · {formatCFA(row.total - (row.void_amount ?? 0))}</p>
           <Button size="sm" variant="outline" onClick={() => setReceipt(row)}>{t("cashierQueue.viewReceipt")}</Button>
         </div>
       ))}
@@ -268,6 +270,10 @@ function ReceiptDialog({ receipt, businessName, onClose }: { receipt: Receipt; b
     ...(receipt.table_number ? [t("manualOrder.table", { number: receipt.table_number })] : []),
     ...receipt.orders.flatMap((order) => [`#${order.number}`, ...itemLines(order.items, t("orderPrint.complimentary"))]),
     `${t("orderTracking.total")} · ${formatCFA(receipt.total)}`, t(`cashier.${receipt.method}`),
+    ...(receipt.void_count ? [
+      t("orderVoid.receiptAdjustment", { amount: formatCFA(receipt.void_amount ?? 0) }),
+      t("orderVoid.receiptNet", { amount: formatCFA(receipt.total - (receipt.void_amount ?? 0)) }),
+    ] : []),
     ...(receipt.payment_reference ? [`${t("cashierQueue.reference")} · ${receipt.payment_reference}`] : []),
     ...(receipt.method === "cash" ? [
       `${t("cashier.received")} · ${formatCFA(receipt.received)}`,
@@ -300,7 +306,7 @@ function ReceiptDialog({ receipt, businessName, onClose }: { receipt: Receipt; b
       <DialogContent className="max-h-[85dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{t("cashier.confirmed")}</DialogDescription>
+          <DialogDescription>{t(receipt.void_count ? "orderVoid.adjustedReceipt" : "cashier.confirmed")}</DialogDescription>
         </DialogHeader>
         <div className="space-y-1 text-sm">{lines.map((line, index) => <p key={index}>{line}</p>)}</div>
         <div className="flex flex-wrap gap-2">

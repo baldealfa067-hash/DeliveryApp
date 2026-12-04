@@ -1826,6 +1826,11 @@
     "toPickup": "Straight-line distance to pickup · {{distance}}"
   },
   "orderVoid": {
+    "reason": "Reason for cancellation",
+    "confirmRefund": "I confirm I have refunded this order to the customer.",
+    "receiptAdjustment": "Voided amount · {{amount}}",
+    "receiptNet": "Total after cancellation · {{amount}}",
+    "adjustedReceipt": "Receipt with cancellation",
     "action": "Void order",
     "confirm": "Void order #{{number}}?",
     "description": "The order moves to Cancelled and its amount is removed from the bill.",
