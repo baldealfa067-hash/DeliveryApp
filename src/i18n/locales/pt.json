@@ -1871,6 +1871,7 @@
     "pdfFailed": "Não foi possível gerar o PDF."
   },
   "cashier": {
+    "businessDay": "Dia de trabalho das 08h00 às 08h00 do dia seguinte · hora de Bissau",
     "restaurantShiftBasis": "Total do restaurante · pedidos lançados e pagos neste turno",
     "tab": "Caixa",
     "daily": "Caixa do dia",

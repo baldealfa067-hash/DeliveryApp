@@ -38,6 +38,7 @@ export const useBusinessSalesStats = (businessId: string | null) =>
     },
     enabled: !!businessId,
     staleTime: 30_000,
+    refetchInterval: 30_000,
   });
 
 export const useBusinessDailySales = (businessId: string | null, days = 7) =>
@@ -53,6 +54,7 @@ export const useBusinessDailySales = (businessId: string | null, days = 7) =>
     },
     enabled: !!businessId,
     staleTime: 30_000,
+    refetchInterval: 30_000,
   });
 
 export const useRestaurantSalesShift = (businessId: string | null) =>

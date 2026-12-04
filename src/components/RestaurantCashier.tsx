@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -13,11 +13,22 @@ type CashierDay = Database["public"]["Functions"]["get_restaurant_cashier_day"][
 
 const todayInBissau = () => new Intl.DateTimeFormat("sv-SE", {
   timeZone: "Africa/Bissau", year: "numeric", month: "2-digit", day: "2-digit",
-}).format(new Date());
+}).format(new Date(Date.now() - 8 * 60 * 60 * 1000));
 
 export function RestaurantCashier({ businessId, userId, businessName }: { businessId: string; userId: string; businessName: string }) {
   const { t } = useTranslation();
-  const [day, setDay] = useState(todayInBissau);
+  const [businessDay, setBusinessDay] = useState(todayInBissau);
+  const [selectedDay, setSelectedDay] = useState<string | null>(null);
+  const day = selectedDay ?? businessDay;
+  useEffect(() => {
+    const refreshDay = () => setBusinessDay(todayInBissau());
+    const interval = window.setInterval(refreshDay, 15000);
+    window.addEventListener("focus", refreshDay);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("focus", refreshDay);
+    };
+  }, []);
   const report = useQuery({
     queryKey: ["restaurant-cashier", businessId, userId, day],
     enabled: !!day,
@@ -35,9 +46,10 @@ export function RestaurantCashier({ businessId, userId, businessName }: { busine
     <section className="space-y-3 rounded-lg border bg-card p-4">
       <h2 className="font-semibold">{t("cashier.daily")}</h2>
       <p className="text-sm text-muted-foreground">{t("cashier.myPayments")}</p>
+      <p className="text-xs text-muted-foreground">{t("cashier.businessDay")}</p>
       <label className="block space-y-1 text-sm">
         <span>{t("cashier.day")}</span>
-        <Input type="date" max={todayInBissau()} value={day} onChange={(event) => setDay(event.target.value)} />
+        <Input type="date" max={businessDay} value={day} onChange={(event) => setSelectedDay(event.target.value === businessDay ? null : event.target.value)} />
       </label>
       {report.isError && <p role="alert" className="text-sm">{t("cashier.loadFailed")}</p>}
       {report.data && <CountForm key={`${userId}-${day}`} businessId={businessId} day={day} summary={report.data} />}

@@ -1557,6 +1557,7 @@
     "pdfFailed": "I ka pudi gera PDF."
   },
   "cashier": {
+    "businessDay": "Dia di tarbadju di 08h00 te 08h00 di dia siginti · ora di Bissau",
     "restaurantShiftBasis": "Total di restoranti · pedidus lansadu i pagu na es turnu",
     "tab": "Kaixa",
     "daily": "Kaixa di dia",
