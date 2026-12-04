@@ -1871,6 +1871,7 @@
     "pdfFailed": "Não foi possível gerar o PDF."
   },
   "cashier": {
+    "restaurantShiftBasis": "Total do restaurante · pedidos lançados e pagos neste turno",
     "tab": "Caixa",
     "daily": "Caixa do dia",
     "myPayments": "Pagamentos que confirmaste neste restaurante.",

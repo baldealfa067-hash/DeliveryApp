@@ -101,7 +101,25 @@ const BusinessDashboard = () => {
   const { data: stats = { profile_views: 0, whatsapp_clicks: 0, call_clicks: 0 } } = useProviderStatsQuery(profile?.id ?? null);
   const { data: bizCats = [] } = useBusinessCategories();
   const { data: salesStats } = useBusinessSalesStats(financeAccess ? profile?.id ?? null : null);
-  const { data: salesShift } = useRestaurantSalesShift(financeAccess ? profile?.id ?? null : null);
+  const { data: salesShift } = useRestaurantSalesShift(financeAccess || ordersAccess ? profile?.id ?? null : null);
+  const renderSalesShift = (basis: "businessDashboard.shiftSalesBasis" | "cashier.restaurantShiftBasis") => salesShift && (
+    <Card className="border-primary/20 bg-primary/5">
+      <CardContent className="space-y-1 p-4">
+        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          {t("businessDashboard.shiftSales", {
+            date: new Intl.DateTimeFormat(i18n.language, { dateStyle: "short", timeZone: "UTC" })
+              .format(new Date(salesShift.shift_date)),
+            time: salesShift.start_time,
+          })}
+        </p>
+        <p className="text-xs text-muted-foreground">{t(basis)}</p>
+        <div className="flex items-baseline gap-3">
+          <span className="text-3xl font-bold text-primary">{formatCFA(salesShift.total)}</span>
+          <span className="text-sm text-muted-foreground">{salesShift.order_count} {t("businessDashboard.orders")}</span>
+        </div>
+      </CardContent>
+    </Card>
+  );
   const { data: dailySales = [] } = useBusinessDailySales(financeAccess ? profile?.id ?? null : null);
   const { data: commission } = useBusinessCommission(commissionAccess ? profile?.id ?? null : null);
   const { data: commissionPayments = [] } = useCommissionPayments(commissionAccess ? profile?.id ?? null : null);
@@ -294,7 +312,8 @@ const BusinessDashboard = () => {
               <OrderManagement businessId={profile.id} canCancel={owner} initialTab={orderInitialTab} />
             </TabsContent>}
 
-            {ordersAccess && user && <TabsContent value="caixa" className="mt-0">
+            {ordersAccess && user && <TabsContent value="caixa" className="mt-0 space-y-3">
+              {renderSalesShift("cashier.restaurantShiftBasis")}
               <Tabs defaultValue="pending">
                 <TabsList className="mb-3 w-full">
                   <TabsTrigger className="flex-1" value="pending">{t("cashierQueue.tab")}</TabsTrigger>
@@ -311,24 +330,7 @@ const BusinessDashboard = () => {
             </TabsContent>}
 
             {financeAccess && <TabsContent value="vendas" className="mt-0 space-y-4">
-              {salesShift && (
-                <Card className="border-primary/20 bg-primary/5">
-                  <CardContent className="space-y-1 p-4">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                      {t("businessDashboard.shiftSales", {
-                        date: new Intl.DateTimeFormat(i18n.language, { dateStyle: "short", timeZone: "UTC" })
-                          .format(new Date(salesShift.shift_date)),
-                        time: salesShift.start_time,
-                      })}
-                    </p>
-                    <p className="text-xs text-muted-foreground">{t("businessDashboard.shiftSalesBasis")}</p>
-                    <div className="flex items-baseline gap-3">
-                      <span className="text-3xl font-bold text-primary">{formatCFA(salesShift.total)}</span>
-                      <span className="text-sm text-muted-foreground">{salesShift.order_count} {t("businessDashboard.orders")}</span>
-                    </div>
-                  </CardContent>
-                </Card>
-              )}
+              {renderSalesShift("businessDashboard.shiftSalesBasis")}
               {salesStats && (
                 <>
                   {/* Today */}

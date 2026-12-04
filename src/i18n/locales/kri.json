@@ -1557,6 +1557,7 @@
     "pdfFailed": "I ka pudi gera PDF."
   },
   "cashier": {
+    "restaurantShiftBasis": "Total di restoranti · pedidus lansadu i pagu na es turnu",
     "tab": "Kaixa",
     "daily": "Kaixa di dia",
     "myPayments": "Pagamentus ku bu konfirma na es restoranti.",
