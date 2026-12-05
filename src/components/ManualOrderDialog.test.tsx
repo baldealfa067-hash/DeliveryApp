@@ -100,7 +100,7 @@ describe("ManualOrderDialog — bairro da lista", () => {
     fireEvent.click(screen.getByRole("button", { name: "+ Caldo de Mancarra" }));
     expect(screen.getByText("1 × Água")).toBeVisible();
     fireEvent.change(screen.getByLabelText("Número da mesa"), { target: { value: "1" } });
-    fireEvent.click(screen.getByRole("button", { name: /preparação/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Lançar pedido" }));
     await waitFor(() => expect(rpc).toHaveBeenCalledWith("create_manual_order", expect.objectContaining({
       p_items: [
         { menu_item_id: "m2", qty: 1, complimentary: false },
@@ -124,7 +124,7 @@ describe("ManualOrderDialog — bairro da lista", () => {
     fireEvent.change(search, { target: { value: "sem resultado" } });
     expect(dialog.getByText("Nenhum produto encontrado.")).toBeVisible();
     fireEvent.change(dialog.getByLabelText("Número da mesa"), { target: { value: "1" } });
-    fireEvent.click(dialog.getByRole("button", { name: /preparação/i }));
+    fireEvent.click(dialog.getByRole("button", { name: "Lançar pedido" }));
     await waitFor(() => expect(rpc).toHaveBeenCalledWith("create_manual_order", expect.objectContaining({
       p_items: [{ menu_item_id: "m2", qty: 1, complimentary: false }],
     })));
@@ -138,7 +138,7 @@ describe("ManualOrderDialog — bairro da lista", () => {
     const add = d.getAllByRole("button").find((b) => b.querySelector("svg.lucide-plus"))!;
     fireEvent.click(add);
     fireEvent.click(add);
-    const launch = d.getByRole("button", { name: /preparação/i });
+    const launch = d.getByRole("button", { name: "Lançar pedido" });
     expect(launch).toBeDisabled();
     fireEvent.change(d.getByLabelText("Número da mesa"), { target: { value: "5" } });
     fireEvent.change(d.getByLabelText(/Unidades de oferta/), { target: { value: "1" } });

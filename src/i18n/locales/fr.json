@@ -1,5 +1,15 @@
 {
   "restaurantPos": {
+    "paidOrders": "Commandes payées",
+    "closing": "Clôture",
+    "active": "En cours",
+    "history": "Historique",
+    "paid": "Payée",
+    "unpaid": "À payer",
+    "complimentaryOrder": "Offerte",
+    "placeOrder": "Saisir la commande",
+    "placeAndPay": "Saisir et encaisser",
+    "moveBill": "Déplacer la note vers une autre table",
     "menu": "Menu de vente",
     "manageMenu": "Gérer le menu",
     "categories": "Catégories",

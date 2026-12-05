@@ -1,5 +1,15 @@
 {
   "restaurantPos": {
+    "paidOrders": "Pedidus pagu",
+    "closing": "Fitxa turnu",
+    "active": "Na kursu",
+    "history": "Istóriku",
+    "paid": "Pagu",
+    "unpaid": "Pa paga",
+    "complimentaryOrder": "Tudu oferta",
+    "placeOrder": "Lansa pedidu",
+    "placeAndPay": "Lansa i risibi",
+    "moveBill": "Muda konta di mesa",
     "menu": "Menu di vendas",
     "manageMenu": "Jiri menu",
     "categories": "Kategorias",

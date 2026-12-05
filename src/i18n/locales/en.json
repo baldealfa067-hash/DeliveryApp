@@ -1,5 +1,15 @@
 {
   "restaurantPos": {
+    "paidOrders": "Paid orders",
+    "closing": "Close shift",
+    "active": "In progress",
+    "history": "History",
+    "paid": "Paid",
+    "unpaid": "Unpaid",
+    "complimentaryOrder": "Complimentary",
+    "placeOrder": "Place order",
+    "placeAndPay": "Place and take payment",
+    "moveBill": "Move bill to another table",
     "menu": "Sales menu",
     "manageMenu": "Manage menu",
     "categories": "Categories",

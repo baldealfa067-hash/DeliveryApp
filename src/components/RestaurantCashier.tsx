@@ -16,7 +16,7 @@ export const todayInBissau = () => new Intl.DateTimeFormat("sv-SE", {
   timeZone: "Africa/Bissau", year: "numeric", month: "2-digit", day: "2-digit",
 }).format(new Date(Date.now() - 8 * 60 * 60 * 1000));
 
-export function RestaurantCashier({ businessId, userId, businessName }: { businessId: string; userId: string; businessName: string }) {
+export function RestaurantCashier({ businessId, userId, businessName, view = "closing" }: { businessId: string; userId: string; businessName: string; view?: "closing" | "paid" }) {
   const { t } = useTranslation();
   const [businessDay, setBusinessDay] = useState(todayInBissau);
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
@@ -32,7 +32,7 @@ export function RestaurantCashier({ businessId, userId, businessName }: { busine
   }, []);
   const report = useQuery({
     queryKey: ["restaurant-cashier", businessId, userId, day],
-    enabled: !!day,
+    enabled: view === "closing" && !!day,
     refetchInterval: 15000,
     queryFn: async () => {
       const { data, error } = await supabase.rpc("get_restaurant_cashier_day", {
@@ -46,7 +46,7 @@ export function RestaurantCashier({ businessId, userId, businessName }: { busine
   return (
     <div className="space-y-4">
       <section className="space-y-3 rounded-lg border bg-card p-4">
-        <h2 className="font-semibold">{t("cashier.daily")}</h2>
+        <h2 className="font-semibold">{t(view === "paid" ? "restaurantPos.paidOrders" : "restaurantPos.closing")}</h2>
         <p className="text-sm text-muted-foreground">{t("cashier.myPayments")}</p>
         <p className="text-xs text-muted-foreground">{t("cashier.businessDay")}</p>
         <label className="block space-y-1 text-sm">
@@ -55,11 +55,11 @@ export function RestaurantCashier({ businessId, userId, businessName }: { busine
         </label>
         {report.isError && <p role="alert" className="text-sm">{t("cashier.loadFailed")}</p>}
         {report.data && <CountForm key={`${userId}-${day}`} businessId={businessId} day={day} summary={report.data} />}
-        {day && <RestaurantCashierHistory businessId={businessId} businessName={businessName} day={day} userId={userId} />}
+        {view === "paid" && day && <RestaurantCashierHistory businessId={businessId} businessName={businessName} day={day} userId={userId} />}
       </section>
-      {day && <RestaurantPosSales businessId={businessId} userId={userId} businessDay={businessDay} day={day} />}
-      <RestaurantPosSales businessId={businessId} userId={userId} businessDay={businessDay}
-        onDay={(value) => setSelectedDay(value === businessDay ? null : value)} />
+      {view === "paid" && day && <RestaurantPosSales businessId={businessId} userId={userId} businessDay={businessDay} day={day} />}
+      {view === "paid" && <RestaurantPosSales businessId={businessId} userId={userId} businessDay={businessDay}
+        onDay={(value) => setSelectedDay(value === businessDay ? null : value)} />}
     </div>
   );
 }

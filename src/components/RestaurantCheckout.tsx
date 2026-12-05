@@ -26,9 +26,10 @@ type PaidReceipt = {
 export const usesRestaurantCheckout = (order: Order) => order.source === "manual"
   && ["comer_no_local", "para_levar"].includes(order.consumption_option);
 
-export function RestaurantCheckout({ order, orders, onOpenOrder }: {
+export function RestaurantCheckout({ order, orders, onOpenOrder, focusPayment }: {
   order: Order;
   orders: Order[];
+  focusPayment?: boolean;
   onOpenOrder: (order: Order) => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -36,7 +37,7 @@ export function RestaurantCheckout({ order, orders, onOpenOrder }: {
   const [method, setMethod] = useState<PaymentMethod>("cash");
   const [received, setReceived] = useState("");
   const [destination, setDestination] = useState("");
-  const open = isOpenRestaurantOrder(order);
+  const open = isOpenRestaurantOrder(order) && order.payment_status === "pendente";
   const hasTable = order.consumption_option === "comer_no_local" && !!order.table_number;
   const receipt = useQuery({
     queryKey: ["restaurant-checkout-receipt", order.id],
@@ -47,7 +48,7 @@ export function RestaurantCheckout({ order, orders, onOpenOrder }: {
       return data as PaidReceipt | null;
     },
   });
-  const members = open ? orders.filter((candidate) => isOpenRestaurantOrder(candidate) && usesRestaurantCheckout(candidate) &&
+  const members = open ? orders.filter((candidate) => isOpenRestaurantOrder(candidate) && candidate.payment_status === "pendente" && usesRestaurantCheckout(candidate) &&
     candidate.business_id === order.business_id && candidate.consumption_option === order.consumption_option && (
       candidate.id === order.id
       || (!!order.restaurant_group_id && candidate.restaurant_group_id === order.restaurant_group_id
@@ -77,7 +78,7 @@ export function RestaurantCheckout({ order, orders, onOpenOrder }: {
   const validAmount = (method === "orange_money" || received !== "") && Number.isInteger(receivedAmount)
     && receivedAmount >= total && receivedAmount <= 999999999;
   const needsTable = order.consumption_option === "comer_no_local" && !hasTable;
-  const ready = members.length > 0 && members.every((member) => member.status === "pronto");
+  const canReceive = members.length > 0;
   const payment = useMutation({
     mutationFn: async () => {
       const { error } = await supabase.rpc("confirm_restaurant_checkout", {
@@ -93,6 +94,7 @@ export function RestaurantCheckout({ order, orders, onOpenOrder }: {
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["business-orders", order.business_id] }),
         qc.invalidateQueries({ queryKey: ["restaurant-cashier", order.business_id] }),
+        qc.invalidateQueries({ queryKey: ["restaurant-pos-sales", order.business_id] }),
         qc.invalidateQueries({ queryKey: ["restaurant-cashier-queue", order.business_id] }),
         qc.invalidateQueries({ queryKey: ["restaurant-cashier-history", order.business_id] }),
         qc.invalidateQueries({ queryKey: ["business-sales-stats", order.business_id] }),
@@ -173,7 +175,7 @@ export function RestaurantCheckout({ order, orders, onOpenOrder }: {
       )}
       {!needsTable && <OrderPrintActions receiptOnly receiptOrderNumbers={members.map((member) => member.order_number)}
         order={{ ...order, items: members.flatMap((member) => member.items), total }} />}
-      {needsTable ? <p>{t("cashier.assignTable")}</p> : !ready ? <p>{t("cashier.readyHint")}</p> : (
+      {needsTable ? <p>{t("cashier.assignTable")}</p> : !canReceive ? null : (
         <div className="space-y-2 border-t pt-3">
           <fieldset className="flex gap-4">
             <legend className="mb-1 font-medium">{t("cashier.method")}</legend>
@@ -187,7 +189,7 @@ export function RestaurantCheckout({ order, orders, onOpenOrder }: {
           </fieldset>
           <label className="block space-y-1">
             <span>{t("cashier.received")}</span>
-            <Input inputMode="numeric" maxLength={9} value={method === "cash" ? received : String(total)}
+            <Input autoFocus={focusPayment} inputMode="numeric" maxLength={9} value={method === "cash" ? received : String(total)}
               disabled={method === "orange_money" || payment.isPending}
               onChange={(event) => setReceived(event.target.value.replace(/\D/g, ""))} />
           </label>

@@ -85,7 +85,7 @@ const BusinessDashboard = () => {
   ] as const;
   const allowedTabs = tabs.filter(([, , , allowed]) => allowed);
   const [selectedTab, setSelectedTab] = useState("menu-pos");
-  const [orderInitialTab, setOrderInitialTab] = useState("novo");
+  const [newOrder, setNewOrder] = useState<{ id: string; payNow: boolean } | null>(null);
   const [fetching, setFetching] = useState(true);
   const [resetOpen, setResetOpen] = useState(false);
   const [resettingOperation, setResettingOperation] = useState(false);
@@ -318,6 +318,7 @@ const BusinessDashboard = () => {
             {ordersAccess && <TabsContent forceMount value="menu-pos" className="mt-0 min-w-0 space-y-3 data-[state=inactive]:hidden">
               <h2 className="text-2xl font-semibold">{t("restaurantPos.menu")}</h2>
               <ManualOrderDialog embedded
+                onCreated={(order) => { setNewOrder(order); setSelectedTab("pedidos"); }}
                 businessId={profile.id}
                 onConfigurePickup={owner ? () => navigate("/painel-loja/editar#ponto-de-recolha") : undefined}
                 pickupConfigured={profile.lat != null && profile.lng != null
@@ -326,19 +327,23 @@ const BusinessDashboard = () => {
             </TabsContent>}
 
             {ordersAccess && <TabsContent value="pedidos" className="mt-0 min-w-0 space-y-3">
-              <OrderManagement businessId={profile.id} canCancel={owner} initialTab={orderInitialTab} showSourceFilter />
+              <OrderManagement businessId={profile.id} canCancel={owner} newOrder={newOrder}
+                onNewOrderOpened={() => setNewOrder(null)} showSourceFilter />
             </TabsContent>}
 
             {ordersAccess && user && <TabsContent value="caixa" className="mt-0 space-y-3">
-              {renderSalesShift("cashier.restaurantShiftBasis")}
               <Tabs defaultValue="pending">
                 <TabsList className="mb-3 w-full">
                   <TabsTrigger className="flex-1" value="pending">{t("cashierQueue.tab")}</TabsTrigger>
-                  <TabsTrigger className="flex-1" value="daily">{t("cashier.daily")}</TabsTrigger>
+                  <TabsTrigger className="flex-1" value="paid">{t("restaurantPos.paidOrders")}</TabsTrigger>
+                  <TabsTrigger className="flex-1" value="daily">{t("restaurantPos.closing")}</TabsTrigger>
                 </TabsList>
                 <TabsContent value="pending">
                   <RestaurantCashierQueue businessId={profile.id} businessName={profile.name} userId={user.id}
-                    onDelivery={() => { setOrderInitialTab("em_entrega"); setSelectedTab("pedidos"); }} />
+                    onDelivery={() => setSelectedTab("pedidos")} />
+                </TabsContent>
+                <TabsContent value="paid">
+                  <RestaurantCashier businessId={profile.id} businessName={profile.name} userId={user.id} view="paid" />
                 </TabsContent>
                 <TabsContent value="daily">
                   <RestaurantCashier businessId={profile.id} businessName={profile.name} userId={user.id} />

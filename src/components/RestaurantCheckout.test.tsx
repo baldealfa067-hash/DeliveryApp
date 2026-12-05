@@ -10,11 +10,11 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc } }));
 
 const atTable = (number: number, table: number, total: number): Order => ({
   id: String(number), order_number: number, table_number: table, business_id: "restaurant",
-  source: "manual", consumption_option: "comer_no_local", status: "pronto",
+  source: "manual", consumption_option: "comer_no_local", status: "confirmado",
   total, items: [], payment_status: "pendente",
 } as Order);
 
-it("combines only explicitly grouped orders, shows cash change and submits one payment", async () => {
+it("charges a grouped account directly from confirmed status and shows cash change", async () => {
   await i18n.changeLanguage("pt");
   rpc.mockResolvedValue({ error: null });
   const order = { ...atTable(41, 1, 3000), restaurant_group_id: "bill" };

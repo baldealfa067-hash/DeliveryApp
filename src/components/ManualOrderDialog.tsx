@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger,
 } from "@/components/ui/dialog";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { OrderTotals } from "@/components/OrderTotals";
 import { useBairros } from "@/hooks/useBairros";
@@ -56,10 +57,11 @@ const rpc = supabase.rpc.bind(supabase) as unknown as (
   fn: string, args?: Record<string, unknown>,
 ) => Promise<{ data: unknown; error: { message: string } | null }>;
 
-export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePickup, previousOrder, embedded = false }: {
+export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePickup, previousOrder, embedded = false, onCreated }: {
   businessId: string;
   pickupConfigured: boolean;
   embedded?: boolean;
+  onCreated?: (order: { id: string; payNow: boolean }) => void;
   onConfigurePickup?: () => void;
   previousOrder?: Pick<Order, "id" | "order_number" | "customer_name" | "customer_phone" | "table_number">;
 }) => {
@@ -67,6 +69,7 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
   const qc = useQueryClient();
   const [aberto, setAberto] = useState(false);
   const visible = embedded || aberto;
+  const [draftOpen, setDraftOpen] = useState(false);
   const [category, setCategory] = useState("");
   const [pesquisa, setPesquisa] = useState("");
   const [quantidades, setQuantidades] = useState<Record<string, number>>({});
@@ -139,7 +142,7 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
   };
 
   const criar = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (_payNow: boolean) => {
       if (contaIndisponivel) throw new Error(t("tableAccount.unavailable"));
       if (mesaInvalida) throw new Error(t("manualOrder.tableRequired"));
       const itens = Object.entries(quantidades).flatMap(([menu_item_id, qty]) => {
@@ -172,7 +175,9 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
       if (error) throw new Error(error.message);
       return data as string;
     },
-    onSuccess: () => {
+    onSuccess: (id, payNow) => {
+      setDraftOpen(false);
+      onCreated?.({ id, payNow });
       void qc.invalidateQueries({ queryKey: ["delivery-price"] });
       void qc.invalidateQueries({ queryKey: ["business-orders", businessId] });
       qc.invalidateQueries({ queryKey: ["orders"] });
@@ -187,6 +192,9 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
   const mudar = (id: string, delta: number) => {
     const qty = Math.max(0, (quantidades[id] ?? 0) + delta);
     setQuantidades({ ...quantidades, [id]: qty });
+    if (embedded && nArtigos === 0 && qty > 0 && window.matchMedia?.("(max-width: 1023px)").matches) {
+      setDraftOpen(true);
+    }
     if ((ofertas[id] ?? 0) > qty) setOfertas({ ...ofertas, [id]: qty });
   };
 
@@ -214,7 +222,7 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
           <Plus className="h-4 w-4" />
         </Button>
       </div>
-      {!!quantidades[m.id] && (
+      {!embedded && !!quantidades[m.id] && (
         <label className="flex flex-wrap items-center justify-between gap-2 text-xs">
           {t("manualOrder.freeUnits", { name: m.name })}
           <select className="rounded border bg-background p-1" value={ofertas[m.id] ?? 0}
@@ -234,43 +242,8 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
         ? item.category_id === group.id
         : !categories.some((entry) => entry.id === item.category_id)),
     })).filter((group) => group.items.length);
-  const content = (
-    <div className={embedded ? "grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px]" : "space-y-4"}>
-      <div className="space-y-2">
-        <Label>{t("manualOrder.items")}</Label>
-        <div className="relative">
-          <Search aria-hidden="true" className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input type="search" className="h-11 pl-9" aria-label={t("manualOrder.searchProducts")}
-            placeholder={t("manualOrder.searchProducts")} value={pesquisa}
-            onChange={(event) => setPesquisa(event.target.value)} />
-        </div>
-        {embedded && <div aria-label={t("restaurantPos.categories")} className="flex flex-wrap gap-2 py-2">
-          {[{ id: "", name: t("restaurantPos.all") }, ...categories].map((entry) => (
-            <Button key={entry.id} type="button" aria-pressed={category === entry.id}
-              variant={category === entry.id ? "default" : "outline"} onClick={() => setCategory(entry.id)}>
-              {entry.name}
-            </Button>
-          ))}
-        </div>}
-        {isPending ? <Loader2 className="h-5 w-5 animate-spin" /> : isError ? (
-          <Button variant="outline" onClick={() => void refetch()}>{t("common.tryAgain")}</Button>
-        ) : resultados.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            {t(disponiveis.length ? "manualOrder.noSearchResults" : "manualOrder.noItems")}
-          </p>
-        ) : embedded ? groups.map((group) => (
-          <section key={group.id} className="space-y-2 pb-4">
-            <h2 className="font-semibold">{group.name}</h2>
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-4">{group.items.map(renderItem)}</div>
-          </section>
-        )) : resultados.map(renderItem)}
-        {embedded && nArtigos > 0 && <div className="sticky bottom-2 z-10 xl:hidden">
-          <Button asChild className="w-full shadow-lg">
-            <a href="#pos-current-order">{t("restaurantPos.current")} · {t("manualOrder.itemCount", { count: nArtigos })}</a>
-          </Button>
-        </div>}
-      </div>
-      <aside id={embedded ? "pos-current-order" : undefined} className={embedded ? "space-y-4 rounded-xl border bg-card p-4 shadow-sm xl:sticky xl:top-4" : "space-y-4"}>
+  const draft = (
+    <>
         {embedded && <>
           <h2 className="text-lg font-semibold">{t("restaurantPos.current")}</h2>
           <ul className="divide-y">
@@ -280,6 +253,15 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
                   {!!ofertas[item.id] && <span className="block text-xs text-muted-foreground">
                     {t("restaurantPos.freeUnits", { count: ofertas[item.id] })}
                   </span>}
+                  <label className="mt-2 flex items-center gap-2 text-xs">
+                    {t("manualOrder.freeUnits", { name: item.name })}
+                    <select className="rounded border bg-background p-1" value={ofertas[item.id] ?? 0}
+                      onChange={(event) => setOfertas({ ...ofertas, [item.id]: Number(event.target.value) })}>
+                      {Array.from({ length: quantidades[item.id] + 1 }, (_, qty) => (
+                        <option key={qty} value={qty}>{qty}</option>
+                      ))}
+                    </select>
+                  </label>
                 </span>
                 <span className="shrink-0">{formatCFA(item.price * (quantidades[item.id] - (ofertas[item.id] ?? 0)))}</span>
               </li>
@@ -391,15 +373,64 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
         <div className="space-y-2">
           <Button variant={embedded || modo === "entrega" ? "default" : "outline"}
             className="w-full h-12" disabled={criar.isPending || nArtigos === 0 || entregaIncompleta || mesaInvalida || contaIndisponivel}
-            onClick={() => criar.mutate()}>
+            onClick={() => criar.mutate(false)}>
             {criar.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-            {modo === "entrega" ? t("manualOrder.createAndDispatch") : t("manualOrder.createAsPreparing")}
+            {modo === "entrega" ? t("manualOrder.createAndDispatch") : t("restaurantPos.placeOrder")}
           </Button>
+          {onCreated && modo !== "entrega" && <Button variant="outline" className="h-12 w-full"
+            disabled={criar.isPending || nArtigos === 0 || mesaInvalida || contaIndisponivel}
+            onClick={() => criar.mutate(true)}>{t("restaurantPos.placeAndPay")}</Button>}
         </div>
         <p className="text-xs text-muted-foreground">
           {t("manualOrder.commissionHint")}
         </p>
+    </>
+  );
+  const content = (
+    <div className={embedded ? "grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px]" : "space-y-4"}>
+      <div className="space-y-2">
+        <Label>{t("manualOrder.items")}</Label>
+        <div className="relative">
+          <Search aria-hidden="true" className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input type="search" className="h-11 pl-9" aria-label={t("manualOrder.searchProducts")}
+            placeholder={t("manualOrder.searchProducts")} value={pesquisa}
+            onChange={(event) => setPesquisa(event.target.value)} />
+        </div>
+        {embedded && <div aria-label={t("restaurantPos.categories")} className="flex flex-wrap gap-2 py-2">
+          {[{ id: "", name: t("restaurantPos.all") }, ...categories].map((entry) => (
+            <Button key={entry.id} type="button" aria-pressed={category === entry.id}
+              variant={category === entry.id ? "default" : "outline"} onClick={() => setCategory(entry.id)}>
+              {entry.name}
+            </Button>
+          ))}
+        </div>}
+        {isPending ? <Loader2 className="h-5 w-5 animate-spin" /> : isError ? (
+          <Button variant="outline" onClick={() => void refetch()}>{t("common.tryAgain")}</Button>
+        ) : resultados.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            {t(disponiveis.length ? "manualOrder.noSearchResults" : "manualOrder.noItems")}
+          </p>
+        ) : embedded ? groups.map((group) => (
+          <section key={group.id} className="space-y-2 pb-4">
+            <h2 className="font-semibold">{group.name}</h2>
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-4">{group.items.map(renderItem)}</div>
+          </section>
+        )) : resultados.map(renderItem)}
+        {embedded && nArtigos > 0 && <div className="sticky bottom-2 z-10 lg:hidden">
+          <Button className="w-full shadow-lg" onClick={() => setDraftOpen(true)}>
+            {t("restaurantPos.current")} · {t("manualOrder.itemCount", { count: nArtigos })}
+          </Button>
+        </div>}
+      </div>
+      <aside className={embedded ? "hidden max-h-[calc(100dvh-2rem)] space-y-4 overflow-y-auto rounded-xl border bg-card p-4 shadow-sm lg:sticky lg:top-4 lg:block" : "space-y-4"}>
+        {draft}
       </aside>
+      {embedded && <Sheet open={draftOpen} onOpenChange={setDraftOpen}>
+        <SheetContent side="right" className="w-full max-w-md space-y-4 overflow-y-auto" aria-describedby={undefined}>
+          <SheetTitle className="sr-only">{t("restaurantPos.current")}</SheetTitle>
+          {draft}
+        </SheetContent>
+      </Sheet>}
     </div>
   );
   if (embedded) return content;
