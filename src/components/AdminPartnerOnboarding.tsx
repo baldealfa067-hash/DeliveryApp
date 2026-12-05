@@ -1,3 +1,4 @@
+import { PasswordInput } from "@/components/ui/password-input";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { Link } from "react-router-dom";
@@ -90,7 +91,7 @@ export const AdminPartnerOnboarding = ({ onSaved }: { onSaved: () => void }) => 
             {needsPassword && (
               <div className="space-y-1">
                 <Label htmlFor="partner-password">{t("auth.password")}</Label>
-                <Input id="partner-password" type="password" autoComplete="new-password" required
+                <PasswordInput id="partner-password" autoComplete="new-password" required
                   minLength={8} maxLength={72} value={password} onChange={(e) => setPassword(e.target.value)} />
                 <Link to="/login?mode=email" target="_blank" rel="noopener noreferrer" className="text-sm text-primary underline">
                   {t("auth.loginTab")} · {t("auth.email")}

@@ -1,4 +1,12 @@
 {
+  "restaurantOrderAlert": {
+    "enable": "Ativar som de pedidos",
+    "disable": "Desativar som de pedidos",
+    "online": "Novo pedido online #{{number}}",
+    "manual": "Pedido manual #{{number}} registado",
+    "view": "Ver pedidos",
+    "unavailable": "O navegador não conseguiu ativar o som. Os avisos visuais continuam ativos."
+  },
   "restaurantOps": {
     "spendingCategory": "Categoria do gasto",
     "uncategorized": "Sem categoria",
@@ -353,6 +361,10 @@
     "belezaShort": "Beleza & Estética"
   },
   "auth": {
+    "showSecret": "Mostrar palavra-passe",
+    "hideSecret": "Ocultar palavra-passe",
+    "showSecret_pin": "Mostrar PIN",
+    "hideSecret_pin": "Ocultar PIN",
     "phoneSignIn": "Entrar com telefone e PIN",
     "phoneSignInDesc": "Para clientes e parceiros. Só clientes podem criar conta aqui.",
     "emailSignIn": "Entrar com e-mail",
@@ -1565,6 +1577,13 @@
     "notes": "Observações"
   },
   "driverDashboard": {
+    "gpsPending": "Localização por confirmar",
+    "gpsRequired": "Ativar localização para receber pedidos",
+    "gpsRequiredHint": "É preciso ter uma localização recente para receber ofertas de entrega.",
+    "gpsTurnOn": "Liga a localização (GPS) nas definições do telefone.",
+    "gpsAllowBrowser": "Toca em «Ativar localização» e escolhe «Permitir» quando o navegador pedir.",
+    "gpsUnblock": "Se já bloqueaste o acesso, abre as permissões deste site, muda «Localização» para «Permitir» e tenta de novo.",
+    "enableGps": "Ativar localização",
     "offerTime": "{{seconds}} s para responder",
     "offerExpired": "Oferta expirada",
     "offerUnavailable": "Esta oferta já não está disponível.",

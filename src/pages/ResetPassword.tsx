@@ -1,7 +1,7 @@
+import { PasswordInput } from "@/components/ui/password-input";
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
@@ -93,9 +93,8 @@ const ResetPassword = () => {
           <form onSubmit={handleSubmit} className="flex flex-col gap-3">
             <div className="space-y-1">
               <Label htmlFor="password">{t("resetPassword.newPassword")}</Label>
-              <Input
+              <PasswordInput
                 id="password"
-                type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
@@ -105,9 +104,8 @@ const ResetPassword = () => {
             </div>
             <div className="space-y-1">
               <Label htmlFor="confirm">{t("resetPassword.confirmPassword")}</Label>
-              <Input
+              <PasswordInput
                 id="confirm"
-                type="password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 required

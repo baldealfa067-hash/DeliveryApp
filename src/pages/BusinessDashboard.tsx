@@ -1,3 +1,4 @@
+import { RestaurantOrderAlerts } from "@/components/RestaurantOrderAlerts";
 import { RestaurantCredit } from "@/components/RestaurantCredit";
 import { RestaurantExpenses, RestaurantFinance, RestaurantInventory, RestaurantPurchases, RestaurantSuppliers } from "@/components/RestaurantOperations";
 import { RestaurantProducts } from "@/components/RestaurantProducts";
@@ -234,7 +235,10 @@ const BusinessDashboard = () => {
       .on(
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "orders", filter: `business_id=eq.${profile.id}` },
-        () => { void qc.invalidateQueries({ queryKey: ["restaurant-profile-counts", profile.id] }); }
+        () => {
+          void qc.invalidateQueries({ queryKey: ["restaurant-profile-counts", profile.id] });
+          void qc.invalidateQueries({ queryKey: ["business-orders", profile.id] });
+        }
       )
       .on(
         "postgres_changes",
@@ -317,6 +321,8 @@ const BusinessDashboard = () => {
               {!owner && <p className="truncate px-2 text-sm text-muted-foreground">
                 {user?.user_metadata.full_name || restaurantStaffPhone(user?.email ?? "") || user?.email}
               </p>}
+              {ordersAccess && <RestaurantOrderAlerts key={profile.id} businessId={profile.id}
+                onView={() => setSelectedTab("pedidos")} />}
               <TabsList className="grid h-auto w-full gap-3 bg-transparent p-0">
                 {sections.map(({ label, tabs }) => {
                   const visible = tabs.filter((entry) => entry[3]);

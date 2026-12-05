@@ -1,3 +1,4 @@
+import { PasswordInput } from "@/components/ui/password-input";
 import { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -39,9 +40,8 @@ const PinInput = ({
 }) => (
   <div className="space-y-1.5">
     <Label htmlFor={id}>{label}</Label>
-    <Input
+    <PasswordInput
       id={id}
-      type="password"
       inputMode="numeric"
       autoComplete="off"
       pattern="\d*"

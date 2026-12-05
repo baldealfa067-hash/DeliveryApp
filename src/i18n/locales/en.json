@@ -1,4 +1,12 @@
 {
+  "restaurantOrderAlert": {
+    "enable": "Enable order sounds",
+    "disable": "Mute order sounds",
+    "online": "New online order #{{number}}",
+    "manual": "Manual order #{{number}} recorded",
+    "view": "View orders",
+    "unavailable": "Your browser could not enable sound. Visual alerts remain active."
+  },
   "restaurantOps": {
     "spendingCategory": "Spending category",
     "uncategorized": "Uncategorized",
@@ -353,6 +361,10 @@
     "belezaShort": "Beauty & Aesthetics"
   },
   "auth": {
+    "showSecret": "Show password",
+    "hideSecret": "Hide password",
+    "showSecret_pin": "Show PIN",
+    "hideSecret_pin": "Hide PIN",
     "phoneSignIn": "Sign in with phone and PIN",
     "phoneSignInDesc": "For customers and partners. Only customers can sign up here.",
     "emailSignIn": "Sign in with email",
@@ -1565,6 +1577,13 @@
     "notes": "Notes"
   },
   "driverDashboard": {
+    "gpsPending": "Location unconfirmed",
+    "gpsRequired": "Enable location to receive delivery offers",
+    "gpsRequiredHint": "A recent location is required to receive delivery offers.",
+    "gpsTurnOn": "Turn on location (GPS) in your phone settings.",
+    "gpsAllowBrowser": "Tap “Enable location” and choose “Allow” when your browser asks.",
+    "gpsUnblock": "If access is blocked, open this site’s permissions, set “Location” to “Allow”, and try again.",
+    "enableGps": "Enable location",
     "offerTime": "{{seconds}} s to respond",
     "offerExpired": "Offer expired",
     "offerUnavailable": "This offer is no longer available.",

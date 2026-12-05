@@ -1,3 +1,4 @@
+import { PasswordInput } from "@/components/ui/password-input";
 import { DeliveryContactImageUpload } from "@/components/DeliveryContactImage";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -237,7 +238,7 @@ const FleetDashboard = () => {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="fleet-driver-pin">{t("auth.pinFourDigits")}</Label>
-                <Input id="fleet-driver-pin" type="password" inputMode="numeric" autoComplete="new-password"
+                <PasswordInput id="fleet-driver-pin" inputMode="numeric" autoComplete="new-password"
                   maxLength={4} value={driverPin} onChange={(e) => setDriverPin(e.target.value.replace(/\D/g, ""))} />
               </div>
               <Button

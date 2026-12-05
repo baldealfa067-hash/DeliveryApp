@@ -1,4 +1,12 @@
 {
+  "restaurantOrderAlert": {
+    "enable": "Activer le son des commandes",
+    "disable": "Couper le son des commandes",
+    "online": "Nouvelle commande en ligne nº {{number}}",
+    "manual": "Commande manuelle nº {{number}} enregistrée",
+    "view": "Voir les commandes",
+    "unavailable": "Le navigateur n’a pas pu activer le son. Les alertes visuelles restent actives."
+  },
   "restaurantOps": {
     "spendingCategory": "Catégorie de dépense",
     "uncategorized": "Sans catégorie",
@@ -353,6 +361,10 @@
     "belezaShort": "Beauté & Esthétique"
   },
   "auth": {
+    "showSecret": "Afficher le mot de passe",
+    "hideSecret": "Masquer le mot de passe",
+    "showSecret_pin": "Afficher le code PIN",
+    "hideSecret_pin": "Masquer le code PIN",
     "phoneSignIn": "Se connecter avec téléphone et PIN",
     "phoneSignInDesc": "Pour les clients et les partenaires. Seuls les clients peuvent créer un compte ici.",
     "emailSignIn": "Se connecter par e-mail",
@@ -1565,6 +1577,13 @@
     "notes": "Remarques"
   },
   "driverDashboard": {
+    "gpsPending": "Localisation à confirmer",
+    "gpsRequired": "Activer la localisation pour recevoir les offres",
+    "gpsRequiredHint": "Une position récente est nécessaire pour recevoir les offres de livraison.",
+    "gpsTurnOn": "Activez la localisation (GPS) dans les réglages du téléphone.",
+    "gpsAllowBrowser": "Appuyez sur « Activer la localisation » puis sur « Autoriser » quand le navigateur le demande.",
+    "gpsUnblock": "Si l’accès est bloqué, ouvrez les autorisations de ce site, autorisez la localisation et réessayez.",
+    "enableGps": "Activer la localisation",
     "offerTime": "{{seconds}} s pour répondre",
     "offerExpired": "Offre expirée",
     "offerUnavailable": "Cette offre n’est plus disponible.",

@@ -1,3 +1,4 @@
+import { PasswordInput } from "@/components/ui/password-input";
 import { isRestaurantStaffPin, RESTAURANT_STAFF_PIN_LENGTH, restaurantStaffCredentials, restaurantStaffPhone } from "@/lib/restaurantStaffAuth";
 import { LoadError } from "@/components/LoadError";
 import { useState, useEffect, useRef } from "react";
@@ -252,9 +253,8 @@ const Login = () => {
   const campoPin = (id: string, valor: string, setter: (v: string) => void, etiqueta: string, length = PIN_LENGTH) => (
     <div className="space-y-1.5">
       <Label htmlFor={id}>{etiqueta}</Label>
-      <Input
+      <PasswordInput
         id={id}
-        type="password"
         inputMode="numeric"
         autoComplete="off"
         pattern="\d*"
@@ -443,7 +443,7 @@ const Login = () => {
           </div>
           <div className="space-y-1">
             <Label htmlFor="password">{t("auth.password")}</Label>
-            <Input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+            <PasswordInput id="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
           </div>
           <div className="text-right">
             <button type="button" onClick={() => navigate("/esqueci-senha")} className="text-xs text-primary hover:underline">

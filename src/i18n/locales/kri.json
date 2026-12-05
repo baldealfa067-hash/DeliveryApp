@@ -1,4 +1,12 @@
 {
+  "restaurantOrderAlert": {
+    "enable": "Ativa som di pididus",
+    "disable": "Disativa som di pididus",
+    "online": "Pididu online nobu #{{number}}",
+    "manual": "Pididu manual #{{number}} rijistadu",
+    "view": "Odja pididus",
+    "unavailable": "Navegador ka konsegi ativa som. Avizus na ekran ta kontinua ativu."
+  },
   "restaurantOps": {
     "spendingCategory": "Kategoria di gastu",
     "uncategorized": "Sin kategoria",
@@ -348,6 +356,10 @@
     "belezaShort": "Beleza i Estetika"
   },
   "auth": {
+    "showSecret": "Mostra senha",
+    "hideSecret": "Skundi senha",
+    "showSecret_pin": "Mostra PIN",
+    "hideSecret_pin": "Skundi PIN",
     "phoneSignIn": "Entra ku telfoni i PIN",
     "phoneSignInDesc": "Pa klientis i parserus. So klientis pudi kriá konta li.",
     "emailSignIn": "Entra ku email",
@@ -1008,6 +1020,13 @@
     "appointmentsManagement": "Gestason di Markasons"
   },
   "driverDashboard": {
+    "gpsPending": "Lokalizason pa konfirma",
+    "gpsRequired": "Ativa lokalizason pa resebe pididus",
+    "gpsRequiredHint": "Bu meste di lokalizason atual pa resebe ofertas di entrega.",
+    "gpsTurnOn": "Liga lokalizason (GPS) na definisons di bu telefoni.",
+    "gpsAllowBrowser": "Toka «Ativa lokalizason» i skodje «Pirmite» ora navegador pidi.",
+    "gpsUnblock": "Si asesu sta blokiadu, bai na pirmisons di es site, pirmite lokalizason i tenta di nobu.",
+    "enableGps": "Ativa lokalizason",
     "offerTime": "{{seconds}} s pa responde",
     "offerExpired": "Oferta kaba",
     "offerUnavailable": "Es oferta ka sta disponivel mas.",

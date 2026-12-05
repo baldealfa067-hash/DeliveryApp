@@ -85,6 +85,12 @@ const DriverDashboard = () => {
   const acceptDelivery = useAcceptDelivery();
   const declineDelivery = useDeclineDelivery();
   const offerExpiry = availableDeliveries[0]?.offer_expires_at;
+  const offerId = availableDeliveries[0]?.id;
+  useEffect(() => {
+    if (offerId && offerExpiry && Date.parse(offerExpiry) > Date.now()) {
+      navigator.vibrate?.([250, 120, 250]);
+    }
+  }, [offerId, offerExpiry]);
   const [offerClock, setOfferClock] = useState(Date.now);
   useEffect(() => {
     if (!offerExpiry) return;
@@ -122,6 +128,40 @@ const DriverDashboard = () => {
   };
   const photoInputRef = useRef<HTMLInputElement>(null);
   const lastLocationPushRef = useRef(0);
+  const [locationDialogOpen, setLocationDialogOpen] = useState(false);
+  const [locationConfirmed, setLocationConfirmed] = useState(false);
+  const [checkingLocation, setCheckingLocation] = useState(false);
+  const checkingLocationRef = useRef(false);
+
+  const requestLocation = async () => {
+    if (checkingLocationRef.current) return;
+    checkingLocationRef.current = true;
+    setCheckingLocation(true);
+    try {
+      const position = await new Promise<GeolocationPosition>((resolve, reject) => {
+        if (!navigator.geolocation) {
+          reject(new Error("Geolocation unavailable"));
+          return;
+        }
+        navigator.geolocation.getCurrentPosition(resolve, reject, {
+          enableHighAccuracy: true, maximumAge: 0, timeout: 15000,
+        });
+      });
+      const coords = { lat: position.coords.latitude, lng: position.coords.longitude };
+      await updateDriverLocation.mutateAsync(coords);
+      lastLocationPushRef.current = Date.now();
+      setDriverPosition(coords);
+      setLocationConfirmed(true);
+      if (!driver?.is_available) await toggleAvailability.mutateAsync();
+      setLocationDialogOpen(false);
+    } catch {
+      setLocationConfirmed(false);
+      setLocationDialogOpen(true);
+    } finally {
+      setCheckingLocation(false);
+      checkingLocationRef.current = false;
+    }
+  };
 
   // Auto-update location — must be before any early returns (Rules of Hooks)
   // Refs para o callback do GPS ler sempre o estado actual (ver o comentario
@@ -134,33 +174,60 @@ const DriverDashboard = () => {
   atualizarPosicaoRef.current = updateDriverLocation.mutate;
 
   const hasActiveDelivery = myDeliveries.some(d => ["aceite", "recolhido", "em_entrega"].includes(d.status));
-  const needsLocation = Boolean(driver?.is_available || hasActiveDelivery);
+  const driverAvailable = Boolean(driver?.is_available);
+  const needsLocation = driverAvailable || hasActiveDelivery;
   useEffect(() => {
     if (!needsLocation) {
       setDriverPosition(null);
       return;
     }
     let watching = true;
+    let sendingLocation = false;
+    const markLocationMissing = (permissionDenied = false) => {
+      if (!watching || (!permissionDenied && Date.now() - lastLocationPushRef.current < 120000)) return;
+      setLocationConfirmed(false);
+      if (driverAvailable) setLocationDialogOpen(true);
+    };
+    const publishPosition = (position: GeolocationPosition) => {
+      if (!watching || Date.now() - position.timestamp > 15000 || sendingLocation ||
+        Date.now() - lastLocationPushRef.current < 25000) return;
+      sendingLocation = true;
+      atualizarPosicaoRef.current({ lat: position.coords.latitude, lng: position.coords.longitude }, {
+        onSuccess: () => {
+          if (!watching) return;
+          lastLocationPushRef.current = Date.now();
+          setLocationConfirmed(true);
+        },
+        onError: () => markLocationMissing(),
+        onSettled: () => { sendingLocation = false; },
+      });
+    };
+    const refreshLocation = () => {
+      if (!navigator.geolocation) {
+        markLocationMissing();
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(publishPosition, (error) => markLocationMissing(error.code === 1), {
+        enableHighAccuracy: true, maximumAge: 10000, timeout: 10000,
+      });
+    };
     const heartbeat = window.setInterval(() => {
-      navigator.geolocation?.getCurrentPosition(({ coords, timestamp }) => {
-        if (!watching || Date.now() - timestamp > 15000 || Date.now() - lastLocationPushRef.current < 25000) return;
-        lastLocationPushRef.current = Date.now();
-        atualizarPosicaoRef.current({ lat: coords.latitude, lng: coords.longitude });
-      }, () => {}, { maximumAge: 10000, timeout: 10000 });
+      markLocationMissing();
+      refreshLocation();
     }, 45000);
+    const resumeLocation = () => {
+      if (document.visibilityState !== "visible") return;
+      markLocationMissing();
+      refreshLocation();
+    };
+    document.addEventListener("visibilitychange", resumeLocation);
+    if (!navigator.geolocation) markLocationMissing();
     const watchId = navigator.geolocation?.watchPosition(
       (pos) => {
         const coords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
         setDriverPosition(coords);
 
-        // Publicar a posicao mesmo sem entrega atribuida — e assim que a loja
-        // sabe que motoristas tem por perto. watchPosition dispara muitas vezes,
-        // por isso guardamos no maximo de 30 em 30 segundos.
-        const now = Date.now();
-        if (now - lastLocationPushRef.current > 30000) {
-          lastLocationPushRef.current = now;
-          atualizarPosicaoRef.current(coords);
-        }
+        publishPosition(pos);
 
         // Le-se da REF, nao da variavel capturada. Este callback nasce quando o
         // motorista liga a disponibilidade -- nessa altura a lista de entregas
@@ -175,16 +242,16 @@ const DriverDashboard = () => {
           atualizarTrackingRef.current({ ...coords, deliveryId });
         }
       },
-      () => {},
-      { enableHighAccuracy: true, maximumAge: 10000 }
+      (error) => markLocationMissing(error.code === 1),
+      { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 }
     );
     return () => {
       watching = false;
-      lastLocationPushRef.current = 0;
+      document.removeEventListener("visibilitychange", resumeLocation);
       window.clearInterval(heartbeat);
       if (watchId !== undefined) navigator.geolocation?.clearWatch(watchId);
     };
-  }, [needsLocation]);
+  }, [driverAvailable, needsLocation]);
 
   if (!loading && !user) {
     return (
@@ -303,22 +370,57 @@ const DriverDashboard = () => {
             <h1 className="text-xl font-bold">{driver.name}</h1>
             <p className="text-sm text-muted-foreground flex items-center gap-1">
               {t(`driverDashboard.vehicle.${driver.vehicle_type}`)}
-              <Badge variant={driver.is_available ? "default" : "secondary"} className="ml-1 text-[10px]">
-                {driver.is_available ? t("driverDashboard.available") : t("driverDashboard.offline")}
+              <Badge variant={driver.is_available && locationConfirmed ? "default" : "secondary"} className="ml-1 text-[10px]">
+                {driver.is_available ? t(locationConfirmed ? "driverDashboard.available" : "driverDashboard.gpsPending") : t("driverDashboard.offline")}
               </Badge>
             </p>
           </div>
           <Button
             variant={driver.is_available ? "destructive" : "default"}
             size="sm"
-            onClick={() => toggleAvailability.mutate()}
-            disabled={toggleAvailability.isPending}
+            onClick={() => {
+              if (driver.is_available) {
+                toggleAvailability.mutate(undefined, { onSuccess: () => {
+                  lastLocationPushRef.current = 0;
+                  setLocationConfirmed(false);
+                  setLocationDialogOpen(false);
+                } });
+              } else {
+                setLocationDialogOpen(true);
+              }
+            }}
+            disabled={toggleAvailability.isPending || checkingLocation}
             className="gap-1"
           >
             {driver.is_available ? <PowerOff className="h-4 w-4" /> : <Power className="h-4 w-4" />}
             {driver.is_available ? t("driverDashboard.goOffline") : t("driverDashboard.goOnline")}
           </Button>
         </div>
+
+        <Dialog open={locationDialogOpen} onOpenChange={setLocationDialogOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{t("driverDashboard.gpsRequired")}</DialogTitle>
+              <DialogDescription>{t("driverDashboard.gpsRequiredHint")}</DialogDescription>
+            </DialogHeader>
+            <ol className="list-decimal space-y-2 pl-5 text-sm">
+              <li>{t("driverDashboard.gpsTurnOn")}</li>
+              <li>{t("driverDashboard.gpsAllowBrowser")}</li>
+              <li>{t("driverDashboard.gpsUnblock")}</li>
+            </ol>
+            <DialogFooter>
+              <Button type="button" onClick={() => void requestLocation()} disabled={checkingLocation}>
+                {checkingLocation ? <Loader2 className="h-4 w-4 animate-spin" /> : <MapPin className="h-4 w-4" />}
+                {t("driverDashboard.enableGps")}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+        {driver.is_available && !locationConfirmed && (
+          <Button type="button" variant="outline" className="mb-4" onClick={() => setLocationDialogOpen(true)}>
+            {t("driverDashboard.enableGps")}
+          </Button>
+        )}
 
         {driver.fleet_id === null && <DeliveryContactImageUpload kind="driver" id={driver.id} />}
 

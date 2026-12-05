@@ -1,3 +1,4 @@
+import { PasswordInput } from "@/components/ui/password-input";
 import { PhoneInput } from "@/components/PhoneInput";
 import { isValidPhone, normalizePhone } from "@/lib/clientAuth";
 import { isRestaurantStaffPin, RESTAURANT_STAFF_PIN_LENGTH, restaurantStaffPhone } from "@/lib/restaurantStaffAuth";
@@ -82,7 +83,7 @@ export function RestaurantTeam({ businessId }: { businessId: string }) {
         ) : (
           <>
             <PhoneInput required value={phone} onChange={(event) => setPhone(event.target.value)} aria-label={t("auth.phone")} placeholder={t("auth.phonePlaceholder")} />
-            <Input required type="password" inputMode="numeric" autoComplete="new-password" maxLength={RESTAURANT_STAFF_PIN_LENGTH}
+            <PasswordInput required inputMode="numeric" autoComplete="new-password" maxLength={RESTAURANT_STAFF_PIN_LENGTH}
               aria-label={t("restaurantTeam.pinSixDigits")} placeholder={t("restaurantTeam.pinSixDigits")}
               value={pin} onChange={(event) => setPin(event.target.value.replace(/\D/g, "").slice(0, RESTAURANT_STAFF_PIN_LENGTH))} />
           </>
