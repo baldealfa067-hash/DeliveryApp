@@ -1059,6 +1059,42 @@ export type Database = {
           },
         ]
       }
+      restaurant_customer_credit: {
+        Row: { id: string; business_id: string; customer_name: string; customer_phone: string; due_on: string | null; total: number; paid_amount: number; recorded_at: string; recorded_by: string }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
+      restaurant_customer_credit_payments: {
+        Row: { id: string; credit_id: string; business_id: string; amount: number; method: string; recorded_at: string; recorded_by: string }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
+      restaurant_suppliers: {
+        Row: { id: string; business_id: string; name: string; phone: string | null }
+        Insert: { business_id: string; name: string; phone?: string | null }
+        Update: { name?: string; phone?: string | null }
+        Relationships: []
+      }
+      restaurant_purchases: {
+        Row: { id: string; business_id: string; supplier_id: string; supplier_name: string; purchased_on: string; recorded_at: string; recorded_by: string; lines: Json; total: number; consumable_total: number; paid_amount: number }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
+      restaurant_expenses: {
+        Row: { id: string; business_id: string; spent_on: string; kind: string; description: string; amount: number; payment_method: string; recorded_at: string; recorded_by: string }
+        Insert: { business_id: string; spent_on: string; kind: string; description: string; amount: number; payment_method: string }
+        Update: never
+        Relationships: []
+      }
+      restaurant_inventory_movements: {
+        Row: { id: string; business_id: string; product_id: string; purchase_id: string | null; delta: number; reason: string; recorded_by: string; recorded_at: string }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
       restaurant_products: {
         Row: {
           id: string
@@ -1066,6 +1102,8 @@ export type Database = {
           name: string
           unit: string
           kind: string
+          track_inventory: boolean
+          inventory_qty: number
           menu_item_id: string | null
         }
         Insert: {
@@ -1074,9 +1112,10 @@ export type Database = {
           name: string
           unit: string
           kind: string
+          track_inventory?: boolean
           menu_item_id?: string | null
         }
-        Update: { name?: string; unit?: string; kind?: string; menu_item_id?: string | null }
+        Update: { name?: string; unit?: string; kind?: string; track_inventory?: boolean; menu_item_id?: string | null }
         Relationships: []
       }
       restaurant_tables: {
@@ -2767,6 +2806,27 @@ export type Database = {
         Args: { p_at?: string; p_business_id: string }
         Returns: boolean
       }
+      record_restaurant_customer_credit: {
+        Args: { p_id: string; p_business_id: string; p_order_ids: string[]; p_total: number; p_name: string; p_phone: string; p_due?: string }
+        Returns: undefined
+      }
+      pay_restaurant_customer_credit: {
+        Args: { p_id: string; p_credit_id: string; p_amount: number; p_method: string }
+        Returns: undefined
+      }
+      record_restaurant_purchase: {
+        Args: { p_id: string; p_business_id: string; p_supplier_id: string; p_date: string; p_lines: Json; p_method?: string }
+        Returns: undefined
+      }
+      pay_restaurant_supplier: {
+        Args: { p_id: string; p_purchase_id: string; p_amount: number; p_method: string }
+        Returns: undefined
+      }
+      adjust_restaurant_inventory: {
+        Args: { p_product_id: string; p_delta: number; p_reason: string }
+        Returns: undefined
+      }
+      get_restaurant_operations_finance: { Args: { p_business_id: string; p_date: string }; Returns: Json }
       get_restaurant_tables: { Args: { p_business_id: string }; Returns: { table_number: number; occupied: boolean }[] }
       is_business_owner: { Args: { p_business_id: string }; Returns: boolean }
       is_driver_of_fleet: { Args: { p_fleet_id: string }; Returns: boolean }

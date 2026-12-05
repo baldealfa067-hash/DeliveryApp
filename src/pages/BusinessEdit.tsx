@@ -117,12 +117,13 @@ const lerPrivadasDoMeuPerfil = async (): Promise<PerfilPrivado | null> => {
   return ((data as PerfilPrivado[]) ?? [])[0] ?? null;
 };
 
-const BusinessDashboard = () => {
+const BusinessDashboard = ({ menuOnly = false }: { menuOnly?: boolean }) => {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const selectedSection = params.get("section");
-  const section = selectedSection === "menu" || selectedSection === "verification" || selectedSection === "visibility" || selectedSection === "payments"
+  const standaloneMenu = menuOnly || selectedSection === "menu";
+  const section = standaloneMenu ? "menu" : selectedSection === "menu" || selectedSection === "verification" || selectedSection === "visibility" || selectedSection === "payments"
     ? selectedSection : "profile";
   const { user, isBusiness, isAdmin, rolesLoaded, loading, signOut } = useAuth();
   const [profileId, setProfileId] = useState<string | null>(null);
@@ -501,14 +502,14 @@ const BusinessDashboard = () => {
 
       <main className="max-w-4xl mx-auto px-4 py-6 pb-[calc(env(safe-area-inset-bottom))]">
         <h1 className="text-2xl font-bold mb-1 flex items-center gap-2">
-          <Store className="h-6 w-6 text-primary" /> {t("businessEdit.myBusiness")}
+          <Store className="h-6 w-6 text-primary" /> {t(standaloneMenu ? "businessEdit.menuTitle" : "businessEdit.myBusiness")}
         </h1>
         <p className="text-sm text-muted-foreground mb-6">
-          {profileId ? t("restaurantProducts.settings") : t("businessEdit.completeToAppear")}
+          {t(standaloneMenu ? "businessEdit.menuDesc" : profileId ? "restaurantProducts.settings" : "businessEdit.completeToAppear")}
         </p>
 
-        {profileId && <nav className="mb-4 flex flex-wrap gap-2" aria-label={t("restaurantProducts.settings")}>
-          {(["profile", "payments", "menu", "visibility", "verification"] as const).map((entry) => (
+        {profileId && !standaloneMenu && <nav className="mb-4 flex flex-wrap gap-2" aria-label={t("restaurantProducts.settings")}>
+          {(["profile", "payments", "visibility", "verification"] as const).map((entry) => (
             <Button key={entry} type="button" variant={entry === section ? "default" : "outline"}
               aria-pressed={entry === section} onClick={() => setParams(entry === "profile" ? {} : { section: entry })}>
               {t(`restaurantProducts.${entry}`)}
@@ -516,7 +517,7 @@ const BusinessDashboard = () => {
           ))}
         </nav>}
 
-        <Card hidden={!!profileId && section !== "profile" && section !== "payments"}>
+        {!standaloneMenu && <Card hidden={!!profileId && section !== "profile" && section !== "payments"}>
           <CardHeader><CardTitle className="text-base">{t(section === "payments" ? "restaurantProducts.payments" : "businessEdit.businessData")}</CardTitle></CardHeader>
           <CardContent>
             <form onSubmit={save} className="grid gap-4">
@@ -713,8 +714,9 @@ const BusinessDashboard = () => {
               </Button>
             </form>
           </CardContent>
-        </Card>
+        </Card>}
 
+        {standaloneMenu && !profileId && <Button asChild><Link to="/painel-loja/editar">{t("businessDashboard.createProfile")}</Link></Button>}
         {profileId && section === "menu" && (
           <Card className="mt-4">
             <CardHeader>

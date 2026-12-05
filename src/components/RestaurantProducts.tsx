@@ -12,13 +12,15 @@ import type { Database } from "@/integrations/supabase/types";
 import { searchKey } from "@/lib/searchKey";
 
 type Product = Database["public"]["Tables"]["restaurant_products"]["Row"];
+const units = ["un", "kg", "g", "L", "mL", "garrafa", "caixa", "pacote", "saco"] as const;
 const kinds = ["resale", "ingredient", "consumable"] as const;
-const emptyProduct: Omit<Product, "id" | "business_id"> = { name: "", unit: "un", kind: "resale", menu_item_id: null };
+const emptyProduct: Omit<Product, "id" | "business_id" | "track_inventory" | "inventory_qty"> = { name: "", unit: "un", kind: "resale", menu_item_id: null };
 
 export function RestaurantProducts({ businessId }: { businessId: string }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
+  const [customUnit, setCustomUnit] = useState(false);
   const [editing, setEditing] = useState<(typeof emptyProduct & { id?: string }) | null>(null);
   const productsKey = ["restaurant-products", businessId];
   const products = useQuery({
@@ -66,7 +68,7 @@ export function RestaurantProducts({ businessId }: { businessId: string }) {
           <h2 className="text-2xl font-semibold">{t("restaurantProducts.title")}</h2>
           <p className="text-sm text-muted-foreground">{t("restaurantProducts.description")}</p>
         </div>
-        <Button onClick={() => setEditing(emptyProduct)}><Plus className="mr-2 h-4 w-4" />{t("restaurantProducts.add")}</Button>
+        <Button onClick={() => { setCustomUnit(false); setEditing(emptyProduct); }}><Plus className="mr-2 h-4 w-4" />{t("restaurantProducts.add")}</Button>
       </div>
       <div className="relative">
         <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" aria-hidden />
@@ -78,7 +80,7 @@ export function RestaurantProducts({ businessId }: { businessId: string }) {
       {products.isSuccess && matched.length === 0 && <p className="text-sm text-muted-foreground">{t("restaurantProducts.empty")}</p>}
       {matched.length > 0 && <ul className="divide-y rounded-xl border bg-card px-4">
         {matched.map((item) => <ProductRow key={item.id} item={item}
-          menuName={item.menu_item_id ? menuNames.get(item.menu_item_id) : undefined} onEdit={() => setEditing(item)} />)}
+          menuName={item.menu_item_id ? menuNames.get(item.menu_item_id) : undefined} onEdit={() => { setCustomUnit(false); setEditing(item); }} />)}
       </ul>}
       <Dialog open={!!editing} onOpenChange={(open) => { if (!open && !save.isPending) setEditing(null); }}>
         <DialogContent>
@@ -96,12 +98,27 @@ export function RestaurantProducts({ businessId }: { businessId: string }) {
                 <Input required maxLength={120} value={editing.name} onChange={(event) => setEditing({ ...editing, name: event.target.value })} />
               </label>
               <div className="grid grid-cols-2 gap-2">
-                <label className="block space-y-1 text-sm">
-                  <span>{t("restaurantProducts.unit")}</span>
-                  <Input list="restaurant-product-units" required maxLength={30} value={editing.unit}
-                    onChange={(event) => setEditing({ ...editing, unit: event.target.value })} />
-                  <datalist id="restaurant-product-units">{["un", "kg", "g", "L", "mL"].map((unit) => <option key={unit} value={unit} />)}</datalist>
-                </label>
+                <div className="space-y-2">
+                  <label className="block space-y-1 text-sm">
+                    <span>{t("restaurantProducts.unit")}</span>
+                    <select className="h-10 w-full rounded-md border bg-background px-2"
+                      value={customUnit ? "" : editing.unit} onChange={(event) => {
+                        const unit = event.target.value;
+                        setCustomUnit(unit === "");
+                        setEditing({ ...editing, unit });
+                      }}>
+                      {units.map((unit) => <option key={unit} value={unit}>{t(`restaurantProducts.units.${unit}`)}</option>)}
+                      {!customUnit && editing.unit && !units.some((unit) => unit === editing.unit) &&
+                        <option value={editing.unit}>{editing.unit}</option>}
+                      <option value="">{t("restaurantProducts.otherUnit")}</option>
+                    </select>
+                  </label>
+                  {customUnit && <label className="block space-y-1 text-sm">
+                    <span>{t("restaurantProducts.customUnit")}</span>
+                    <Input required maxLength={30} value={editing.unit}
+                      onChange={(event) => setEditing({ ...editing, unit: event.target.value })} />
+                  </label>}
+                </div>
                 <label className="block space-y-1 text-sm">
                   <span>{t("restaurantProducts.kind")}</span>
                   <select className="h-10 w-full rounded-md border bg-background px-2" value={editing.kind}
@@ -121,7 +138,7 @@ export function RestaurantProducts({ businessId }: { businessId: string }) {
               </label>
               {menu.isError && <p className="text-sm text-muted-foreground">{t("restaurantProducts.menuLoadFailed")}</p>}
               <div className="flex flex-wrap justify-between gap-2">
-                <Button asChild variant="outline"><Link to="/painel-loja/editar?section=menu">{t("restaurantPos.manageMenu")}</Link></Button>
+                <Button asChild variant="outline"><Link to="/painel-loja/menu">{t("restaurantPos.manageMenu")}</Link></Button>
                 <Button disabled={save.isPending || !editing.name.trim() || !editing.unit.trim()}>{t("common.save")}</Button>
               </div>
             </form>

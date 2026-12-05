@@ -1,3 +1,4 @@
+import { RestaurantCreditAction } from "@/components/RestaurantCredit";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -197,6 +198,9 @@ export function RestaurantCheckout({ order, orders, onOpenOrder, focusPayment }:
           {method === "cash" && validAmount && <p>{t("cashier.change")} · <strong>{formatCFA(receivedAmount - total)}</strong></p>}
           <Button type="button" className="w-full" disabled={!validAmount || payment.isPending || accountChange.isPending}
             onClick={() => payment.mutate()}>{t("cashier.confirm")}</Button>
+          <RestaurantCreditAction businessId={order.business_id} orderIds={members.map((member) => member.id)}
+            total={total} initialName={order.customer_phone ? order.customer_name : ""}
+            initialPhone={order.customer_phone} disabled={payment.isPending || accountChange.isPending} />
         </div>
       )}
     </section>

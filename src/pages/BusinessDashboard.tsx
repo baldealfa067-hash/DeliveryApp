@@ -1,3 +1,5 @@
+import { RestaurantCredit } from "@/components/RestaurantCredit";
+import { RestaurantExpenses, RestaurantFinance, RestaurantInventory, RestaurantPurchases, RestaurantSuppliers } from "@/components/RestaurantOperations";
 import { RestaurantProducts } from "@/components/RestaurantProducts";
 import { RestaurantTables } from "@/components/RestaurantTables";
 import { RestaurantOfferHistory } from "@/components/RestaurantOfferHistory";
@@ -22,7 +24,6 @@ import {
   Store,
   Utensils,
   Users,
-  Gift,
   Package,
   Grid2X2,
   ShoppingCart,
@@ -87,13 +88,18 @@ const BusinessDashboard = () => {
       ["pedidos", ShoppingCart, "businessDashboard.ordersManagement", ordersAccess],
       ["mesas", Grid2X2, "restaurantTables.title", owner],
       ["caixa", DollarSign, "cashier.tab", ordersAccess],
+      ["credito", DollarSign, "restaurantOps.credit", ordersAccess],
     ] },
     { label: "business", tabs: [
       ["produtos", Package, "restaurantProducts.title", owner],
+      ["compras", ShoppingCart, "restaurantOps.purchases", owner],
+      ["fornecedores", Users, "restaurantOps.suppliers", owner],
+      ["stock", Package, "restaurantOps.inventory", owner],
+      ["despesas", DollarSign, "restaurantOps.expenses", owner],
+      ["financeiro", TrendingUp, "restaurantOps.finance", owner],
       ["vendas", TrendingUp, "businessDashboard.salesTab", financeAccess],
       ["conta", DollarSign, "businessDashboard.accountTab", financeAccess],
       ["comissoes", DollarSign, "restaurantTeam.commission", commissionAccess],
-      ["ofertas", Gift, "restaurantPos.offerHistory", owner],
     ] },
     { label: "system", tabs: [
       ["equipa", Users, "restaurantTeam.title", owner],
@@ -325,7 +331,7 @@ const BusinessDashboard = () => {
                           <span className="break-words text-left text-sm">{t(name)}</span>
                         </TabsTrigger>
                       ))}
-                      {owner && label === "business" && <Link className="flex min-h-9 items-center gap-2 rounded-md px-2 text-sm hover:bg-muted" to="/painel-loja/editar?section=menu">
+                      {owner && label === "business" && <Link className="flex min-h-9 items-center gap-2 rounded-md px-2 text-sm hover:bg-muted" to="/painel-loja/menu">
                         <Utensils className="h-4 w-4" />{t("restaurantProducts.menu")}
                       </Link>}
                       {owner && label === "system" && <Link className="flex min-h-9 items-center gap-2 rounded-md px-2 text-sm hover:bg-muted" to="/painel-loja/editar">
@@ -587,15 +593,21 @@ const BusinessDashboard = () => {
               <BusinessCashSettlements businessId={profile.id} />
             </TabsContent>}
 
+            {ordersAccess && user && <TabsContent value="credito" className="mt-0 min-w-0">
+              <RestaurantCredit businessId={profile.id} userId={user.id} />
+            </TabsContent>}
+            {owner && <TabsContent value="compras" className="mt-0 min-w-0"><RestaurantPurchases businessId={profile.id} /></TabsContent>}
+            {owner && <TabsContent value="fornecedores" className="mt-0 min-w-0"><RestaurantSuppliers businessId={profile.id} /></TabsContent>}
+            {owner && <TabsContent value="stock" className="mt-0 min-w-0"><RestaurantInventory businessId={profile.id} /></TabsContent>}
+            {owner && <TabsContent value="financeiro" className="mt-0 min-w-0"><RestaurantFinance businessId={profile.id} /></TabsContent>}
+            {owner && <TabsContent value="despesas" className="mt-0 min-w-0"><RestaurantExpenses businessId={profile.id} /></TabsContent>}
             {owner && <TabsContent value="produtos" className="mt-0 min-w-0">
               <RestaurantProducts key={profile.id} businessId={profile.id} />
             </TabsContent>}
             {owner && <TabsContent value="mesas" className="mt-0 min-w-0">
               <RestaurantTables businessId={profile.id} />
             </TabsContent>}
-            {owner && user && <TabsContent value="ofertas" className="mt-0 min-w-0">
-              <RestaurantOfferHistory businessId={profile.id} userId={user.id} />
-            </TabsContent>}
+
 
             {owner && <TabsContent value="equipa" className="mt-0 min-w-0">
               <RestaurantTeam businessId={profile.id} />
@@ -669,6 +681,11 @@ const BusinessDashboard = () => {
                 title={t("restaurantSetup.resetTitle")} description={t("restaurantSetup.resetConfirm")}
                 confirmLabel={t("restaurantSetup.resetButton")} busy={resettingOperation} destructive
                 onConfirm={() => void resetOperation()} />
+
+              {user && <details className="rounded-xl border bg-card">
+                <summary className="cursor-pointer p-4 font-semibold">{t("restaurantPos.offerHistory")}</summary>
+                <RestaurantOfferHistory businessId={profile.id} userId={user.id} />
+              </details>}
 
               {/* View public page */}
               <Link to={`/loja/${profile.id}`} className="block">

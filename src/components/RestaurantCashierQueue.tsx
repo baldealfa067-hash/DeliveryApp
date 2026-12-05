@@ -1,3 +1,4 @@
+import { RestaurantCreditAction } from "@/components/RestaurantCredit";
 import { CancelReadyOrder } from "@/components/CancelReadyOrder";
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -110,6 +111,7 @@ export function RestaurantCashierQueue({ businessId, businessName, userId, canCa
                       ...orders.flatMap((order) => [`#${order.order_number}`, ...itemLines(order.items, t("orderPrint.complimentary"))]),
                       `${t("orderPrint.amountDue")} · ${formatCFA(sum(orders))}`,
                     ], t("orderPrint.failed"))}>{t("cashierQueue.preview")}</Button>
+                    <RestaurantCreditAction businessId={businessId} orderIds={orders.map((order) => order.id)} total={sum(orders)} />
                     <Button type="button" size="sm" onClick={() => setBilling(orders)}>
                       {t(sum(orders) ? "cashierQueue.charge" : "cashierQueue.closeComplimentary")}
                     </Button>
