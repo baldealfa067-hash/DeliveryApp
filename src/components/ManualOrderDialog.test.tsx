@@ -98,12 +98,16 @@ describe("ManualOrderDialog — bairro da lista", () => {
     fireEvent.click(screen.getByRole("button", { name: "+ Água" }));
     fireEvent.click(screen.getByRole("button", { name: "Pratos" }));
     fireEvent.click(screen.getByRole("button", { name: "+ Caldo de Mancarra" }));
-    expect(screen.getByText("1 × Água")).toBeVisible();
+    const increase = screen.getByRole("button", { name: "Aumentar Água no pedido" });
+    expect(increase).toBeVisible();
+    fireEvent.click(increase);
+    fireEvent.click(increase);
+    fireEvent.click(screen.getByRole("button", { name: "Diminuir Água no pedido" }));
     fireEvent.change(screen.getByLabelText("Número da mesa"), { target: { value: "1" } });
     fireEvent.click(screen.getByRole("button", { name: "Lançar pedido" }));
     await waitFor(() => expect(rpc).toHaveBeenCalledWith("create_manual_order", expect.objectContaining({
       p_items: [
-        { menu_item_id: "m2", qty: 1, complimentary: false },
+        { menu_item_id: "m2", qty: 2, complimentary: false },
         { menu_item_id: "m1", qty: 1, complimentary: false },
       ],
     })));
@@ -141,13 +145,17 @@ describe("ManualOrderDialog — bairro da lista", () => {
     const launch = d.getByRole("button", { name: "Lançar pedido" });
     expect(launch).toBeDisabled();
     fireEvent.change(d.getByLabelText("Número da mesa"), { target: { value: "5" } });
-    fireEvent.change(d.getByLabelText(/Unidades de oferta/), { target: { value: "1" } });
+    fireEvent.click(d.getByRole("button", { name: "Aplicar oferta" }));
+    const confirmOffer = d.getByRole("button", { name: "Confirmar" });
+    expect(confirmOffer).toBeDisabled();
+    fireEvent.change(d.getByLabelText("Motivo da oferta"), { target: { value: "Oferta da casa" } });
+    fireEvent.click(confirmOffer);
     fireEvent.click(launch);
     await waitFor(() => expect(rpc).toHaveBeenCalledWith("create_manual_order", expect.objectContaining({
       p_table_number: 5,
       p_items: [
         expect.objectContaining({ qty: 1, complimentary: false }),
-        expect.objectContaining({ qty: 1, complimentary: true }),
+        expect.objectContaining({ qty: 1, complimentary: true, offer_reason: "Oferta da casa" }),
       ],
     })));
   });

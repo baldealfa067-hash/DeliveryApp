@@ -1,5 +1,16 @@
 {
   "restaurantPos": {
+    "applyOffer": "Apply complimentary item",
+    "editOffer": "Edit complimentary item",
+    "removeOffer": "Remove complimentary item",
+    "offerQuantity": "Complimentary quantity",
+    "offerReason": "Reason for complimentary item",
+    "decreaseDraft": "Decrease {{name}} in order",
+    "increaseDraft": "Increase {{name}} in order",
+    "offerHistory": "Complimentary item history",
+    "noOffers": "No complimentary items recorded yet.",
+    "previousOffers": "Previous",
+    "nextOffers": "Next",
     "paidOrders": "Paid orders",
     "closing": "Close shift",
     "active": "In progress",

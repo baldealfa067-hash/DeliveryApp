@@ -73,7 +73,7 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
   const [category, setCategory] = useState("");
   const [pesquisa, setPesquisa] = useState("");
   const [quantidades, setQuantidades] = useState<Record<string, number>>({});
-  const [ofertas, setOfertas] = useState<Record<string, number>>({});
+  const [ofertas, setOfertas] = useState<Record<string, { qty: number; reason: string }>>({});
   const [nome, setNome] = useState(previousOrder?.customer_name ?? "");
   const [telefone, setTelefone] = useState(previousOrder?.customer_phone ?? "");
   const [conta, setConta] = useState("");
@@ -125,7 +125,7 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
   const termo = searchKey(pesquisa);
   const resultados = disponiveis.filter((item) => searchKey(item.name).includes(termo) && (!category || item.category_id === category));
   const totalPrevisto = useMemo(
-    () => disponiveis.reduce((s, m) => s + m.price * ((quantidades[m.id] ?? 0) - (ofertas[m.id] ?? 0)), 0),
+    () => disponiveis.reduce((s, m) => s + m.price * ((quantidades[m.id] ?? 0) - (ofertas[m.id]?.qty ?? 0)), 0),
     [disponiveis, quantidades, ofertas],
   );
   const nArtigos = Object.values(quantidades).reduce((s, n) => s + n, 0);
@@ -146,10 +146,11 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
       if (contaIndisponivel) throw new Error(t("tableAccount.unavailable"));
       if (mesaInvalida) throw new Error(t("manualOrder.tableRequired"));
       const itens = Object.entries(quantidades).flatMap(([menu_item_id, qty]) => {
-        const freeQty = ofertas[menu_item_id] ?? 0;
+        const offer = ofertas[menu_item_id];
+        const freeQty = offer?.qty ?? 0;
         return [
           { menu_item_id, qty: qty - freeQty, complimentary: false },
-          { menu_item_id, qty: freeQty, complimentary: true },
+          { menu_item_id, qty: freeQty, complimentary: true, offer_reason: offer?.reason },
         ].filter((item) => item.qty > 0);
       });
       if (itens.length === 0) throw new Error(t("manualOrder.pickAtLeastOne"));
@@ -195,8 +196,25 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
     if (embedded && nArtigos === 0 && qty > 0 && window.matchMedia?.("(max-width: 1023px)").matches) {
       setDraftOpen(true);
     }
-    if ((ofertas[id] ?? 0) > qty) setOfertas({ ...ofertas, [id]: qty });
+    if ((ofertas[id]?.qty ?? 0) > qty) {
+      setOfertas((current) => {
+        const next = { ...current };
+        if (qty) next[id] = { ...current[id], qty };
+        else delete next[id];
+        return next;
+      });
+    }
   };
+
+  const renderOffer = (item: ItemMenu) => (
+    <ManualItemOffer name={item.name} max={quantidades[item.id]} offer={ofertas[item.id]}
+      disabled={criar.isPending} onChange={(offer) => setOfertas((current) => {
+        const next = { ...current };
+        if (offer) next[item.id] = offer;
+        else delete next[item.id];
+        return next;
+      })} />
+  );
 
   const renderItem = (m: ItemMenu) => (
     <div key={m.id} className={embedded ? "flex h-full flex-col gap-3 rounded-xl border bg-card p-3 shadow-sm" : "space-y-1"}>
@@ -222,17 +240,7 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
           <Plus className="h-4 w-4" />
         </Button>
       </div>
-      {!embedded && !!quantidades[m.id] && (
-        <label className="flex flex-wrap items-center justify-between gap-2 text-xs">
-          {t("manualOrder.freeUnits", { name: m.name })}
-          <select className="rounded border bg-background p-1" value={ofertas[m.id] ?? 0}
-            onChange={(event) => setOfertas({ ...ofertas, [m.id]: Number(event.target.value) })}>
-            {Array.from({ length: quantidades[m.id] + 1 }, (_, qty) => (
-              <option key={qty} value={qty}>{qty}</option>
-            ))}
-          </select>
-        </label>
-      )}
+      {!embedded && !!quantidades[m.id] && renderOffer(m)}
     </div>
   );
   const groups = [...categories, { id: "", name: t("restaurantPos.uncategorized") }]
@@ -248,22 +256,22 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
           <h2 className="text-lg font-semibold">{t("restaurantPos.current")}</h2>
           <ul className="divide-y">
             {disponiveis.filter((item) => quantidades[item.id]).map((item) => (
-              <li key={item.id} className="flex justify-between gap-2 py-2 text-sm">
-                <span>{quantidades[item.id]} × {item.name}
-                  {!!ofertas[item.id] && <span className="block text-xs text-muted-foreground">
-                    {t("restaurantPos.freeUnits", { count: ofertas[item.id] })}
-                  </span>}
-                  <label className="mt-2 flex items-center gap-2 text-xs">
-                    {t("manualOrder.freeUnits", { name: item.name })}
-                    <select className="rounded border bg-background p-1" value={ofertas[item.id] ?? 0}
-                      onChange={(event) => setOfertas({ ...ofertas, [item.id]: Number(event.target.value) })}>
-                      {Array.from({ length: quantidades[item.id] + 1 }, (_, qty) => (
-                        <option key={qty} value={qty}>{qty}</option>
-                      ))}
-                    </select>
-                  </label>
-                </span>
-                <span className="shrink-0">{formatCFA(item.price * (quantidades[item.id] - (ofertas[item.id] ?? 0)))}</span>
+              <li key={item.id} className="space-y-2 py-3 text-sm">
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="font-medium">{item.name}</span>
+                  <span className="shrink-0">{formatCFA(item.price * (quantidades[item.id] - (ofertas[item.id]?.qty ?? 0)))}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button type="button" variant="outline" size="icon" className="h-8 w-8"
+                    aria-label={t("restaurantPos.decreaseDraft", { name: item.name })}
+                    disabled={criar.isPending} onClick={() => mudar(item.id, -1)}><Minus className="h-4 w-4" /></Button>
+                  <span className="w-6 text-center tabular-nums">{quantidades[item.id]}</span>
+                  <Button type="button" variant="outline" size="icon" className="h-8 w-8"
+                    aria-label={t("restaurantPos.increaseDraft", { name: item.name })}
+                    disabled={criar.isPending || (item.track_stock && quantidades[item.id] >= (item.stock_qty ?? 0))}
+                    onClick={() => mudar(item.id, 1)}><Plus className="h-4 w-4" /></Button>
+                </div>
+                {renderOffer(item)}
               </li>
             ))}
           </ul>
@@ -449,3 +457,54 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
     </Dialog>
   );
 };
+
+function ManualItemOffer({ name, max, offer, onChange, disabled }: {
+  name: string;
+  max: number;
+  offer?: { qty: number; reason: string };
+  onChange: (offer?: { qty: number; reason: string }) => void;
+  disabled: boolean;
+}) {
+  const { t } = useTranslation();
+  const [editing, setEditing] = useState(false);
+  const [qty, setQty] = useState(1);
+  const [reason, setReason] = useState("");
+  const selectedQty = max === 1 ? 1 : qty;
+  const validQty = Number.isInteger(selectedQty) && selectedQty >= 1 && selectedQty <= max;
+
+  if (!editing) return (
+    <div className="flex flex-wrap items-center gap-2 text-xs">
+      {offer && <span>{t("restaurantPos.freeUnits", { count: offer.qty })}</span>}
+      <Button type="button" variant="outline" size="sm" disabled={disabled} onClick={() => {
+        setQty(offer?.qty ?? 1);
+        setReason(offer?.reason ?? "");
+        setEditing(true);
+      }}>{t(offer ? "restaurantPos.editOffer" : "restaurantPos.applyOffer")}</Button>
+    </div>
+  );
+
+  return (
+    <form aria-label={name} className="space-y-2 rounded-lg border bg-muted/30 p-2 text-sm" onSubmit={(event) => {
+      event.preventDefault();
+      if (disabled || !validQty || !reason.trim()) return;
+      onChange({ qty: selectedQty, reason: reason.trim() });
+      setEditing(false);
+    }}>
+      {max > 1 && <label className="block space-y-1">
+        <span>{t("restaurantPos.offerQuantity")}</span>
+        <Input type="number" min={1} max={max} value={selectedQty || ""} required
+          onChange={(event) => setQty(Number(event.target.value))} />
+      </label>}
+      <label className="block space-y-1">
+        <span>{t("restaurantPos.offerReason")}</span>
+        <Input required maxLength={300} value={reason} onChange={(event) => setReason(event.target.value)} />
+      </label>
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" type="submit" disabled={disabled || !validQty || !reason.trim()}>{t("common.confirm")}</Button>
+        <Button size="sm" type="button" variant="ghost" onClick={() => setEditing(false)}>{t("common.cancel")}</Button>
+        {offer && <Button size="sm" type="button" variant="ghost" disabled={disabled}
+          onClick={() => { onChange(); setEditing(false); }}>{t("restaurantPos.removeOffer")}</Button>}
+      </div>
+    </form>
+  );
+}

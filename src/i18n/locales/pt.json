@@ -1,5 +1,16 @@
 {
   "restaurantPos": {
+    "applyOffer": "Aplicar oferta",
+    "editOffer": "Editar oferta",
+    "removeOffer": "Retirar oferta",
+    "offerQuantity": "Quantidade de oferta",
+    "offerReason": "Motivo da oferta",
+    "decreaseDraft": "Diminuir {{name}} no pedido",
+    "increaseDraft": "Aumentar {{name}} no pedido",
+    "offerHistory": "Histórico de ofertas",
+    "noOffers": "Ainda não há ofertas registadas.",
+    "previousOffers": "Anterior",
+    "nextOffers": "Seguinte",
     "paidOrders": "Pagos",
     "closing": "Fecho do turno",
     "active": "Em curso",

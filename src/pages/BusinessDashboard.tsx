@@ -1,3 +1,4 @@
+import { RestaurantOfferHistory } from "@/components/RestaurantOfferHistory";
 import { RestaurantCashierQueue } from "@/components/RestaurantCashierQueue";
 import { RestaurantPosSales } from "@/components/RestaurantPosSales";
 import { RestaurantCashier, todayInBissau } from "@/components/RestaurantCashier";
@@ -17,6 +18,7 @@ import {
   Store,
   Utensils,
   Users,
+  Gift,
   ShoppingCart,
   ShieldCheck,
   ShieldAlert,
@@ -81,6 +83,7 @@ const BusinessDashboard = () => {
     ["conta", DollarSign, "businessDashboard.accountTab", financeAccess],
     ["comissoes", DollarSign, "restaurantTeam.commission", commissionAccess],
     ["equipa", Users, "restaurantTeam.title", owner],
+    ["ofertas", Gift, "restaurantPos.offerHistory", owner],
     ["perfil", Store, "businessDashboard.profileTab", owner],
   ] as const;
   const allowedTabs = tabs.filter(([, , , allowed]) => allowed);
@@ -577,6 +580,10 @@ const BusinessDashboard = () => {
                   ("quanto tenho a haver, e a quem?"), só muda a contraparte —
                   ali é a plataforma, aqui é a frota. */}
               <BusinessCashSettlements businessId={profile.id} />
+            </TabsContent>}
+
+            {owner && user && <TabsContent value="ofertas" className="mt-0 min-w-0">
+              <RestaurantOfferHistory businessId={profile.id} userId={user.id} />
             </TabsContent>}
 
             {owner && <TabsContent value="equipa" className="mt-0 min-w-0">

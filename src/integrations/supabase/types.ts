@@ -1059,6 +1059,23 @@ export type Database = {
           },
         ]
       }
+      restaurant_manual_offer_history: {
+        Row: {
+          id: string
+          business_id: string
+          order_id: string
+          order_number: number
+          item_name: string
+          quantity: number
+          reason: string
+          recorded_by: string
+          operator_name: string | null
+          recorded_at: string
+        }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
       menu_items: {
         Row: {
           business_id: string

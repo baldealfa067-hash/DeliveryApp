@@ -1,5 +1,16 @@
 {
   "restaurantPos": {
+    "applyOffer": "Aplica oferta",
+    "editOffer": "Edita oferta",
+    "removeOffer": "Tira oferta",
+    "offerQuantity": "Kuantidadi di oferta",
+    "offerReason": "Motivu di oferta",
+    "decreaseDraft": "Diminui {{name}} na pedidu",
+    "increaseDraft": "Aumenta {{name}} na pedidu",
+    "offerHistory": "Istóriku di ofertas",
+    "noOffers": "Inda ka ten oferta registadu.",
+    "previousOffers": "Anterior",
+    "nextOffers": "Siginti",
     "paidOrders": "Pedidus pagu",
     "closing": "Fitxa turnu",
     "active": "Na kursu",
