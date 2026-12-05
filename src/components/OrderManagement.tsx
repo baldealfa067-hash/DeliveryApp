@@ -279,7 +279,7 @@ const OrderManagement = ({ businessId, canCancel, newOrder, onNewOrderOpened, sh
   // A accao que faz avancar o pedido e' a principal; cancelar e' rara e fica
   // discreta ao lado de "Ver" (§5.5: uma accao principal larga, em baixo).
   const statusActions = (order: Order, onSuccess?: () => void) => {
-    const { steps, requiresDriverProof } = restaurantOrderActions(order.status, order.consumption_option);
+    const { steps, requiresDriverProof } = restaurantOrderActions(order.status, order.consumption_option, order.source);
     const avancar = steps.find((s) => s !== "cancelado" && (s !== "concluido" || !usesRestaurantCheckout(order)));
     const agir = (newStatus: string) => {
       void handleStatusChange(order.id, newStatus, onSuccess);
@@ -304,7 +304,8 @@ const OrderManagement = ({ businessId, canCancel, newOrder, onNewOrderOpened, sh
               t("common.error", "Nao foi possivel voltar a oferecer")
           ),
       });
-    return { avancar, agir, podeReoferecer, reoferecer, requiresDriverProof };
+    return { avancar, agir, podeReoferecer, reoferecer, requiresDriverProof,
+      advanceLabel: order.source === "manual" && avancar === "pronto" ? t("cashierQueue.dispatchManual") : undefined };
   };
 
   const closeDetails = () => {
@@ -327,7 +328,7 @@ const OrderManagement = ({ businessId, canCancel, newOrder, onNewOrderOpened, sh
         </DialogHeader>
       )}
 
-      {canCancel && selected.status !== "cancelado" && (
+      {canCancel && !HISTORY_STATUSES.includes(selected.status) && (
         <div>
           <CancelReadyOrder key={selected.id} orderId={selected.id} orderNumber={selected.order_number}
             ownerCancellation mayBePaid={selected.total > 0
@@ -474,6 +475,7 @@ const OrderManagement = ({ businessId, canCancel, newOrder, onNewOrderOpened, sh
  */
 const OrderActions = ({
   avancar,
+  advanceLabel,
   agir,
   pending,
   podeReoferecer,
@@ -482,6 +484,7 @@ const OrderActions = ({
   requiresDriverProof,
 }: {
   avancar?: string;
+  advanceLabel?: string;
   agir: (status: string) => void;
   pending: boolean;
   podeReoferecer?: boolean;
@@ -511,7 +514,7 @@ const OrderActions = ({
           disabled={pending}
           className="h-14 w-full text-body font-semibold"
         >
-          {t(`orderManagement.advanceTo.${avancar}`, t(`orderStatus.${avancar}`, avancar))}
+          {advanceLabel ?? t(`orderManagement.advanceTo.${avancar}`, t(`orderStatus.${avancar}`, avancar))}
         </Button>
       )}
 

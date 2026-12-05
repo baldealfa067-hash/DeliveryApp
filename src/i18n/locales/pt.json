@@ -1914,6 +1914,8 @@
     "save": "Guardar conta"
   },
   "cashierQueue": {
+    "dispatchManual": "Despachar entrega",
+    "closeComplimentary": "Fechar oferta",
     "tab": "Por cobrar",
     "noTable": "Pedidos sem mesa",
     "empty": "Não há pedidos prontos por cobrar.",

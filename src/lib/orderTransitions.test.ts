@@ -164,3 +164,10 @@ it("reserva a confirmação por foto ao motorista e mantém o fecho ao balcão",
   expect(restaurantOrderActions("novo", "entrega").steps).toContain("confirmado");
   expect(restaurantOrderActions("na_cozinha", "entrega").steps).toContain("pronto");
 });
+
+it("keeps preparation for app orders and sends manual deliveries directly to dispatch", () => {
+  expect(restaurantOrderActions("confirmado", "comer_no_local", "manual").steps).toEqual([]);
+  expect(restaurantOrderActions("confirmado", "para_levar", "manual").steps).toEqual([]);
+  expect(restaurantOrderActions("confirmado", "entrega", "manual").steps).toEqual(["pronto"]);
+  expect(restaurantOrderActions("confirmado", "entrega", "app").steps).toContain("em_preparacao");
+});

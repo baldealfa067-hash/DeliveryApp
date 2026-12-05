@@ -345,7 +345,7 @@ const BusinessDashboard = () => {
                   <TabsTrigger className="flex-1" value="daily">{t("restaurantPos.closing")}</TabsTrigger>
                 </TabsList>
                 <TabsContent value="pending">
-                  <RestaurantCashierQueue businessId={profile.id} businessName={profile.name} userId={user.id}
+                  <RestaurantCashierQueue businessId={profile.id} businessName={profile.name} userId={user.id} canCancel={owner}
                     onDelivery={() => setSelectedTab("pedidos")} />
                 </TabsContent>
                 <TabsContent value="paid">

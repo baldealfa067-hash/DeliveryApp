@@ -1600,6 +1600,8 @@
     "save": "Guarda konta"
   },
   "cashierQueue": {
+    "dispatchManual": "Dispatxa entrega",
+    "closeComplimentary": "Fitxa oferta",
     "tab": "Pa kubra",
     "noTable": "Pedidus sin mesa",
     "empty": "Ka ten pedidus prontu pa kubra.",

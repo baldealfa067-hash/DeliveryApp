@@ -1914,6 +1914,8 @@
     "save": "Enregistrer l’addition"
   },
   "cashierQueue": {
+    "dispatchManual": "Expédier la livraison",
+    "closeComplimentary": "Clôturer la commande offerte",
     "tab": "À encaisser",
     "noTable": "Commandes sans table",
     "empty": "Aucune commande prête à encaisser.",

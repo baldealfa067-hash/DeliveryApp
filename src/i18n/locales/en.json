@@ -1914,6 +1914,8 @@
     "save": "Save bill"
   },
   "cashierQueue": {
+    "dispatchManual": "Dispatch delivery",
+    "closeComplimentary": "Close complimentary order",
     "tab": "Awaiting payment",
     "noTable": "Orders without a table",
     "empty": "No ready orders awaiting payment.",

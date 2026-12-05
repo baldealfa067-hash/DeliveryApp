@@ -139,8 +139,12 @@ export const RESTAURANT_PANEL_STEPS: Record<string, OrderStatus[]> = {
 };
 
 /** As etapas de entrega protegidas por foto são confirmadas pelo motorista. */
-export function restaurantOrderActions(status: string, consumptionOption: string) {
-  const steps = RESTAURANT_PANEL_STEPS[status] ?? [];
+export function restaurantOrderActions(status: string, consumptionOption: string, source?: string | null) {
+  if (source === "manual" && consumptionOption !== "entrega") {
+    return { steps: [], requiresDriverProof: false };
+  }
+  const dispatchDirectly = source === "manual" && ["novo", "confirmado"].includes(status);
+  const steps: OrderStatus[] = dispatchDirectly ? ["pronto"] : RESTAURANT_PANEL_STEPS[status] ?? [];
   const requiresDriverProof = consumptionOption === "entrega"
     && ["pronto", "motorista_encontrado", "pedido_recolhido", "a_caminho", "saiu_para_entrega"].includes(status);
   return {

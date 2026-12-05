@@ -1,3 +1,4 @@
+import { CancelReadyOrder } from "@/components/CancelReadyOrder";
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -54,8 +55,8 @@ function print(title: string, lines: string[], error: string) {
   }
 }
 
-export function RestaurantCashierQueue({ businessId, businessName, userId, onDelivery }: {
-  businessId: string; businessName: string; userId: string; onDelivery: () => void;
+export function RestaurantCashierQueue({ businessId, businessName, userId, canCancel = false, onDelivery }: {
+  businessId: string; businessName: string; userId: string; canCancel?: boolean; onDelivery: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const [billing, setBilling] = useState<QueueOrder[] | null>(null);
@@ -70,7 +71,7 @@ export function RestaurantCashierQueue({ businessId, businessName, userId, onDel
     },
   });
   const salon = (query.data ?? []).filter((order) => order.consumption_option === "comer_no_local");
-  const tables = [...new Set(salon.map((order) => order.table_number ?? null))];
+  const tables = [...new Set(salon.map((order) => order.table_number ?? null))].sort((a, b) => (a ?? 0) - (b ?? 0));
   const sections = [
     ...tables.map((table) => ({
       key: `table-${table}`,
@@ -87,36 +88,53 @@ export function RestaurantCashierQueue({ businessId, businessName, userId, onDel
       {query.isPending && <p role="status">{t("admin.loading")}</p>}
       {query.isError && <Button variant="outline" onClick={() => void query.refetch()}>{t("cashier.loadFailed")}</Button>}
       {query.isSuccess && query.data.length === 0 && <p className="rounded-lg border p-4 text-sm">{t("cashierQueue.empty")}</p>}
+      {query.isSuccess && query.data.length > 0 && <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-xl border bg-card p-4">
+        <h2 className="font-semibold">{t("cashierQueue.tab")}</h2>
+        <strong className="text-xl text-primary">{formatCFA(sum(query.data))}</strong>
+      </div>}
       {sections.filter((section) => section.accounts.length > 0).map((section) => (
-        <section key={section.key} className="space-y-2">
-          <h2 className="font-semibold">{section.label}</h2>
-          <div className="grid gap-2 sm:grid-cols-2">
+        <section key={section.key} className="overflow-hidden rounded-xl border bg-card">
+          <h2 className="bg-muted/50 px-4 py-2 font-semibold">{section.label}</h2>
+          <div className="divide-y">
             {section.accounts.map(({ id, orders }) => (
-              <article key={id} className="space-y-3 rounded-lg border bg-card p-3 text-sm">
-                <div className="flex flex-wrap justify-between gap-2 font-semibold">
-                  <span>{t("cashierQueue.bill", { number: orders[0].order_number, count: orders.length })}</span>
-                  <span>{formatCFA(sum(orders))}</span>
-                </div>
-                {orders.map((order) => (
-                  <div key={order.id} className="space-y-1 border-t pt-2">
-                    <div className="flex flex-wrap justify-between gap-1">
-                      <strong>#{order.order_number} · {order.customer_name}</strong><span>{formatCFA(order.total)}</span>
-                    </div>
-                    <p className="text-muted-foreground">
-                      {new Date(order.created_at).toLocaleTimeString(i18n.language, { hour: "2-digit", minute: "2-digit" })}
-                      {" · "}{order.employee ?? t("cashierQueue.unknownEmployee")}
-                    </p>
-                    {itemLines(order.items, t("orderPrint.complimentary")).map((line, index) => <p key={index}>{line}</p>)}
+              <article key={id} className="space-y-2 p-3 text-sm sm:p-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="font-semibold">{t("cashierQueue.bill", { number: orders[0].order_number, count: orders.length })}</p>
+                    <p className="text-xs text-muted-foreground">{orders[0].customer_name}</p>
                   </div>
-                ))}
-                <div className="flex flex-wrap gap-2">
-                  <Button type="button" variant="outline" onClick={() => print(t("cashierQueue.preview"), [
-                    businessName, section.label,
-                    ...orders.flatMap((order) => [`#${order.order_number}`, ...itemLines(order.items, t("orderPrint.complimentary"))]),
-                    `${t("orderPrint.amountDue")} · ${formatCFA(sum(orders))}`,
-                  ], t("orderPrint.failed"))}>{t("cashierQueue.preview")}</Button>
-                  <Button type="button" onClick={() => setBilling(orders)}>{t("cashierQueue.charge")}</Button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <strong className="pr-1 tabular-nums">{formatCFA(sum(orders))}</strong>
+                    <Button type="button" size="sm" variant="outline" onClick={() => print(t("cashierQueue.preview"), [
+                      businessName, section.label,
+                      ...orders.flatMap((order) => [`#${order.order_number}`, ...itemLines(order.items, t("orderPrint.complimentary"))]),
+                      `${t("orderPrint.amountDue")} · ${formatCFA(sum(orders))}`,
+                    ], t("orderPrint.failed"))}>{t("cashierQueue.preview")}</Button>
+                    <Button type="button" size="sm" onClick={() => setBilling(orders)}>
+                      {t(sum(orders) ? "cashierQueue.charge" : "cashierQueue.closeComplimentary")}
+                    </Button>
+                  </div>
                 </div>
+                <details className="rounded-md bg-muted/40 px-3 py-2">
+                  <summary className="cursor-pointer font-medium">{t("restaurantTables.details")}</summary>
+                  <ul className="mt-1 divide-y">
+                    {orders.map((order) => (
+                      <li key={order.id} className="space-y-1 py-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <strong>#{order.order_number} · {order.customer_name}</strong>
+                          <span>{formatCFA(order.total)}</span>
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                          {new Date(order.created_at).toLocaleTimeString(i18n.language === "kri" ? "pt" : i18n.language, {
+                            hour: "2-digit", minute: "2-digit", timeZone: "Africa/Bissau",
+                          })}
+                        </p>
+                        {itemLines(order.items, t("orderPrint.complimentary")).map((line, index) => <p key={index}>{line}</p>)}
+                        {canCancel && <CancelReadyOrder orderId={order.id} orderNumber={order.order_number} ownerCancellation />}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
               </article>
             ))}
           </div>
@@ -145,15 +163,15 @@ function ChargeDialog({ businessId, orders, onClose, onPaid }: {
   const request = useRef<{ fingerprint: string; id: string }>();
   const chosen = orders.filter((order) => selected.includes(order.id));
   const total = sum(chosen);
-  const entered = method === "cash" ? Number(cash) : total;
-  const valid = chosen.length > 0 && (method !== "cash" || cash !== "") && entered >= total && entered <= 999999999;
+  const entered = total > 0 && method === "cash" ? Number(cash) : total;
+  const valid = chosen.length > 0 && (total === 0 || method !== "cash" || cash !== "") && entered >= total && entered <= 999999999;
   const save = useMutation({
     networkMode: "always",
     mutationFn: async () => {
       const args = {
         p_business_id: businessId, p_order_ids: chosen.map((order) => order.id), p_expected_total: total,
-        p_method: method, p_received: entered,
-        ...(method === "orange_money" && reference.trim() ? { p_reference: reference.trim() } : {}),
+        p_method: total === 0 ? "cash" : method, p_received: entered,
+        ...(total > 0 && method === "orange_money" && reference.trim() ? { p_reference: reference.trim() } : {}),
       };
       const fingerprint = JSON.stringify(args);
       if (request.current?.fingerprint !== fingerprint) request.current = { fingerprint, id: crypto.randomUUID() };
@@ -181,7 +199,7 @@ function ChargeDialog({ businessId, orders, onClose, onPaid }: {
     <Dialog open onOpenChange={(open) => { if (!open && !save.isPending) onClose(); }}>
       <DialogContent className="max-h-[85dvh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{t("cashierQueue.charge")} · {formatCFA(total)}</DialogTitle>
+          <DialogTitle>{t(total ? "cashierQueue.charge" : "cashierQueue.closeComplimentary")} · {formatCFA(total)}</DialogTitle>
           <DialogDescription>{t("cashierQueue.selectionCount", { count: chosen.length })}</DialogDescription>
         </DialogHeader>
         {orders.length > 1 && !partial && <Button type="button" variant="outline" disabled={save.isPending} onClick={() => setPartial(true)}>{t("cashierQueue.select")}</Button>}
@@ -195,6 +213,7 @@ function ChargeDialog({ businessId, orders, onClose, onPaid }: {
             </label>
           ))}
         </fieldset>}
+        {total > 0 && <>
         <fieldset className="flex gap-4 text-sm">
           <legend className="mb-1 font-medium">{t("cashier.method")}</legend>
           {(["cash", "orange_money"] as const).map((option) => (
@@ -220,8 +239,9 @@ function ChargeDialog({ businessId, orders, onClose, onPaid }: {
             <p className="text-muted-foreground">{t("cashierQueue.mobileManual")}</p>
           </label>
         )}
+        </>}
         <Button type="button" disabled={!valid || save.isPending} onClick={() => save.mutate()}>
-          {t("cashier.confirm")}
+          {t(total ? "cashier.confirm" : "cashierQueue.closeComplimentary")}
         </Button>
       </DialogContent>
     </Dialog>

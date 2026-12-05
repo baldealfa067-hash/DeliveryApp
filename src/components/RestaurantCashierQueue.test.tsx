@@ -73,3 +73,23 @@ it("opens the stored receipt from the cashier history", async () => {
   expect(dialog.getByRole("button", { name: "Imprimir" })).toBeEnabled();
   expect(dialog.getByRole("button", { name: "Baixar PDF" })).toBeEnabled();
 });
+
+it("lets the restaurant owner cancel an individual pending order from the account details", async () => {
+  await i18n.changeLanguage("pt");
+  rpc.mockClear();
+  rpc.mockImplementation(async (name) => ({
+    data: name === "get_restaurant_cashier_queue" ? [row(43, 1000)] : null, error: null,
+  }));
+  render(<QueryClientProvider client={new QueryClient()}>
+    <RestaurantCashierQueue businessId="r" userId="owner" businessName="Loja" canCancel onDelivery={vi.fn()} />
+  </QueryClientProvider>);
+  fireEvent.click(await screen.findByText("Ver detalhes"));
+  fireEvent.click(screen.getByRole("button", { name: "Anular pedido" }));
+  const dialog = within(await screen.findByRole("alertdialog"));
+  fireEvent.change(dialog.getByLabelText("Motivo da anulação"), { target: { value: "Pagamento de ontem sem registo" } });
+  fireEvent.click(dialog.getByRole("button", { name: "Anular pedido" }));
+  await waitFor(() => expect(rpc).toHaveBeenCalledWith("void_restaurant_order", {
+    p_order_id: "43", p_reason: "Pagamento de ontem sem registo", p_refund_confirmed: false,
+  }));
+  expect(rpc.mock.calls.some(([method]) => method === "charge_restaurant_cashier_orders")).toBe(false);
+});

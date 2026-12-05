@@ -65,20 +65,22 @@ export function RestaurantPosSales({ businessId, userId, businessDay, day, all =
             {[...employees].map(([id, name]) => <option key={id} value={id}>{name}</option>)}
           </select>
         </label>}
-        <label className="space-y-1 text-sm">
-          <span>{t("restaurantPos.origin")}</span>
-          <select className="block h-10 rounded-md border bg-background px-2" value={origin}
-            onChange={(event) => setOrigin(event.target.value)}>
-            {["all", "online", "manual"].map((value) => (
-              <option key={value} value={value}>{t(`restaurantPos.${value}`)}</option>
-            ))}
-          </select>
-        </label>
+        <div role="group" aria-label={t("restaurantPos.origin")} className="flex flex-wrap gap-2">
+          {["all", "online", "manual"].map((value) => (
+            <Button key={value} type="button" size="sm" aria-pressed={origin === value}
+              variant={origin === value ? "default" : "outline"} onClick={() => setOrigin(value)}>
+              {t(`restaurantPos.${value}`)}
+            </Button>
+          ))}
+        </div>
       </div>
       {sales.isError ? <Button variant="outline" onClick={() => void sales.refetch()}>{t("common.tryAgain")}</Button>
         : sales.isPending ? <p className="text-sm text-muted-foreground" aria-busy="true">{t("common.loading")}</p>
         : <>
-          <p className="font-semibold">{t("cashier.saleCount", { count })} · {formatCFA(total)}</p>
+          <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-lg bg-muted/60 px-3 py-2">
+            <span className="text-sm font-medium">{t("cashier.saleCount", { count })}</span>
+            <strong className="text-xl tabular-nums">{formatCFA(total)}</strong>
+          </div>
           {rows.length === 0 && <p className="text-sm text-muted-foreground">{t("restaurantPos.noSales")}</p>}
           <ul className="divide-y">
             {rows.map((row) => (
