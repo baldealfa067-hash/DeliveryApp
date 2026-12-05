@@ -51,7 +51,7 @@ export function CancelReadyOrder({ orderId, orderNumber, ownerCancellation, mayB
       await Promise.all([
         "business-orders", "admin-orders", "orders", "menu-para-manual", "order-history", "customer-orders",
         "restaurant-checkout-receipt", "restaurant-cashier", "restaurant-cashier-queue", "restaurant-cashier-history",
-        "business-sales-stats", "business-daily-sales", "business-sales-shift", "restaurant-tables", "restaurant-pos-sales",
+        "business-sales-stats", "business-daily-sales", "restaurant-tables", "restaurant-pos-sales",
       ]
         .map((key) => qc.invalidateQueries({ queryKey: [key] })));
     },

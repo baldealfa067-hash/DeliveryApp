@@ -1,9 +1,8 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useRestaurantPosSales } from "@/hooks/useBusinessSales";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { supabase } from "@/integrations/supabase/client";
 import { formatCFA } from "@/lib/format";
 
 export function RestaurantPosSales({ businessId, userId, businessDay, day, all = false, onDay }: {
@@ -20,22 +19,7 @@ export function RestaurantPosSales({ businessId, userId, businessDay, day, all =
   const [origin, setOrigin] = useState("all");
   const period = month || businessDay.slice(0, 7);
   const from = day ?? `${period}-01`;
-  const end = new Date(`${from}T00:00:00Z`);
-  if (day) end.setUTCDate(end.getUTCDate() + 1);
-  else end.setUTCMonth(end.getUTCMonth() + 1);
-  const until = Number.isFinite(end.valueOf()) ? end.toISOString().slice(0, 10) : "";
-  const sales = useQuery({
-    queryKey: ["restaurant-pos-sales", businessId, userId, from, until, all],
-    enabled: !!until,
-    refetchInterval: 15000,
-    queryFn: async () => {
-      const { data, error } = await supabase.rpc("get_restaurant_pos_sales", {
-        p_business_id: businessId, p_from: from, p_until: until, p_all: all,
-      });
-      if (error) throw error;
-      return data;
-    },
-  });
+  const sales = useRestaurantPosSales(businessId, userId, from, day ? "day" : "month", all);
   const entries = sales.data ?? [];
   const employees = new Map(entries.map((row) => [row.employee_id ?? "unknown", row.employee_name || t("restaurantPos.unassigned")]));
   const rows = entries.filter((row) =>

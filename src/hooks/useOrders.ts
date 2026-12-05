@@ -163,7 +163,10 @@ export const useUpdateOrderStatus = () => {
       });
       if (error) throw error;
     },
-    onSuccess: () => {
+    onSuccess: (_data, { newStatus }) => {
+      if (["concluido", "entregue", "cancelado"].includes(newStatus)) {
+        void qc.invalidateQueries({ queryKey: ["restaurant-pos-sales"] });
+      }
       qc.invalidateQueries({ queryKey: ["business-orders"] });
       qc.invalidateQueries({ queryKey: ["customer-orders"] });
       qc.invalidateQueries({ queryKey: ["orders"] });
@@ -207,6 +210,7 @@ export const useValidateOrderPayment = () => {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["business-orders"] });
+      void qc.invalidateQueries({ queryKey: ["restaurant-pos-sales"] });
     },
   });
 };

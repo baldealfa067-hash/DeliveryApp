@@ -57,14 +57,22 @@ export const useBusinessDailySales = (businessId: string | null, days = 7) =>
     refetchInterval: 30_000,
   });
 
-export const useRestaurantSalesShift = (businessId: string | null) =>
-  useQuery({
-    queryKey: ["business-sales-shift", businessId],
+export function useRestaurantPosSales(businessId: string, userId: string, from: string, period: "day" | "month", all: boolean) {
+  const end = new Date(`${from}T00:00:00Z`);
+  if (period === "day") end.setUTCDate(end.getUTCDate() + 1);
+  else end.setUTCMonth(end.getUTCMonth() + 1);
+  const until = Number.isFinite(end.valueOf()) ? end.toISOString().slice(0, 10) : "";
+
+  return useQuery({
+    queryKey: ["restaurant-pos-sales", businessId, userId, from, until, all],
+    enabled: !!until,
+    refetchInterval: 15000,
     queryFn: async () => {
-      const { data, error } = await supabase.rpc("get_restaurant_sales_shift", { p_business_id: businessId! });
+      const { data, error } = await supabase.rpc("get_restaurant_pos_sales", {
+        p_business_id: businessId, p_from: from, p_until: until, p_all: all,
+      });
       if (error) throw error;
-      return data?.[0] ?? null;
+      return data;
     },
-    enabled: !!businessId,
-    refetchInterval: 30_000,
   });
+}
