@@ -1,5 +1,17 @@
 {
   "restaurantOps": {
+    "spendingCategory": "Spending category",
+    "uncategorized": "Uncategorized",
+    "kitchen": "Kitchen",
+    "bar": "Bar and drinks",
+    "maintenance": "Maintenance",
+    "utilities": "Utilities",
+    "other": "Other",
+    "monthlySpending": "Monthly spending by category",
+    "spendingMonth": "Month",
+    "businessSpending": "Total business spending",
+    "optionalStock": "Enable stock tracking for the products you want to count. Purchases are registered even when tracking is off.",
+    "selectProduct": "Select product",
     "suppliers": "Suppliers",
     "addSupplier": "Add supplier",
     "editSupplier": "Edit supplier",

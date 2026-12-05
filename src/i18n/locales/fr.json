@@ -1,5 +1,17 @@
 {
   "restaurantOps": {
+    "spendingCategory": "Catégorie de dépense",
+    "uncategorized": "Sans catégorie",
+    "kitchen": "Cuisine",
+    "bar": "Bar et boissons",
+    "maintenance": "Entretien",
+    "utilities": "Eau, électricité et gaz",
+    "other": "Autres",
+    "monthlySpending": "Dépenses mensuelles par catégorie",
+    "spendingMonth": "Mois",
+    "businessSpending": "Total des dépenses professionnelles",
+    "optionalStock": "Activez le suivi du stock pour les produits que vous souhaitez compter. Les achats sont enregistrés même sans suivi.",
+    "selectProduct": "Sélectionner un produit",
     "suppliers": "Fournisseurs",
     "addSupplier": "Ajouter un fournisseur",
     "editSupplier": "Modifier le fournisseur",

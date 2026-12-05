@@ -1,5 +1,17 @@
 {
   "restaurantOps": {
+    "spendingCategory": "Categoria do gasto",
+    "uncategorized": "Sem categoria",
+    "kitchen": "Cozinha",
+    "bar": "Bar e bebidas",
+    "maintenance": "Manutenção",
+    "utilities": "Água, luz e gás",
+    "other": "Outros",
+    "monthlySpending": "Gastos mensais por categoria",
+    "spendingMonth": "Mês",
+    "businessSpending": "Total de gastos do negócio",
+    "optionalStock": "Ativa o controlo de stock só nos produtos que queres acompanhar. As compras são registadas mesmo com o controlo desativado.",
+    "selectProduct": "Selecionar produto",
     "suppliers": "Fornecedores",
     "addSupplier": "Adicionar fornecedor",
     "editSupplier": "Editar fornecedor",

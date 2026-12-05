@@ -1,5 +1,17 @@
 {
   "restaurantOps": {
+    "spendingCategory": "Kategoria di gastu",
+    "uncategorized": "Sin kategoria",
+    "kitchen": "Kusinha",
+    "bar": "Bar i bibidas",
+    "maintenance": "Manutenson",
+    "utilities": "Agu, luz i gás",
+    "other": "Utros",
+    "monthlySpending": "Gastus di mês pa kategoria",
+    "spendingMonth": "Mês",
+    "businessSpending": "Total di gastus di negósiu",
+    "optionalStock": "Ativa kontrolu di stock pa prudutus ku bu misti konta. Kumpras ta fika rijistadu ku kontrolu disativadu.",
+    "selectProduct": "Skodje prudutu",
     "suppliers": "Fornesedoris",
     "addSupplier": "Adisiona fornesedor",
     "editSupplier": "Edita fornesedor",

@@ -12,6 +12,18 @@ import { searchKey } from "@/lib/searchKey";
 const selectClass = "h-10 w-full rounded-md border bg-background px-2 text-sm";
 type Method = "cash" | "orange_money";
 
+const spendingCategories = ["kitchen", "bar", "maintenance", "utilities", "other"] as const;
+
+function SpendingCategory({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const { t } = useTranslation();
+  return <label className="space-y-1 text-sm">{t("restaurantOps.spendingCategory")}
+    <select className={selectClass} value={value} onChange={(event) => onChange(event.target.value)}>
+      <option value="">{t("restaurantOps.uncategorized")}</option>
+      {spendingCategories.map((category) => <option key={category} value={category}>{t(`restaurantOps.${category}`)}</option>)}
+    </select>
+  </label>;
+}
+
 function useSuppliers(businessId: string) {
   return useQuery({
     queryKey: ["restaurant-suppliers", businessId],
@@ -167,12 +179,11 @@ export function RestaurantPurchases({ businessId }: { businessId: string }) {
   const purchases = usePurchases(businessId, date);
   const [supplier, setSupplier] = useState("");
   const [method, setMethod] = useState<Method | "">("");
-  const [search, setSearch] = useState("");
-  const [lines, setLines] = useState<{ product_id: string; quantity: string; unit_cost: string }[]>([]);
+  const [lines, setLines] = useState<{ product_id: string; quantity: string; unit_cost: string; category: string }[]>([]);
   const request = useRef<{ key: string; id: string }>();
   const save = useMutation({
     mutationFn: async () => {
-      const items = lines.map((line) => ({ product_id: line.product_id, quantity: Number(line.quantity), unit_cost: Number(line.unit_cost) }));
+      const items = lines.map((line) => ({ product_id: line.product_id, quantity: Number(line.quantity), unit_cost: Number(line.unit_cost), category: line.category || null }));
       const key = JSON.stringify([supplier, date, method, items]);
       if (request.current?.key !== key) request.current = { key, id: crypto.randomUUID() };
       const { error } = await supabase.rpc("record_restaurant_purchase", {
@@ -183,15 +194,15 @@ export function RestaurantPurchases({ businessId }: { businessId: string }) {
     },
     onSuccess: () => {
       request.current = undefined;
-      setLines([]); setSearch("");
-      for (const key of ["restaurant-purchases", "restaurant-products", "restaurant-inventory", "menu-para-manual", "business"]) {
+      setLines([]);
+      for (const key of ["restaurant-purchases", "restaurant-products", "restaurant-inventory", "menu-para-manual", "business", "restaurant-monthly-spending"]) {
         void qc.invalidateQueries({ queryKey: [key, businessId] });
       }
       toast.success(t("restaurantOps.saved"));
     },
     onError: (e) => toast.error(e.message),
   });
-  const updateLine = (id: string, field: "quantity" | "unit_cost", value: string) =>
+  const updateLine = (id: string, field: "quantity" | "unit_cost" | "category", value: string) =>
     setLines((current) => current.map((line) => line.product_id === id ? { ...line, [field]: value } : line));
   const catalog = products.data ?? [];
   const total = lines.reduce((sum, line) => sum + Math.round(Number(line.quantity) * Number(line.unit_cost)), 0);
@@ -213,27 +224,27 @@ export function RestaurantPurchases({ businessId }: { businessId: string }) {
         <PaymentMethod value={method} onChange={setMethod} allowCredit />
       </div>
       <QueryStatus pending={products.isPending || suppliers.isPending} failed={products.isError || suppliers.isError} />
-      <Input type="search" aria-label={t("manualOrder.searchProducts")} placeholder={t("manualOrder.searchProducts")}
-        value={search} onChange={(e) => setSearch(e.target.value)} />
-      {!!search.trim() && <ul className="max-h-48 divide-y overflow-auto rounded border">
-        {catalog.filter((item) => searchKey(item.name).includes(searchKey(search))).map((item) => <li key={item.id}>
-          <button type="button" className="w-full p-2 text-left text-sm hover:bg-muted"
-            onClick={() => {
-              if (!lines.some((line) => line.product_id === item.id)) {
-                setLines([...lines, { product_id: item.id, quantity: "1", unit_cost: "" }]);
-              }
-              setSearch("");
-            }}>{item.name} · {item.unit}</button>
-        </li>)}
-      </ul>}
+      <label className="block space-y-1 text-sm">
+        {t("restaurantOps.selectProduct")}
+        <select className={selectClass} value="" onChange={(event) => {
+          const productId = event.target.value;
+          if (productId) setLines((current) => [...current, { product_id: productId, quantity: "1", unit_cost: "", category: "" }]);
+        }} disabled={!catalog.some((item) => !lines.some((line) => line.product_id === item.id))}>
+          <option value="">{t("restaurantOps.selectProduct")}</option>
+          {catalog.filter((item) => !lines.some((line) => line.product_id === item.id)).map((item) =>
+            <option key={item.id} value={item.id}>{item.name} · {item.unit}</option>
+          )}
+        </select>
+      </label>
       {lines.map((line) => {
         const product = catalog.find((item) => item.id === line.product_id);
-        return <div key={line.product_id} className="grid items-end gap-2 border-t pt-2 sm:grid-cols-[1fr_100px_135px_auto]">
+        return <div key={line.product_id} className="grid items-end gap-2 border-t pt-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <span className="text-sm font-medium">{product?.name} · {product?.unit}</span>
           <label className="text-xs">{t("restaurantOps.quantity")}<Input type="number" required min=".001" max="999999" step=".001" value={line.quantity}
             onChange={(e) => updateLine(line.product_id, "quantity", e.target.value)} /></label>
           <label className="text-xs">{t("restaurantOps.unitCost")}<Input type="number" required min="0" max="99999999" step=".01" value={line.unit_cost}
             onChange={(e) => updateLine(line.product_id, "unit_cost", e.target.value)} /></label>
+          <SpendingCategory value={line.category} onChange={(value) => updateLine(line.product_id, "category", value)} />
           <Button type="button" variant="ghost" onClick={() => setLines(lines.filter((entry) => entry.product_id !== line.product_id))}>{t("common.delete")}</Button>
         </div>;
       })}
@@ -265,6 +276,18 @@ export function RestaurantExpenses({ businessId }: { businessId: string }) {
   const businessDay = todayInBissau();
   const [date, setDate] = useState(businessDay);
   const [kind, setKind] = useState("operational");
+  const [category, setCategory] = useState("");
+  const [month, setMonth] = useState(businessDay.slice(0, 7));
+  const spending = useQuery({
+    queryKey: ["restaurant-monthly-spending", businessId, month],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("get_restaurant_monthly_spending", {
+        p_business_id: businessId, p_month: `${month}-01`,
+      });
+      if (error) throw error;
+      return data;
+    },
+  });
   const [method, setMethod] = useState<Method>("cash");
   const [description, setDescription] = useState("");
   const [amount, setAmount] = useState("");
@@ -283,13 +306,14 @@ export function RestaurantExpenses({ businessId }: { businessId: string }) {
   const save = useMutation({
     mutationFn: async () => {
       const { error } = await supabase.from("restaurant_expenses").insert({
-        business_id: businessId, spent_on: date, kind, description: description.trim(), amount: Number(amount), payment_method: method,
+        business_id: businessId, spent_on: date, kind, category: category || null, description: description.trim(), amount: Number(amount), payment_method: method,
       });
       if (error) throw error;
     },
     onSuccess: () => {
       setAmount(""); setDescription("");
       void qc.invalidateQueries({ queryKey: ["restaurant-expenses", businessId] });
+      void qc.invalidateQueries({ queryKey: ["restaurant-monthly-spending", businessId] });
       toast.success(t("restaurantOps.saved"));
     },
     onError: (e) => toast.error(e.message),
@@ -297,6 +321,30 @@ export function RestaurantExpenses({ businessId }: { businessId: string }) {
   const consumables = purchases.data?.reduce((sum, purchase) => sum + purchase.consumable_total, 0) ?? 0;
   return <section className="space-y-4">
     <h2 className="text-2xl font-semibold">{t("restaurantOps.expenses")}</h2>
+    <section className="space-y-3 rounded-xl border bg-card p-4">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <h3 className="font-semibold">{t("restaurantOps.monthlySpending")}</h3>
+        <label className="text-sm">{t("restaurantOps.spendingMonth")}
+          <Input type="month" value={month} max={businessDay.slice(0, 7)}
+            onChange={(event) => setMonth(event.target.value || businessDay.slice(0, 7))} />
+        </label>
+      </div>
+      <QueryStatus pending={spending.isPending} failed={spending.isError} empty={spending.data?.length === 0} />
+      {!!spending.data?.length && <>
+        <p className="text-sm">{t("restaurantOps.businessSpending")} · <strong>{formatCFA(spending.data.reduce((sum, row) => sum + row.purchases + row.operating, 0))}</strong></p>
+        <div className="divide-y">
+          {spending.data.map((row) => <div key={row.category} className="space-y-1 py-2 text-sm">
+            <div className="flex justify-between gap-2 font-medium">
+              <span>{t(`restaurantOps.${row.category}`)}</span><span>{formatCFA(row.purchases + row.operating)}</span>
+            </div>
+            <p className="text-muted-foreground">
+              {t("restaurantOps.purchases")} {formatCFA(row.purchases)} · {t("restaurantOps.operational")} {formatCFA(row.operating)}
+              {row.personal > 0 && <> · {t("restaurantOps.personal")} {formatCFA(row.personal)}</>}
+            </p>
+          </div>)}
+        </div>
+      </>}
+    </section>
     <form className="grid items-end gap-3 rounded-xl border bg-card p-4 sm:grid-cols-2" onSubmit={(e) => {
       e.preventDefault();
       if (!save.isPending && description.trim() && Number(amount) > 0) save.mutate();
@@ -308,6 +356,7 @@ export function RestaurantExpenses({ businessId }: { businessId: string }) {
           <option value="personal">{t("restaurantOps.personal")}</option>
         </select>
       </label>
+      <SpendingCategory value={category} onChange={setCategory} />
       <label className="space-y-1 text-sm sm:col-span-2">{t("restaurantOps.description")}<Input required maxLength={300} value={description} onChange={(e) => setDescription(e.target.value)} /></label>
       <label className="space-y-1 text-sm">{t("restaurantOps.amount")}<Input required type="number" min="1" max="9999999999999" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
       <PaymentMethod value={method} onChange={(value) => setMethod(value || "cash")} />
@@ -318,7 +367,7 @@ export function RestaurantExpenses({ businessId }: { businessId: string }) {
     <div className="divide-y rounded-lg border bg-card px-4">
       {expenses.data?.map((expense) => (
         <div className="flex flex-wrap justify-between gap-2 py-3 text-sm" key={expense.id}>
-          <span>{expense.description} · {t(`restaurantOps.${expense.kind}`)}</span>
+          <span>{expense.description} · {t(`restaurantOps.${expense.kind}`)} · {t(`restaurantOps.${expense.category || "uncategorized"}`)}</span>
           <strong>{formatCFA(expense.amount)}</strong>
         </div>
       ))}
@@ -360,6 +409,7 @@ export function RestaurantInventory({ businessId }: { businessId: string }) {
   const linked = new Map(menu.data?.map((item) => [item.id, item]));
   return <section className="space-y-4">
     <h2 className="text-2xl font-semibold">{t("restaurantOps.inventory")}</h2>
+    <p className="text-sm text-muted-foreground">{t("restaurantOps.optionalStock")}</p>
     <Input type="search" aria-label={t("manualOrder.searchProducts")} placeholder={t("manualOrder.searchProducts")}
       value={search} onChange={(e) => setSearch(e.target.value)} />
     <QueryStatus pending={catalog.isPending || menu.isPending} failed={catalog.isError || menu.isError} />
