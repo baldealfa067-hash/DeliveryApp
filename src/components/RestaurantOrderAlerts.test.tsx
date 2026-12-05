@@ -2,7 +2,10 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { RestaurantOrderAlerts } from "./RestaurantOrderAlerts";
 
-const { query, showToast } = vi.hoisted(() => ({ query: vi.fn(), showToast: vi.fn() }));
+const { query, showToast, testNotification } = vi.hoisted(() => ({
+  query: vi.fn(), showToast: vi.fn(), testNotification: vi.fn(),
+}));
+vi.mock("@/lib/push", () => ({ showTestNotification: testNotification }));
 vi.mock("@/hooks/useOrders", () => ({ useBusinessOrders: query }));
 vi.mock("sonner", () => ({ toast: { info: showToast } }));
 vi.mock("react-i18next", () => ({
@@ -39,4 +42,13 @@ it("keeps visual alerts available if the device does not support sound", async (
   render(<RestaurantOrderAlerts businessId="restaurant" onView={vi.fn()} />);
   fireEvent.click(screen.getByRole("button", { name: "restaurantOrderAlert.enable" }));
   await waitFor(() => expect(showToast).toHaveBeenCalledWith("restaurantOrderAlert.unavailable"));
+});
+
+it("explains when the device blocks test notifications", async () => {
+  query.mockReturnValue({ data: [] });
+  testNotification.mockResolvedValueOnce("denied");
+  render(<RestaurantOrderAlerts businessId="restaurant" onView={vi.fn()} />);
+  fireEvent.click(screen.getByRole("button", { name: "restaurantOrderAlert.test" }));
+  await waitFor(() => expect(showToast).toHaveBeenCalledWith("restaurantOrderAlert.test_denied"));
+  expect(testNotification).toHaveBeenCalledWith("restaurantOrderAlert.testTitle", "restaurantOrderAlert.testBody");
 });

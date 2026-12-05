@@ -183,3 +183,20 @@ export const enablePush = async (options: {
 export const disablePush = async (): Promise<void> => {
   await unsubscribeFromPush();
 };
+export const showTestNotification = async (title: string, body: string): Promise<PushPermission> => {
+  if (!isPushSupported()) return "unsupported";
+  const permission = Notification.permission === "default"
+    ? await Notification.requestPermission()
+    : Notification.permission;
+  if (permission !== "granted") return permission;
+
+  const registration = await withTimeout(navigator.serviceWorker.ready, 10000);
+  await registration.showNotification(title, {
+    body,
+    icon: "/icon-192.png?v=3",
+    tag: "itudoo-notification-test",
+    silent: false,
+    data: { url: "/painel-loja" },
+  });
+  return permission;
+};

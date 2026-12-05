@@ -1,5 +1,14 @@
 {
   "restaurantOrderAlert": {
+    "test": "Testa notifikason",
+    "testing": "Na testa…",
+    "testTitle": "iTudoo · Notifikason di testi",
+    "testBody": "Si bu obi un son, son di notifikasons sta ativu na es aparelu.",
+    "test_granted": "Notifikason di testi mandadu. Odja si i parse i toka.",
+    "test_denied": "Notifikasons sta blokiadu. Pirmite elis na definisons di site i tenta di nobu.",
+    "test_default": "Pirmite notifikasons pa fasi testi.",
+    "test_unsupported": "Es navegador ka suporta notifikasons di iTudoo. Na iPhone, abri iTudoo pa ikon di ekran prinsipal.",
+    "testFailed": "Ka pudi mostra notifikason. Tenta di nobu.",
     "enable": "Ativa som di pididus",
     "disable": "Disativa som di pididus",
     "online": "Pididu online nobu #{{number}}",

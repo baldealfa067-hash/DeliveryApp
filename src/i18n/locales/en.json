@@ -1,5 +1,14 @@
 {
   "restaurantOrderAlert": {
+    "test": "Test notification",
+    "testing": "Testing…",
+    "testTitle": "iTudoo · Test notification",
+    "testBody": "If you heard a chime, notification sound is enabled on this device.",
+    "test_granted": "Test notification sent. Check whether it appeared and played a sound.",
+    "test_denied": "Notifications are blocked. Allow notifications in the site settings and try again.",
+    "test_default": "Allow notifications to run the test.",
+    "test_unsupported": "This browser does not support iTudoo notifications. On iPhone, open iTudoo from its Home Screen icon.",
+    "testFailed": "The notification could not be shown. Try again.",
     "enable": "Enable order sounds",
     "disable": "Mute order sounds",
     "online": "New online order #{{number}}",

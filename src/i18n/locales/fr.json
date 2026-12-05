@@ -1,5 +1,14 @@
 {
   "restaurantOrderAlert": {
+    "test": "Tester la notification",
+    "testing": "Test en cours…",
+    "testTitle": "iTudoo · Notification de test",
+    "testBody": "Si vous avez entendu un son, le son des notifications est activé sur cet appareil.",
+    "test_granted": "Notification de test envoyée. Vérifiez si elle s’affiche et émet un son.",
+    "test_denied": "Notifications bloquées. Autorisez-les dans les paramètres du site, puis réessayez.",
+    "test_default": "Autorisez les notifications pour lancer le test.",
+    "test_unsupported": "Ce navigateur ne prend pas en charge les notifications iTudoo. Sur iPhone, ouvrez iTudoo depuis l’écran d’accueil.",
+    "testFailed": "Impossible d’afficher la notification. Réessayez.",
     "enable": "Activer le son des commandes",
     "disable": "Couper le son des commandes",
     "online": "Nouvelle commande en ligne nº {{number}}",

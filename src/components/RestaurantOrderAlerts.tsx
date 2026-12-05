@@ -3,6 +3,7 @@ import { Bell, BellRing } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { showTestNotification } from "@/lib/push";
 import { useBusinessOrders } from "@/hooks/useOrders";
 
 function ring(context: AudioContext) {
@@ -26,6 +27,7 @@ export function RestaurantOrderAlerts({ businessId, onView }: { businessId: stri
   const seen = useRef<Set<string>>();
   const audio = useRef<AudioContext>();
   const [soundOn, setSoundOn] = useState(false);
+  const [testing, setTesting] = useState(false);
 
   useEffect(() => () => {
     const context = audio.current;
@@ -73,10 +75,28 @@ export function RestaurantOrderAlerts({ businessId, onView }: { businessId: stri
     }
   };
 
+  const testNotification = async () => {
+    setTesting(true);
+    try {
+      const result = await showTestNotification(t("restaurantOrderAlert.testTitle"), t("restaurantOrderAlert.testBody"));
+      toast.info(t(`restaurantOrderAlert.test_${result}`));
+    } catch {
+      toast.error(t("restaurantOrderAlert.testFailed"));
+    } finally {
+      setTesting(false);
+    }
+  };
+
   const Icon = soundOn ? BellRing : Bell;
-  return <Button type="button" variant="outline" size="sm" className="w-full justify-start gap-2"
-    aria-pressed={soundOn} onClick={() => void toggleSound()}>
-    <Icon className="h-4 w-4" aria-hidden />
-    {t(soundOn ? "restaurantOrderAlert.disable" : "restaurantOrderAlert.enable")}
-  </Button>;
+  return <div className="space-y-1">
+    <Button type="button" variant="outline" size="sm" className="w-full justify-start gap-2"
+      aria-pressed={soundOn} onClick={() => void toggleSound()}>
+      <Icon className="h-4 w-4" aria-hidden />
+      {t(soundOn ? "restaurantOrderAlert.disable" : "restaurantOrderAlert.enable")}
+    </Button>
+    <Button type="button" variant="ghost" size="sm" className="w-full justify-start"
+      disabled={testing} onClick={() => void testNotification()}>
+      {t(testing ? "restaurantOrderAlert.testing" : "restaurantOrderAlert.test")}
+    </Button>
+  </div>;
 }
