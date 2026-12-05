@@ -1,6 +1,8 @@
 import { RestaurantCashierQueue } from "@/components/RestaurantCashierQueue";
-import { RestaurantCashier } from "@/components/RestaurantCashier";
+import { RestaurantPosSales } from "@/components/RestaurantPosSales";
+import { RestaurantCashier, todayInBissau } from "@/components/RestaurantCashier";
 import { useRestaurantTeamAccess } from "@/hooks/useRestaurantTeamAccess";
+import { restaurantStaffPhone } from "@/lib/restaurantStaffAuth";
 import { RestaurantTeam } from "@/components/RestaurantTeam";
 import { useEffect, useRef, useState } from "react";
 import { BUCKET_PRIVADO, caminhoPrivado } from "@/lib/armazenamentoPrivado";
@@ -13,6 +15,8 @@ import {
   Phone,
   MessageSquareText,
   Store,
+  Utensils,
+  Users,
   ShoppingCart,
   ShieldCheck,
   ShieldAlert,
@@ -70,15 +74,17 @@ const BusinessDashboard = () => {
   const financeAccess = owner || staffPermissions.includes("finance");
   const commissionAccess = owner || staffPermissions.includes("commission");
   const tabs = [
+    ["menu-pos", Utensils, "restaurantPos.menu", ordersAccess],
     ["pedidos", ShoppingCart, "businessDashboard.ordersManagement", ordersAccess],
     ["caixa", DollarSign, "cashier.tab", ordersAccess],
     ["vendas", TrendingUp, "businessDashboard.salesTab", financeAccess],
     ["conta", DollarSign, "businessDashboard.accountTab", financeAccess],
     ["comissoes", DollarSign, "restaurantTeam.commission", commissionAccess],
+    ["equipa", Users, "restaurantTeam.title", owner],
     ["perfil", Store, "businessDashboard.profileTab", owner],
   ] as const;
   const allowedTabs = tabs.filter(([, , , allowed]) => allowed);
-  const [selectedTab, setSelectedTab] = useState("pedidos");
+  const [selectedTab, setSelectedTab] = useState("menu-pos");
   const [orderInitialTab, setOrderInitialTab] = useState("novo");
   const [fetching, setFetching] = useState(true);
   const [resetOpen, setResetOpen] = useState(false);
@@ -273,7 +279,7 @@ const BusinessDashboard = () => {
         )}
       />
 
-      <main className="max-w-2xl mx-auto px-4 py-6 pb-[calc(env(safe-area-inset-bottom))]">
+      <main className="max-w-[1500px] mx-auto px-4 py-6 pb-[calc(env(safe-area-inset-bottom))]">
         {!profile || !allowedTabs.length ? (
           <Card>
             <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
@@ -285,31 +291,42 @@ const BusinessDashboard = () => {
             </CardContent>
           </Card>
         ) : (
-          <Tabs value={allowedTabs.some(([value]) => value === selectedTab) ? selectedTab : allowedTabs[0]?.[0]} onValueChange={setSelectedTab}>
-            {!owner && <h1 className="mb-4 text-xl font-semibold">{profile.name}</h1>}
-            <TabsList className="mb-4 flex h-auto w-full flex-wrap gap-1 p-1">
+          <Tabs value={allowedTabs.some(([value]) => value === selectedTab) ? selectedTab : allowedTabs[0]?.[0]} onValueChange={setSelectedTab}
+            className="grid items-start gap-4 lg:grid-cols-[200px_minmax(0,1fr)]">
+            <div className="space-y-3 rounded-xl border bg-card p-3 lg:sticky lg:top-4">
+              <h1 className="truncate px-2 text-lg font-semibold">{profile.name}</h1>
+              {!owner && <p className="truncate px-2 text-sm text-muted-foreground">
+                {user?.user_metadata.full_name || restaurantStaffPhone(user?.email ?? "") || user?.email}
+              </p>}
+            <TabsList className="flex h-auto w-full flex-wrap gap-1 p-1 lg:flex-col lg:items-stretch">
               {allowedTabs.map(([valor, Icone, chave]) => (
                 <TabsTrigger
                   key={valor}
                   value={valor}
-                  className="flex min-h-14 min-w-0 flex-1 flex-col items-center gap-1 whitespace-normal px-1 py-2 text-xs sm:text-sm"
+                  className="flex min-h-14 min-w-0 flex-1 flex-col items-center gap-1 whitespace-normal px-1 py-2 text-xs sm:text-sm lg:min-h-10 lg:flex-row lg:gap-2 lg:px-2"
                 >
                   <Icone className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span className="w-full break-words text-center leading-tight">{t(chave)}</span>
+                  <span className="w-full break-words text-center leading-tight lg:text-left">{t(chave)}</span>
                 </TabsTrigger>
               ))}
             </TabsList>
+              {owner && <Link className="flex min-h-10 items-center gap-2 rounded-md px-2 text-sm hover:bg-muted" to="/painel-loja/editar">
+                <Settings className="h-4 w-4" />{t("restaurantPos.manageMenu")}
+              </Link>}
+            </div>
 
-            {ordersAccess && <TabsContent value="pedidos" className="mt-0 space-y-3">
-              {/* Fase 2.4 — pedidos por telefone e balcão entram na mesma lista
-                  e na mesma tabela; o que muda é `source`. */}
-              <ManualOrderDialog
+            {ordersAccess && <TabsContent forceMount value="menu-pos" className="mt-0 min-w-0 space-y-3 data-[state=inactive]:hidden">
+              <h2 className="text-2xl font-semibold">{t("restaurantPos.menu")}</h2>
+              <ManualOrderDialog embedded
                 businessId={profile.id}
                 onConfigurePickup={owner ? () => navigate("/painel-loja/editar#ponto-de-recolha") : undefined}
                 pickupConfigured={profile.lat != null && profile.lng != null
                   && Math.abs(profile.lat) <= 90 && Math.abs(profile.lng) <= 180}
               />
-              <OrderManagement businessId={profile.id} canCancel={owner} initialTab={orderInitialTab} />
+            </TabsContent>}
+
+            {ordersAccess && <TabsContent value="pedidos" className="mt-0 min-w-0 space-y-3">
+              <OrderManagement businessId={profile.id} canCancel={owner} initialTab={orderInitialTab} showSourceFilter />
             </TabsContent>}
 
             {ordersAccess && user && <TabsContent value="caixa" className="mt-0 space-y-3">
@@ -331,6 +348,7 @@ const BusinessDashboard = () => {
 
             {financeAccess && <TabsContent value="vendas" className="mt-0 space-y-4">
               {renderSalesShift("businessDashboard.shiftSalesBasis")}
+              {user && <RestaurantPosSales businessId={profile.id} userId={user.id} businessDay={todayInBissau()} all />}
               {salesStats && (
                 <>
                   {/* Today */}
@@ -556,6 +574,10 @@ const BusinessDashboard = () => {
               <BusinessCashSettlements businessId={profile.id} />
             </TabsContent>}
 
+            {owner && <TabsContent value="equipa" className="mt-0 min-w-0">
+              <RestaurantTeam businessId={profile.id} />
+            </TabsContent>}
+
             {owner && <TabsContent value="perfil" className="mt-0 space-y-4">
               {/* Profile header */}
               <div className="flex items-center gap-4">
@@ -610,7 +632,6 @@ const BusinessDashboard = () => {
                 </CardContent>
               </Card>
 
-              <RestaurantTeam businessId={profile.id} />
 
               <Card>
                 <CardContent className="space-y-3 p-4">

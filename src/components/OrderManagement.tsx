@@ -174,14 +174,16 @@ interface OrderManagementProps {
   businessId: string;
   canCancel: boolean;
   initialTab?: string;
+  showSourceFilter?: boolean;
 }
 
-const OrderManagement = ({ businessId, canCancel, initialTab = "novo" }: OrderManagementProps) => {
+const OrderManagement = ({ businessId, canCancel, initialTab = "novo", showSourceFilter = false }: OrderManagementProps) => {
   const { t } = useTranslation();
   const { data: allOrders = [], isLoading, refetch } = useBusinessOrders(businessId);
   const updateStatus = useUpdateOrderStatus();
   const validatePayment = useValidateOrderPayment();
   const reoffer = useReofferDelivery();
+  const [origin, setOrigin] = useState("all");
   const [activeTab, setActiveTab] = useState(initialTab);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
@@ -196,6 +198,7 @@ const OrderManagement = ({ businessId, canCancel, initialTab = "novo" }: OrderMa
   }, [refetch]);
 
   const getOrdersByStatus = (status: string) => allOrders.filter((order) => {
+    if (origin !== "all" && (order.source === "manual" ? "manual" : "online") !== origin) return false;
     if (status === "em_entrega") return DELIVERY_IN_PROGRESS_STATUSES.includes(order.status);
     if (status === "em_preparacao") return order.status === status || order.status === "na_cozinha";
     if (status === "concluido") return order.status === status || order.status === "entregue";
@@ -293,6 +296,12 @@ const OrderManagement = ({ businessId, canCancel, initialTab = "novo" }: OrderMa
 
   return (
     <div>
+      {showSourceFilter && <div className="mb-3 flex flex-wrap gap-2">
+        {["all", "online", "manual"].map((value) => (
+          <Button key={value} aria-pressed={origin === value} variant={origin === value ? "default" : "outline"}
+            onClick={() => setOrigin(value)}>{t(`restaurantPos.${value}`)}</Button>
+        ))}
+      </div>}
       <Tabs
         value={activeTab}
         onValueChange={(v) => {

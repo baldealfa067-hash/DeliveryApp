@@ -19,13 +19,15 @@ it("guarda o telefone digitado e envia o número normalizado", async () => {
   render(<QueryClientProvider client={new QueryClient()}><MemoryRouter>
     <RestaurantTeam businessId="restaurant" />
   </MemoryRouter></QueryClientProvider>);
+  fireEvent.change(screen.getByLabelText("Nome do funcionário"), { target: { value: "Ana" } });
   const phone = screen.getByRole("textbox", { name: "Telefone" });
   fireEvent.change(phone, { target: { value: "955 123 456" } });
   expect(phone).toHaveValue("955 123 456");
   fireEvent.change(screen.getByLabelText("PIN de 6 dígitos"), { target: { value: "001234" } });
-  fireEvent.click(screen.getByRole("checkbox", { name: "Pedidos" }));
+  fireEvent.change(screen.getByLabelText("Função"), { target: { value: "cashier" } });
+  expect(screen.getByRole("checkbox", { name: "Pedidos" })).toBeChecked();
   fireEvent.click(screen.getByRole("button", { name: "Criar funcionário" }));
   await waitFor(() => expect(invoke).toHaveBeenCalledWith("restaurant-create-staff", {
-    body: { businessId: "restaurant", phone: "955123456", pin: "001234", permissions: ["orders"] },
+    body: { businessId: "restaurant", phone: "955123456", pin: "001234", name: "Ana", permissions: ["orders"] },
   }));
 });

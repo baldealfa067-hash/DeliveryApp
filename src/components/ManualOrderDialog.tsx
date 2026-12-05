@@ -4,7 +4,7 @@ import { lazy, Suspense, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Loader2, Minus, Plus, Search, ShoppingBag } from "lucide-react";
+import { Loader2, Minus, Plus, Search, ShoppingBag, Utensils } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -48,21 +48,26 @@ interface ItemMenu {
   is_orderable: boolean;
   track_stock: boolean;
   stock_qty: number | null;
+  category_id: string | null;
+  photo_url: string | null;
 }
 
 const rpc = supabase.rpc.bind(supabase) as unknown as (
   fn: string, args?: Record<string, unknown>,
 ) => Promise<{ data: unknown; error: { message: string } | null }>;
 
-export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePickup, previousOrder }: {
+export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePickup, previousOrder, embedded = false }: {
   businessId: string;
   pickupConfigured: boolean;
+  embedded?: boolean;
   onConfigurePickup?: () => void;
   previousOrder?: Pick<Order, "id" | "order_number" | "customer_name" | "customer_phone" | "table_number">;
 }) => {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const [aberto, setAberto] = useState(false);
+  const visible = embedded || aberto;
+  const [category, setCategory] = useState("");
   const [pesquisa, setPesquisa] = useState("");
   const [quantidades, setQuantidades] = useState<Record<string, number>>({});
   const [ofertas, setOfertas] = useState<Record<string, number>>({});
@@ -74,7 +79,7 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
   const numeroMesa = Number(mesa);
   const mesaInvalida = modo === "comer_no_local" &&
     (!/^\d+$/.test(mesa) || numeroMesa < 1 || numeroMesa > 2147483647);
-  const { data: pedidos = [] } = useBusinessOrders(aberto && !previousOrder && modo === "comer_no_local" && !mesaInvalida ? businessId : null);
+  const { data: pedidos = [] } = useBusinessOrders(visible && !previousOrder && modo === "comer_no_local" && !mesaInvalida ? businessId : null);
   const contas = openTableAccounts(pedidos, numeroMesa);
   const contaIndisponivel = !previousOrder && modo === "comer_no_local" && !!conta && !contas.some((pedido) => pedido.id === conta);
   const [bairro, setBairro] = useState("");
@@ -82,20 +87,20 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
   const [destino, setDestino] = useState<GeoPosition | null>(null);
 
   const { data: bairros = [] } = useBairros();
-  const pricing = useDeliveryPrice(aberto && modo === "entrega" ? bairro || null : null,
+  const pricing = useDeliveryPrice(visible && modo === "entrega" ? bairro || null : null,
     { businessId, destination: pickupConfigured ? destino : null });
   const { data: precoEntrega, isLoading: aCarregarPreco } = pricing;
   const taxa = modo === "entrega" ? precoEntrega?.preco ?? null : null;
   const semFrota = modo === "entrega" && !!bairro && !aCarregarPreco && !precoEntrega && !pricing.byRoad && !pricing.tariffPending && !pricing.isError;
   const entregaIncompleta = modo === "entrega" && (!bairro || aCarregarPreco || !precoEntrega || !destino || !pickupConfigured || pricing.isError || pricing.priceChanged);
 
-  const { data: menu = [] } = useQuery({
+  const { data: menu = [], isPending, isError, refetch } = useQuery({
     queryKey: ["menu-para-manual", businessId],
-    enabled: aberto,
+    enabled: visible,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("menu_items")
-        .select("id, name, price, is_orderable, track_stock, stock_qty")
+        .select("id, name, price, is_orderable, track_stock, stock_qty, category_id, photo_url")
         .eq("business_id", businessId)
         .order("name");
       if (error) throw new Error(error.message);
@@ -103,9 +108,19 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
     },
   });
 
+  const { data: categories = [] } = useQuery({
+    queryKey: ["pos-menu-categories", businessId],
+    enabled: embedded,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("menu_categories").select("id,name")
+        .eq("business_id", businessId).order("display_position").order("name");
+      if (error) throw error;
+      return data;
+    },
+  });
   const disponiveis = useMemo(() => menu.filter((m) => m.is_orderable), [menu]);
   const termo = searchKey(pesquisa);
-  const resultados = disponiveis.filter((item) => searchKey(item.name).includes(termo));
+  const resultados = disponiveis.filter((item) => searchKey(item.name).includes(termo) && (!category || item.category_id === category));
   const totalPrevisto = useMemo(
     () => disponiveis.reduce((s, m) => s + m.price * ((quantidades[m.id] ?? 0) - (ofertas[m.id] ?? 0)), 0),
     [disponiveis, quantidades, ofertas],
@@ -175,183 +190,230 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
     if ((ofertas[id] ?? 0) > qty) setOfertas({ ...ofertas, [id]: qty });
   };
 
+  const renderItem = (m: ItemMenu) => (
+    <div key={m.id} className={embedded ? "flex h-full flex-col gap-3 rounded-xl border bg-card p-3 shadow-sm" : "space-y-1"}>
+      {embedded && (m.photo_url
+        ? <img src={m.photo_url} alt="" loading="lazy" className="aspect-[4/3] w-full rounded-lg object-cover" />
+        : <div className="grid aspect-[4/3] place-items-center rounded-lg bg-muted"><Utensils aria-hidden className="h-7 w-7 text-muted-foreground" /></div>)}
+      <div className={embedded ? "flex flex-wrap items-center gap-2" : "flex items-center gap-2"}>
+        <div className={embedded ? "w-full min-w-0 font-medium" : "min-w-0 flex-1"}>
+          <p className={embedded ? "text-sm break-words" : "text-sm truncate"}>{m.name}</p>
+          <p className="text-xs text-muted-foreground">
+            {formatCFA(m.price)}
+            {m.track_stock && ` · ${t("manualOrder.inStock", { count: m.stock_qty ?? 0 })}`}
+          </p>
+        </div>
+        <Button type="button" variant="outline" size="icon" className="h-9 w-9 shrink-0"
+          aria-label={`− ${m.name}`} onClick={() => mudar(m.id, -1)} disabled={!quantidades[m.id]}>
+          <Minus className="h-4 w-4" />
+        </Button>
+        <span className="w-6 text-center text-sm tabular-nums">{quantidades[m.id] ?? 0}</span>
+        <Button type="button" variant="outline" size="icon" className="h-9 w-9 shrink-0"
+          aria-label={`+ ${m.name}`} onClick={() => mudar(m.id, 1)}
+          disabled={m.track_stock && (quantidades[m.id] ?? 0) >= (m.stock_qty ?? 0)}>
+          <Plus className="h-4 w-4" />
+        </Button>
+      </div>
+      {!!quantidades[m.id] && (
+        <label className="flex flex-wrap items-center justify-between gap-2 text-xs">
+          {t("manualOrder.freeUnits", { name: m.name })}
+          <select className="rounded border bg-background p-1" value={ofertas[m.id] ?? 0}
+            onChange={(event) => setOfertas({ ...ofertas, [m.id]: Number(event.target.value) })}>
+            {Array.from({ length: quantidades[m.id] + 1 }, (_, qty) => (
+              <option key={qty} value={qty}>{qty}</option>
+            ))}
+          </select>
+        </label>
+      )}
+    </div>
+  );
+  const groups = [...categories, { id: "", name: t("restaurantPos.uncategorized") }]
+    .map((group) => ({
+      ...group,
+      items: resultados.filter((item) => group.id
+        ? item.category_id === group.id
+        : !categories.some((entry) => entry.id === item.category_id)),
+    })).filter((group) => group.items.length);
+  const content = (
+    <div className={embedded ? "grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px]" : "space-y-4"}>
+      <div className="space-y-2">
+        <Label>{t("manualOrder.items")}</Label>
+        <div className="relative">
+          <Search aria-hidden="true" className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input type="search" className="h-11 pl-9" aria-label={t("manualOrder.searchProducts")}
+            placeholder={t("manualOrder.searchProducts")} value={pesquisa}
+            onChange={(event) => setPesquisa(event.target.value)} />
+        </div>
+        {embedded && <div aria-label={t("restaurantPos.categories")} className="flex flex-wrap gap-2 py-2">
+          {[{ id: "", name: t("restaurantPos.all") }, ...categories].map((entry) => (
+            <Button key={entry.id} type="button" aria-pressed={category === entry.id}
+              variant={category === entry.id ? "default" : "outline"} onClick={() => setCategory(entry.id)}>
+              {entry.name}
+            </Button>
+          ))}
+        </div>}
+        {isPending ? <Loader2 className="h-5 w-5 animate-spin" /> : isError ? (
+          <Button variant="outline" onClick={() => void refetch()}>{t("common.tryAgain")}</Button>
+        ) : resultados.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            {t(disponiveis.length ? "manualOrder.noSearchResults" : "manualOrder.noItems")}
+          </p>
+        ) : embedded ? groups.map((group) => (
+          <section key={group.id} className="space-y-2 pb-4">
+            <h2 className="font-semibold">{group.name}</h2>
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-4">{group.items.map(renderItem)}</div>
+          </section>
+        )) : resultados.map(renderItem)}
+        {embedded && nArtigos > 0 && <div className="sticky bottom-2 z-10 xl:hidden">
+          <Button asChild className="w-full shadow-lg">
+            <a href="#pos-current-order">{t("restaurantPos.current")} · {t("manualOrder.itemCount", { count: nArtigos })}</a>
+          </Button>
+        </div>}
+      </div>
+      <aside id={embedded ? "pos-current-order" : undefined} className={embedded ? "space-y-4 rounded-xl border bg-card p-4 shadow-sm xl:sticky xl:top-4" : "space-y-4"}>
+        {embedded && <>
+          <h2 className="text-lg font-semibold">{t("restaurantPos.current")}</h2>
+          <ul className="divide-y">
+            {disponiveis.filter((item) => quantidades[item.id]).map((item) => (
+              <li key={item.id} className="flex justify-between gap-2 py-2 text-sm">
+                <span>{quantidades[item.id]} × {item.name}
+                  {!!ofertas[item.id] && <span className="block text-xs text-muted-foreground">
+                    {t("restaurantPos.freeUnits", { count: ofertas[item.id] })}
+                  </span>}
+                </span>
+                <span className="shrink-0">{formatCFA(item.price * (quantidades[item.id] - (ofertas[item.id] ?? 0)))}</span>
+              </li>
+            ))}
+          </ul>
+        </>}
+        {!previousOrder && <div className="grid grid-cols-3 gap-2">
+          {([
+            ["comer_no_local", "manualOrder.modeDineIn"],
+            ["para_levar", "manualOrder.modeTakeaway"],
+            ["entrega", "manualOrder.modeDelivery"],
+          ] as const).map(([v, chave]) => (
+            <Button key={v} type="button" variant={modo === v ? "default" : "outline"}
+              className="h-11" onClick={() => { setModo(v); setConta(""); }}>
+              {t(chave)}
+            </Button>
+          ))}
+        </div>}
+
+        <div className="space-y-2">
+          {modo === "comer_no_local" && (
+            <label className="block space-y-1 text-sm">
+              <span>{t("manualOrder.tableNumber")}</span>
+              <Input inputMode="numeric" maxLength={10} value={mesa}
+                disabled={!!previousOrder}
+                onChange={(event) => { setMesa(event.target.value.replace(/\D/g, "")); setConta(""); }} />
+            </label>
+          )}
+          {modo === "comer_no_local" && !mesaInvalida && (
+            previousOrder ? <p className="text-sm">{t("tableAccount.addTo", { number: previousOrder.order_number })}</p> : (
+              <label className="block space-y-1 text-sm">
+                <span>{t("tableAccount.label")}</span>
+                <select className="h-11 w-full rounded-lg border bg-background px-2" value={conta}
+                  onChange={(event) => setConta(event.target.value)}>
+                  <option value="">{t("tableAccount.new")}</option>
+                  {contas.map((pedido) => <option key={pedido.id} value={pedido.id}>
+                    {t("tableAccount.order", { number: pedido.order_number })} · {pedido.customer_name}
+                  </option>)}
+                </select>
+                {contaIndisponivel && <p role="alert">{t("tableAccount.unavailable")}</p>}
+              </label>
+            )
+          )}
+          <Input placeholder={t("manualOrder.customerName")} className="h-11"
+            value={nome} onChange={(e) => setNome(e.target.value)} />
+          <Input placeholder={t("manualOrder.customerPhone")} className="h-11" type="tel" autoComplete="tel"
+            value={telefone} onChange={(e) => setTelefone(e.target.value)} />
+          <p className="text-xs text-muted-foreground">{t("common.internationalContactHint")}</p>
+          {modo === "entrega" && (
+            <>
+              <div className="space-y-1.5 pt-1">
+                <Label>{t("manualOrder.bairro")}</Label>
+                <Select value={bairro} onValueChange={(value) => { setBairro(value); setDestino(null); }}>
+                  <SelectTrigger aria-label={t("manualOrder.bairro")} className="h-11">
+                    <SelectValue placeholder={t("manualOrder.selectBairro")} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {bairros.map((b) => (
+                      <SelectItem key={b} value={b}>{b}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {semFrota && (
+                  <p className="text-xs text-problem">{t("manualOrder.noFleet", { bairro })}</p>
+                )}
+              </div>
+              <Input placeholder={t("manualOrder.address")} className="h-11"
+                value={morada} onChange={(e) => setMorada(e.target.value)} />
+              {!pickupConfigured ? (
+                <div className="space-y-2">
+                  <p className="text-sm text-problem">{t("manualOrder.pickupRequired")}</p>
+                  {onConfigurePickup && <Button type="button" variant="outline" className="w-full" onClick={onConfigurePickup}>
+                    {t("manualOrder.configurePickup")}
+                  </Button>}
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  <p className="text-sm font-medium">{t("manualOrder.destinationPoint")}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {t(destino ? "manualOrder.destinationSelected" : "manualOrder.destinationHint")}
+                  </p>
+                  <Suspense fallback={<div className="h-56 rounded-lg bg-muted animate-pulse" />}>
+                    <DeliveryLocationMap position={destino} onSelect={setDestino} />
+                  </Suspense>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+
+        <div className="space-y-2 border-t pt-3">
+          <p className="text-sm text-muted-foreground">{t("manualOrder.itemCount", { count: nArtigos })}</p>
+          {/* O mesmo componente do acompanhamento: comida + taxa do bairro +
+              total. Sem bairro escolhido ainda não há taxa, e o número a
+              negrito é só a comida — não se chama "total a pagar" ao que
+              ainda vai crescer. */}
+          {modo === "entrega" && <DeliveryQuoteStatus pricing={pricing} />}
+          <OrderTotals
+            total={totalPrevisto}
+            deliveryFee={taxa}
+            consumptionOption={modo}
+            labelTotal={modo === "entrega" && taxa == null ? t("orderTotals.food") : t("manualOrder.totalToPay")}
+          />
+        </div>
+        <p className="text-xs text-muted-foreground -mt-2">
+          {pricing.byRoad ? t("deliveryTariff.manualHint") : t("manualOrder.totalHint")}
+        </p>
+
+        <div className="space-y-2">
+          <Button variant={embedded || modo === "entrega" ? "default" : "outline"}
+            className="w-full h-12" disabled={criar.isPending || nArtigos === 0 || entregaIncompleta || mesaInvalida || contaIndisponivel}
+            onClick={() => criar.mutate()}>
+            {criar.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+            {modo === "entrega" ? t("manualOrder.createAndDispatch") : t("manualOrder.createAsPreparing")}
+          </Button>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          {t("manualOrder.commissionHint")}
+        </p>
+      </aside>
+    </div>
+  );
+  if (embedded) return content;
   return (
     <Dialog open={aberto} onOpenChange={(o) => { setAberto(o); if (!o) limpar(); }}>
       <DialogTrigger asChild>
         <Button className="w-full h-12" variant="outline">
-          <ShoppingBag className="h-4 w-4 mr-2" />
+          <ShoppingBag className="mr-2 h-4 w-4" />
           {t(previousOrder ? "manualOrder.addForCustomer" : "manualOrder.open")}
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{t("manualOrder.title")}</DialogTitle>
-        </DialogHeader>
-
-        <div className="space-y-4">
-          <div className="space-y-2">
-            <Label>{t("manualOrder.items")}</Label>
-            <div className="relative">
-              <Search aria-hidden="true" className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input type="search" className="h-11 pl-9" aria-label={t("manualOrder.searchProducts")}
-                placeholder={t("manualOrder.searchProducts")} value={pesquisa}
-                onChange={(event) => setPesquisa(event.target.value)} />
-            </div>
-            {resultados.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                {t(disponiveis.length ? "manualOrder.noSearchResults" : "manualOrder.noItems")}
-              </p>
-            ) : (
-              resultados.map((m) => (
-                <div key={m.id} className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm truncate">{m.name}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {formatCFA(m.price)}
-                        {m.track_stock && ` · ${t("manualOrder.inStock", { count: m.stock_qty ?? 0 })}`}
-                      </p>
-                    </div>
-                    <Button type="button" variant="outline" size="icon" className="h-9 w-9 shrink-0"
-                      onClick={() => mudar(m.id, -1)} disabled={!quantidades[m.id]}>
-                      <Minus className="h-4 w-4" />
-                    </Button>
-                    <span className="w-6 text-center text-sm tabular-nums">{quantidades[m.id] ?? 0}</span>
-                    <Button type="button" variant="outline" size="icon" className="h-9 w-9 shrink-0"
-                      onClick={() => mudar(m.id, 1)}>
-                      <Plus className="h-4 w-4" />
-                    </Button>
-                  </div>
-                  {!!quantidades[m.id] && (
-                    <label className="flex items-center justify-end gap-2 text-xs">
-                      {t("manualOrder.freeUnits", { name: m.name })}
-                      <select className="rounded border bg-background p-1" value={ofertas[m.id] ?? 0}
-                        onChange={(event) => setOfertas({ ...ofertas, [m.id]: Number(event.target.value) })}>
-                        {Array.from({ length: quantidades[m.id] + 1 }, (_, qty) => (
-                          <option key={qty} value={qty}>{qty}</option>
-                        ))}
-                      </select>
-                    </label>
-                  )}
-                </div>
-              ))
-            )}
-          </div>
-
-          {!previousOrder && <div className="grid grid-cols-3 gap-2">
-            {([
-              ["comer_no_local", "manualOrder.modeDineIn"],
-              ["para_levar", "manualOrder.modeTakeaway"],
-              ["entrega", "manualOrder.modeDelivery"],
-            ] as const).map(([v, chave]) => (
-              <Button key={v} type="button" variant={modo === v ? "default" : "outline"}
-                className="h-11" onClick={() => { setModo(v); setConta(""); }}>
-                {t(chave)}
-              </Button>
-            ))}
-          </div>}
-
-          <div className="space-y-2">
-            {modo === "comer_no_local" && (
-              <label className="block space-y-1 text-sm">
-                <span>{t("manualOrder.tableNumber")}</span>
-                <Input inputMode="numeric" maxLength={10} value={mesa}
-                  disabled={!!previousOrder}
-                  onChange={(event) => { setMesa(event.target.value.replace(/\D/g, "")); setConta(""); }} />
-              </label>
-            )}
-            {modo === "comer_no_local" && !mesaInvalida && (
-              previousOrder ? <p className="text-sm">{t("tableAccount.addTo", { number: previousOrder.order_number })}</p> : (
-                <label className="block space-y-1 text-sm">
-                  <span>{t("tableAccount.label")}</span>
-                  <select className="h-11 w-full rounded-lg border bg-background px-2" value={conta}
-                    onChange={(event) => setConta(event.target.value)}>
-                    <option value="">{t("tableAccount.new")}</option>
-                    {contas.map((pedido) => <option key={pedido.id} value={pedido.id}>
-                      {t("tableAccount.order", { number: pedido.order_number })} · {pedido.customer_name}
-                    </option>)}
-                  </select>
-                  {contaIndisponivel && <p role="alert">{t("tableAccount.unavailable")}</p>}
-                </label>
-              )
-            )}
-            <Input placeholder={t("manualOrder.customerName")} className="h-11"
-              value={nome} onChange={(e) => setNome(e.target.value)} />
-            <Input placeholder={t("manualOrder.customerPhone")} className="h-11" type="tel" autoComplete="tel"
-              value={telefone} onChange={(e) => setTelefone(e.target.value)} />
-            <p className="text-xs text-muted-foreground">{t("common.internationalContactHint")}</p>
-            {modo === "entrega" && (
-              <>
-                <div className="space-y-1.5 pt-1">
-                  <Label>{t("manualOrder.bairro")}</Label>
-                  <Select value={bairro} onValueChange={(value) => { setBairro(value); setDestino(null); }}>
-                    <SelectTrigger aria-label={t("manualOrder.bairro")} className="h-11">
-                      <SelectValue placeholder={t("manualOrder.selectBairro")} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {bairros.map((b) => (
-                        <SelectItem key={b} value={b}>{b}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  {semFrota && (
-                    <p className="text-xs text-problem">{t("manualOrder.noFleet", { bairro })}</p>
-                  )}
-                </div>
-                <Input placeholder={t("manualOrder.address")} className="h-11"
-                  value={morada} onChange={(e) => setMorada(e.target.value)} />
-                {!pickupConfigured ? (
-                  <div className="space-y-2">
-                    <p className="text-sm text-problem">{t("manualOrder.pickupRequired")}</p>
-                    {onConfigurePickup && <Button type="button" variant="outline" className="w-full" onClick={onConfigurePickup}>
-                      {t("manualOrder.configurePickup")}
-                    </Button>}
-                  </div>
-                ) : (
-                  <div className="space-y-1.5">
-                    <p className="text-sm font-medium">{t("manualOrder.destinationPoint")}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {t(destino ? "manualOrder.destinationSelected" : "manualOrder.destinationHint")}
-                    </p>
-                    <Suspense fallback={<div className="h-56 rounded-lg bg-muted animate-pulse" />}>
-                      <DeliveryLocationMap position={destino} onSelect={setDestino} />
-                    </Suspense>
-                  </div>
-                )}
-              </>
-            )}
-          </div>
-
-          <div className="space-y-2 border-t pt-3">
-            <p className="text-sm text-muted-foreground">{t("manualOrder.itemCount", { count: nArtigos })}</p>
-            {/* O mesmo componente do acompanhamento: comida + taxa do bairro +
-                total. Sem bairro escolhido ainda não há taxa, e o número a
-                negrito é só a comida — não se chama "total a pagar" ao que
-                ainda vai crescer. */}
-            {modo === "entrega" && <DeliveryQuoteStatus pricing={pricing} />}
-            <OrderTotals
-              total={totalPrevisto}
-              deliveryFee={taxa}
-              consumptionOption={modo}
-              labelTotal={modo === "entrega" && taxa == null ? t("orderTotals.food") : t("manualOrder.totalToPay")}
-            />
-          </div>
-          <p className="text-xs text-muted-foreground -mt-2">
-            {pricing.byRoad ? t("deliveryTariff.manualHint") : t("manualOrder.totalHint")}
-          </p>
-
-          <div className="space-y-2">
-            <Button variant={modo === "entrega" ? "default" : "outline"}
-              className="w-full h-12" disabled={criar.isPending || nArtigos === 0 || entregaIncompleta || mesaInvalida || contaIndisponivel}
-              onClick={() => criar.mutate()}>
-              {criar.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-              {modo === "entrega" ? t("manualOrder.createAndDispatch") : t("manualOrder.createAsPreparing")}
-            </Button>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            {t("manualOrder.commissionHint")}
-          </p>
-        </div>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
+        <DialogHeader><DialogTitle>{t("manualOrder.title")}</DialogTitle></DialogHeader>
+        {content}
       </DialogContent>
     </Dialog>
   );

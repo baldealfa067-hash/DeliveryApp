@@ -17,6 +17,7 @@ export function RestaurantTeam({ businessId }: { businessId: string }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const [editingEmail, setEditingEmail] = useState<string | null>(null);
+  const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [pin, setPin] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
@@ -33,7 +34,7 @@ export function RestaurantTeam({ businessId }: { businessId: string }) {
     mutationFn: async ({ email, access }: { email?: string; access: string[] }) => {
       if (!email) {
         const { error } = await supabase.functions.invoke("restaurant-create-staff", {
-          body: { businessId, phone: normalizePhone(phone), pin, permissions: access },
+          body: { businessId, phone: normalizePhone(phone), pin, permissions: access, name: name.trim() },
         });
         if (error) {
           const response = error.context instanceof Response ? await error.context.json().catch(() => null) : null;
@@ -41,14 +42,15 @@ export function RestaurantTeam({ businessId }: { businessId: string }) {
         }
         return;
       }
-      const { error } = await supabase.rpc("set_restaurant_team_access", {
-        p_business_id: businessId, p_email: email.trim(), p_permissions: access,
+      const { error } = await supabase.rpc("update_restaurant_team_member", {
+        p_business_id: businessId, p_email: email.trim(), p_permissions: access, p_name: access.length ? name.trim() : "",
       });
       if (error) throw error;
     },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey });
       setEditingEmail(null);
+      setName("");
       setPhone("");
       setPin("");
       setSelected([]);
@@ -64,14 +66,18 @@ export function RestaurantTeam({ businessId }: { businessId: string }) {
       <Link className="text-sm underline" to="/login?mode=equipa">{t("restaurantTeam.login")}</Link>
       <form className="space-y-3" onSubmit={(event) => {
         event.preventDefault();
-        if (!selected.length || save.isPending) return;
+        if (!name.trim() || !selected.length || save.isPending) return;
         if (!editingEmail && (!isValidPhone(phone) || !isRestaurantStaffPin(pin))) return;
         save.mutate({ email: editingEmail ?? undefined, access: selected });
       }}>
+        <label className="block space-y-1 text-sm">
+          <span>{t("restaurantPos.employeeName")}</span>
+          <Input required maxLength={100} value={name} onChange={(event) => setName(event.target.value)} />
+        </label>
         {editingEmail ? (
           <div className="flex items-center justify-between gap-2 text-sm">
             <span>{restaurantStaffPhone(editingEmail) ?? editingEmail}</span>
-            <Button variant="ghost" type="button" onClick={() => { setEditingEmail(null); setSelected([]); }}>{t("common.cancel")}</Button>
+            <Button variant="ghost" type="button" onClick={() => { setEditingEmail(null); setName(""); setSelected([]); }}>{t("common.cancel")}</Button>
           </div>
         ) : (
           <>
@@ -81,6 +87,18 @@ export function RestaurantTeam({ businessId }: { businessId: string }) {
               value={pin} onChange={(event) => setPin(event.target.value.replace(/\D/g, "").slice(0, RESTAURANT_STAFF_PIN_LENGTH))} />
           </>
         )}
+        <label className="block space-y-1 text-sm">
+          <span>{t("restaurantPos.role")}</span>
+          <select className="block h-10 w-full rounded-md border bg-background px-2"
+            value={selected.length === 1 && selected.includes("orders") ? "cashier" :
+              selected.length === 2 && selected.includes("orders") && selected.includes("finance") ? "manager" : "custom"}
+            onChange={(event) => setSelected(event.target.value === "cashier" ? ["orders"] :
+              event.target.value === "manager" ? ["orders", "finance"] : [])}>
+            <option value="custom">{t("restaurantPos.custom")}</option>
+            <option value="cashier">{t("cashier.tab")}</option>
+            <option value="manager">{t("restaurantPos.manager")}</option>
+          </select>
+        </label>
         <div className="flex flex-wrap gap-3">
           {permissions.map((permission) => (
             <label key={permission} className="flex items-center gap-2 text-sm">
@@ -91,7 +109,7 @@ export function RestaurantTeam({ businessId }: { businessId: string }) {
             </label>
           ))}
         </div>
-        <Button disabled={!selected.length || save.isPending || (!editingEmail && (!isValidPhone(phone) || !isRestaurantStaffPin(pin)))}>
+        <Button disabled={!name.trim() || !selected.length || save.isPending || (!editingEmail && (!isValidPhone(phone) || !isRestaurantStaffPin(pin)))}>
           {t(editingEmail ? "restaurantTeam.save" : "restaurantTeam.create")}
         </Button>
       </form>
@@ -99,12 +117,14 @@ export function RestaurantTeam({ businessId }: { businessId: string }) {
       {team.data?.map((member) => (
         <div key={member.user_id} className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
           <div className="min-w-0 break-all">
-            <p className="text-sm font-medium">{restaurantStaffPhone(member.email) ?? member.email}</p>
+            <p className="text-sm font-medium">{member.display_name || restaurantStaffPhone(member.email) || member.email}</p>
+            {member.display_name && <p className="text-xs text-muted-foreground">{restaurantStaffPhone(member.email) ?? member.email}</p>}
             <p className="text-xs text-muted-foreground">{member.permissions.length ? member.permissions.map((permission) => t(`restaurantTeam.${permission}`)).join(" · ") : t("restaurantTeam.inactive")}</p>
           </div>
           <div className="flex gap-2">
             <Button variant="outline" size="sm" onClick={() => {
               setEditingEmail(member.email);
+              setName(member.display_name ?? "");
               setSelected(member.permissions);
             }}>{t("restaurantTeam.edit")}</Button>
             {!!member.permissions.length && <Button variant="ghost" size="sm" disabled={save.isPending}

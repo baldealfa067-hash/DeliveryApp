@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import { RestaurantPosSales } from "@/components/RestaurantPosSales";
 import { RestaurantCashierHistory } from "@/components/RestaurantCashierQueue";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,7 +12,7 @@ import type { Database } from "@/integrations/supabase/types";
 
 type CashierDay = Database["public"]["Functions"]["get_restaurant_cashier_day"]["Returns"][number];
 
-const todayInBissau = () => new Intl.DateTimeFormat("sv-SE", {
+export const todayInBissau = () => new Intl.DateTimeFormat("sv-SE", {
   timeZone: "Africa/Bissau", year: "numeric", month: "2-digit", day: "2-digit",
 }).format(new Date(Date.now() - 8 * 60 * 60 * 1000));
 
@@ -43,18 +44,23 @@ export function RestaurantCashier({ businessId, userId, businessName }: { busine
   });
 
   return (
-    <section className="space-y-3 rounded-lg border bg-card p-4">
-      <h2 className="font-semibold">{t("cashier.daily")}</h2>
-      <p className="text-sm text-muted-foreground">{t("cashier.myPayments")}</p>
-      <p className="text-xs text-muted-foreground">{t("cashier.businessDay")}</p>
-      <label className="block space-y-1 text-sm">
-        <span>{t("cashier.day")}</span>
-        <Input type="date" max={businessDay} value={day} onChange={(event) => setSelectedDay(event.target.value === businessDay ? null : event.target.value)} />
-      </label>
-      {report.isError && <p role="alert" className="text-sm">{t("cashier.loadFailed")}</p>}
-      {report.data && <CountForm key={`${userId}-${day}`} businessId={businessId} day={day} summary={report.data} />}
-      {day && <RestaurantCashierHistory businessId={businessId} businessName={businessName} day={day} userId={userId} />}
-    </section>
+    <div className="space-y-4">
+      <section className="space-y-3 rounded-lg border bg-card p-4">
+        <h2 className="font-semibold">{t("cashier.daily")}</h2>
+        <p className="text-sm text-muted-foreground">{t("cashier.myPayments")}</p>
+        <p className="text-xs text-muted-foreground">{t("cashier.businessDay")}</p>
+        <label className="block space-y-1 text-sm">
+          <span>{t("cashier.day")}</span>
+          <Input type="date" max={businessDay} value={day} onChange={(event) => setSelectedDay(event.target.value === businessDay ? null : event.target.value)} />
+        </label>
+        {report.isError && <p role="alert" className="text-sm">{t("cashier.loadFailed")}</p>}
+        {report.data && <CountForm key={`${userId}-${day}`} businessId={businessId} day={day} summary={report.data} />}
+        {day && <RestaurantCashierHistory businessId={businessId} businessName={businessName} day={day} userId={userId} />}
+      </section>
+      {day && <RestaurantPosSales businessId={businessId} userId={userId} businessDay={businessDay} day={day} />}
+      <RestaurantPosSales businessId={businessId} userId={userId} businessDay={businessDay}
+        onDay={(value) => setSelectedDay(value === businessDay ? null : value)} />
+    </div>
   );
 }
 

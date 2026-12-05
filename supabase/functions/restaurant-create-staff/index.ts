@@ -18,10 +18,11 @@ Deno.serve(async (request) => {
   if (!authorization?.startsWith("Bearer ")) return json({ error: "unauthorized" }, 401);
 
   try {
-    const { businessId, phone, pin, permissions } = (await request.json().catch(() => null)) ?? {};
+    const { businessId, phone, pin, permissions, name } = (await request.json().catch(() => null)) ?? {};
     if (typeof businessId !== "string" || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(businessId)
       || typeof phone !== "string" || !/^[1-9][0-9]{6,8}$/.test(phone)
       || typeof pin !== "string" || !/^\d{6}$/.test(pin)
+      || (name != null && (typeof name !== "string" || !name.trim() || name.trim().length > 100))
       || !Array.isArray(permissions) || !permissions.length || permissions.length > 3
       || permissions.some((permission) => !["orders", "finance", "commission"].includes(permission))) {
       return json({ error: "invalid_staff" }, 400);
@@ -38,7 +39,9 @@ Deno.serve(async (request) => {
 
     const create = await fetch(`${url}/auth/v1/admin/users`, {
       method: "POST", headers: serviceHeaders,
-      body: JSON.stringify({ email: `r${phone}@deliveryapp.gw`, password: `DgStaff1!${phone}:${pin}`, email_confirm: true }),
+      body: JSON.stringify({ email: `r${phone}@deliveryapp.gw`, password: `DgStaff1!${phone}:${pin}`, email_confirm: true,
+        ...(typeof name === "string" ? { user_metadata: { full_name: name.trim() } } : {}),
+      }),
     });
     if (!create.ok) {
       const failure = await create.json().catch(() => null);

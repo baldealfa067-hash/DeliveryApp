@@ -18,15 +18,19 @@ import { ManualOrderDialog } from "./ManualOrderDialog";
 const rpc = vi.fn();
 const configurePickup = vi.fn();
 const menu = [
-  { id: "m1", name: "Caldo de Mancarra", price: 3500, is_orderable: true, track_stock: false, stock_qty: null },
-  { id: "m2", name: "Água", price: 500, is_orderable: true, track_stock: false, stock_qty: null },
+  { id: "m1", name: "Caldo de Mancarra", price: 3500, category_id: "food", is_orderable: true, track_stock: false, stock_qty: null },
+  { id: "m2", name: "Água", price: 500, category_id: "drinks", is_orderable: true, track_stock: false, stock_qty: null },
 ];
 
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     rpc: (...a: unknown[]) => rpc(...a),
-    from: () => ({
-      select: () => ({ eq: () => ({ order: async () => ({ data: menu, error: null }) }) }),
+    from: (table: string) => ({
+      select: () => ({ eq: () => ({
+        order: table === "menu_categories"
+          ? () => ({ order: async () => ({ data: [{ id: "food", name: "Pratos" }, { id: "drinks", name: "Bebidas" }], error: null }) })
+          : async () => ({ data: menu, error: null }),
+      }) }),
     }),
   },
 }));
@@ -83,6 +87,26 @@ describe("ManualOrderDialog — bairro da lista", () => {
     await i18n.changeLanguage("pt");
     rpc.mockReset();
     rpc.mockImplementation(async (name) => ({ data: name === "get_business_orders" ? [] : "novo-id", error: null }));
+  });
+
+  it("lança um pedido no catálogo sem perder as quantidades ao mudar de categoria", async () => {
+    render(<QueryClientProvider client={new QueryClient()}>
+      <ManualOrderDialog businessId="b1" pickupConfigured embedded />
+    </QueryClientProvider>);
+    fireEvent.click(await screen.findByRole("button", { name: "Bebidas" }));
+    expect(screen.queryByText("Caldo de Mancarra")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "+ Água" }));
+    fireEvent.click(screen.getByRole("button", { name: "Pratos" }));
+    fireEvent.click(screen.getByRole("button", { name: "+ Caldo de Mancarra" }));
+    expect(screen.getByText("1 × Água")).toBeVisible();
+    fireEvent.change(screen.getByLabelText("Número da mesa"), { target: { value: "1" } });
+    fireEvent.click(screen.getByRole("button", { name: /preparação/i }));
+    await waitFor(() => expect(rpc).toHaveBeenCalledWith("create_manual_order", expect.objectContaining({
+      p_items: [
+        { menu_item_id: "m2", qty: 1, complimentary: false },
+        { menu_item_id: "m1", qty: 1, complimentary: false },
+      ],
+    })));
   });
 
   it("pesquisa sem acentos e mantém os artigos selecionados ao filtrar", async () => {

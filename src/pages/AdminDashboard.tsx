@@ -356,9 +356,14 @@ const AdminDashboard = () => {
   }, [platformSettings, commSettingsLoaded]);
 
   const savePlatformSettings = async () => {
+    const rate = editCommRate.trim();
+    if (!/^\d{1,3}(\.\d{1,6})?$/.test(rate) || Number(rate) > 100) {
+      toast.error(t("restaurantPos.invalidRate"));
+      return;
+    }
     try {
       await Promise.all([
-        updatePlatformSetting.mutateAsync({ key: "commission_rate", value: editCommRate }),
+        updatePlatformSetting.mutateAsync({ key: "commission_rate", value: rate }),
         updatePlatformSetting.mutateAsync({ key: "platform_merchant_code", value: editPlatformCode }),
         updatePlatformSetting.mutateAsync({ key: "platform_payment_number", value: editPlatformNumber }),
       ]);
