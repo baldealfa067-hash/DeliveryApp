@@ -86,7 +86,9 @@ describe("ManualOrderDialog — bairro da lista", () => {
   beforeEach(async () => {
     await i18n.changeLanguage("pt");
     rpc.mockReset();
-    rpc.mockImplementation(async (name) => ({ data: name === "get_business_orders" ? [] : "novo-id", error: null }));
+    rpc.mockImplementation(async (name) => ({ data: name === "get_business_orders" ? []
+      : name === "get_restaurant_tables" ? [{ table_number: 1, occupied: false }, { table_number: 5, occupied: false }]
+      : "novo-id", error: null }));
   });
 
   it("lança um pedido no catálogo sem perder as quantidades ao mudar de categoria", async () => {
@@ -103,7 +105,7 @@ describe("ManualOrderDialog — bairro da lista", () => {
     fireEvent.click(increase);
     fireEvent.click(increase);
     fireEvent.click(screen.getByRole("button", { name: "Diminuir Água no pedido" }));
-    fireEvent.change(screen.getByLabelText("Número da mesa"), { target: { value: "1" } });
+    fireEvent.change(await screen.findByRole("combobox", { name: "Número da mesa" }), { target: { value: "1" } });
     fireEvent.click(screen.getByRole("button", { name: "Lançar pedido" }));
     await waitFor(() => expect(rpc).toHaveBeenCalledWith("create_manual_order", expect.objectContaining({
       p_items: [
@@ -127,7 +129,7 @@ describe("ManualOrderDialog — bairro da lista", () => {
 
     fireEvent.change(search, { target: { value: "sem resultado" } });
     expect(dialog.getByText("Nenhum produto encontrado.")).toBeVisible();
-    fireEvent.change(dialog.getByLabelText("Número da mesa"), { target: { value: "1" } });
+    fireEvent.change(await dialog.findByRole("combobox", { name: "Número da mesa" }), { target: { value: "1" } });
     fireEvent.click(dialog.getByRole("button", { name: "Lançar pedido" }));
     await waitFor(() => expect(rpc).toHaveBeenCalledWith("create_manual_order", expect.objectContaining({
       p_items: [{ menu_item_id: "m2", qty: 1, complimentary: false }],
@@ -144,7 +146,7 @@ describe("ManualOrderDialog — bairro da lista", () => {
     fireEvent.click(add);
     const launch = d.getByRole("button", { name: "Lançar pedido" });
     expect(launch).toBeDisabled();
-    fireEvent.change(d.getByLabelText("Número da mesa"), { target: { value: "5" } });
+    fireEvent.change(await d.findByRole("combobox", { name: "Número da mesa" }), { target: { value: "5" } });
     fireEvent.click(d.getByRole("button", { name: "Aplicar oferta" }));
     const confirmOffer = d.getByRole("button", { name: "Confirmar" });
     expect(confirmOffer).toBeDisabled();
@@ -158,6 +160,21 @@ describe("ManualOrderDialog — bairro da lista", () => {
         expect.objectContaining({ qty: 1, complimentary: true, offer_reason: "Oferta da casa" }),
       ],
     })));
+  });
+
+  it("aceita lançar sem mesa quando o caixa escolhe a espera", async () => {
+    desenhar(true);
+    fireEvent.click(screen.getByRole("button", { name: /Lançar pedido manual/ }));
+    const dialog = within(await screen.findByRole("dialog"));
+    fireEvent.click(await dialog.findByRole("button", { name: "+ Água" }));
+    await dialog.findByRole("option", { name: "Mesa 5 · Livre" });
+    fireEvent.change(dialog.getByRole("combobox", { name: "Número da mesa" }), { target: { value: "waiting" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Lançar pedido" }));
+    await waitFor(() => {
+      const request = rpc.mock.calls.find(([method]) => method === "create_manual_order")?.[1];
+      expect(request).toMatchObject({ p_consumption_option: "comer_no_local" });
+      expect(request).not.toHaveProperty("p_table_number");
+    });
   });
 
   it("não tem campo de texto para o bairro: é uma lista", async () => {
@@ -199,9 +216,8 @@ describe("ManualOrderDialog — bairro da lista", () => {
     expect(despachar(d)).not.toBeDisabled();
 
     fireEvent.click(despachar(d));
-    await waitFor(() => expect(rpc).toHaveBeenCalled());
-    const [nome, args] = rpc.mock.calls[0];
-    expect(nome).toBe("create_manual_order");
+    await waitFor(() => expect(rpc).toHaveBeenCalledWith("create_manual_order", expect.any(Object)));
+    const args = rpc.mock.calls.find(([method]) => method === "create_manual_order")?.[1];
     expect(args).toMatchObject({ p_consumption_option: "entrega", p_bairro: "Bairro Militar", p_concluir: false, p_customer_lat: 11.86, p_customer_lng: -15.59 });
     // o preço nunca sai do ecrã: quem o resolve é o servidor
     expect(args).not.toHaveProperty("p_delivery_fee");

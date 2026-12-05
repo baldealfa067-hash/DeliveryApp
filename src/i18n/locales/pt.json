@@ -1,4 +1,19 @@
 {
+  "restaurantTables": {
+    "title": "Mesas",
+    "add": "Adicionar mesa",
+    "duplicate": "Já existe uma mesa com esse número.",
+    "empty": "Ainda não há mesas configuradas.",
+    "free": "Livre",
+    "occupied": "Ocupada",
+    "choose": "Escolher mesa",
+    "waiting": "Em espera · sem mesa",
+    "occupiedHint": "Mesa ocupada. Escolhe outra mesa ou adiciona à conta aberta.",
+    "chooseAccount": "Selecionar conta aberta",
+    "details": "Ver detalhes",
+    "selectOrder": "Seleciona um pedido para ver os detalhes.",
+    "search": "Pesquisar por pedido, cliente ou mesa"
+  },
   "restaurantPos": {
     "applyOffer": "Aplicar oferta",
     "editOffer": "Editar oferta",

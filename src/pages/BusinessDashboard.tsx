@@ -1,3 +1,4 @@
+import { RestaurantTables } from "@/components/RestaurantTables";
 import { RestaurantOfferHistory } from "@/components/RestaurantOfferHistory";
 import { RestaurantCashierQueue } from "@/components/RestaurantCashierQueue";
 import { RestaurantPosSales } from "@/components/RestaurantPosSales";
@@ -19,6 +20,7 @@ import {
   Utensils,
   Users,
   Gift,
+  Grid2X2,
   ShoppingCart,
   ShieldCheck,
   ShieldAlert,
@@ -83,6 +85,7 @@ const BusinessDashboard = () => {
     ["conta", DollarSign, "businessDashboard.accountTab", financeAccess],
     ["comissoes", DollarSign, "restaurantTeam.commission", commissionAccess],
     ["equipa", Users, "restaurantTeam.title", owner],
+    ["mesas", Grid2X2, "restaurantTables.title", owner],
     ["ofertas", Gift, "restaurantPos.offerHistory", owner],
     ["perfil", Store, "businessDashboard.profileTab", owner],
   ] as const;
@@ -582,6 +585,9 @@ const BusinessDashboard = () => {
               <BusinessCashSettlements businessId={profile.id} />
             </TabsContent>}
 
+            {owner && <TabsContent value="mesas" className="mt-0 min-w-0">
+              <RestaurantTables businessId={profile.id} />
+            </TabsContent>}
             {owner && user && <TabsContent value="ofertas" className="mt-0 min-w-0">
               <RestaurantOfferHistory businessId={profile.id} userId={user.id} />
             </TabsContent>}

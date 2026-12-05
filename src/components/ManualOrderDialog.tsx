@@ -1,3 +1,4 @@
+import { useRestaurantTables } from "@/components/RestaurantTables";
 import { DeliveryQuoteStatus } from "@/components/DeliveryQuoteStatus";
 import { deliveryQuoteExpired } from "@/hooks/useDeliveryTariff";
 import { lazy, Suspense, useMemo, useState } from "react";
@@ -79,12 +80,16 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
   const [conta, setConta] = useState("");
   const [mesa, setMesa] = useState(previousOrder?.table_number?.toString() ?? "");
   const [modo, setModo] = useState<"comer_no_local" | "para_levar" | "entrega">("comer_no_local");
+  const tables = useRestaurantTables(visible && modo === "comer_no_local" && !previousOrder ? businessId : null);
   const numeroMesa = Number(mesa);
-  const mesaInvalida = modo === "comer_no_local" &&
-    (!/^\d+$/.test(mesa) || numeroMesa < 1 || numeroMesa > 2147483647);
-  const { data: pedidos = [] } = useBusinessOrders(visible && !previousOrder && modo === "comer_no_local" && !mesaInvalida ? businessId : null);
+  const waiting = mesa === "waiting";
+  const pickedTable = tables.data?.find((entry) => entry.table_number === numeroMesa);
+  const { data: pedidos = [] } = useBusinessOrders(visible && !previousOrder && modo === "comer_no_local" && !!pickedTable?.occupied ? businessId : null);
   const contas = openTableAccounts(pedidos, numeroMesa);
-  const contaIndisponivel = !previousOrder && modo === "comer_no_local" && !!conta && !contas.some((pedido) => pedido.id === conta);
+  const mesaInvalida = modo === "comer_no_local"
+    && (previousOrder ? !previousOrder.table_number : !waiting && !pickedTable);
+  const contaIndisponivel = modo === "comer_no_local" && !previousOrder
+    && ((!waiting && !!pickedTable?.occupied && !conta) || (!!conta && !contas.some((pedido) => pedido.id === conta)));
   const [bairro, setBairro] = useState("");
   const [morada, setMorada] = useState("");
   const [destino, setDestino] = useState<GeoPosition | null>(null);
@@ -167,7 +172,7 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
         p_bairro: modo === "entrega" ? bairro || null : null,
         p_address: modo === "entrega" ? morada || null : null,
         p_concluir: false,
-        ...(modo === "comer_no_local" ? { p_table_number: numeroMesa } : {}),
+        ...(modo === "comer_no_local" && !waiting ? { p_table_number: numeroMesa } : {}),
         ...(modo === "comer_no_local" && (previousOrder || conta) ? { p_account_order_id: previousOrder?.id ?? conta } : {}),
         ...(modo === "entrega" && precoEntrega?.quoteId ? { p_delivery_quote_id: precoEntrega.quoteId } : {}),
         p_customer_lat: modo === "entrega" ? destino?.lat ?? null : null,
@@ -181,13 +186,17 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
       onCreated?.({ id, payNow });
       void qc.invalidateQueries({ queryKey: ["delivery-price"] });
       void qc.invalidateQueries({ queryKey: ["business-orders", businessId] });
+      void qc.invalidateQueries({ queryKey: ["restaurant-tables", businessId] });
       qc.invalidateQueries({ queryKey: ["orders"] });
       qc.invalidateQueries({ queryKey: ["business"] });
       toast.success(t("manualOrder.created"));
       limpar();
       setAberto(false);
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => {
+      void qc.invalidateQueries({ queryKey: ["restaurant-tables", businessId] });
+      toast.error(e.message);
+    },
   });
 
   const mudar = (id: string, delta: number) => {
@@ -290,29 +299,36 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
         </div>}
 
         <div className="space-y-2">
-          {modo === "comer_no_local" && (
-            <label className="block space-y-1 text-sm">
-              <span>{t("manualOrder.tableNumber")}</span>
-              <Input inputMode="numeric" maxLength={10} value={mesa}
-                disabled={!!previousOrder}
-                onChange={(event) => { setMesa(event.target.value.replace(/\D/g, "")); setConta(""); }} />
-            </label>
-          )}
-          {modo === "comer_no_local" && !mesaInvalida && (
-            previousOrder ? <p className="text-sm">{t("tableAccount.addTo", { number: previousOrder.order_number })}</p> : (
+          {modo === "comer_no_local" && (previousOrder ? (
+            <p className="text-sm">{t("tableAccount.addTo", { number: previousOrder.order_number })}</p>
+          ) : (
+            <>
               <label className="block space-y-1 text-sm">
-                <span>{t("tableAccount.label")}</span>
+                <span>{t("manualOrder.tableNumber")}</span>
+                <select className="h-11 w-full rounded-lg border bg-background px-2" value={mesa}
+                  disabled={tables.isPending || tables.isError}
+                  onChange={(event) => { setMesa(event.target.value); setConta(""); }}>
+                  <option value="">{t("restaurantTables.choose")}</option>
+                  {tables.data?.map((entry) => <option key={entry.table_number} value={entry.table_number}>
+                    {t("manualOrder.table", { number: entry.table_number })} · {t(entry.occupied ? "restaurantTables.occupied" : "restaurantTables.free")}
+                  </option>)}
+                  <option value="waiting">{t("restaurantTables.waiting")}</option>
+                </select>
+              </label>
+              {tables.isError && <Button variant="outline" onClick={() => void tables.refetch()}>{t("common.tryAgain")}</Button>}
+              {tables.data?.length === 0 && <p className="text-sm text-muted-foreground">{t("restaurantTables.empty")}</p>}
+              {pickedTable?.occupied && <label className="block space-y-1 text-sm">
+                <span>{t("restaurantTables.occupiedHint")}</span>
                 <select className="h-11 w-full rounded-lg border bg-background px-2" value={conta}
                   onChange={(event) => setConta(event.target.value)}>
-                  <option value="">{t("tableAccount.new")}</option>
+                  <option value="">{t("restaurantTables.chooseAccount")}</option>
                   {contas.map((pedido) => <option key={pedido.id} value={pedido.id}>
                     {t("tableAccount.order", { number: pedido.order_number })} · {pedido.customer_name}
                   </option>)}
                 </select>
-                {contaIndisponivel && <p role="alert">{t("tableAccount.unavailable")}</p>}
-              </label>
-            )
-          )}
+              </label>}
+            </>
+          ))}
           <Input placeholder={t("manualOrder.customerName")} className="h-11"
             value={nome} onChange={(e) => setNome(e.target.value)} />
           <Input placeholder={t("manualOrder.customerPhone")} className="h-11" type="tel" autoComplete="tel"
@@ -386,7 +402,7 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
             {modo === "entrega" ? t("manualOrder.createAndDispatch") : t("restaurantPos.placeOrder")}
           </Button>
           {onCreated && modo !== "entrega" && <Button variant="outline" className="h-12 w-full"
-            disabled={criar.isPending || nArtigos === 0 || mesaInvalida || contaIndisponivel}
+            disabled={criar.isPending || nArtigos === 0 || mesaInvalida || contaIndisponivel || (modo === "comer_no_local" && waiting)}
             onClick={() => criar.mutate(true)}>{t("restaurantPos.placeAndPay")}</Button>}
         </div>
         <p className="text-xs text-muted-foreground">

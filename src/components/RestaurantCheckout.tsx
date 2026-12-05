@@ -95,6 +95,7 @@ export function RestaurantCheckout({ order, orders, onOpenOrder, focusPayment }:
         qc.invalidateQueries({ queryKey: ["business-orders", order.business_id] }),
         qc.invalidateQueries({ queryKey: ["restaurant-cashier", order.business_id] }),
         qc.invalidateQueries({ queryKey: ["restaurant-pos-sales", order.business_id] }),
+        qc.invalidateQueries({ queryKey: ["restaurant-tables", order.business_id] }),
         qc.invalidateQueries({ queryKey: ["restaurant-cashier-queue", order.business_id] }),
         qc.invalidateQueries({ queryKey: ["restaurant-cashier-history", order.business_id] }),
         qc.invalidateQueries({ queryKey: ["business-sales-stats", order.business_id] }),

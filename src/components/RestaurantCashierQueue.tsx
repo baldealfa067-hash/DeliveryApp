@@ -164,7 +164,7 @@ function ChargeDialog({ businessId, orders, onClose, onPaid }: {
       return data as Receipt;
     },
     onSuccess: (receipt) => {
-      for (const key of ["restaurant-cashier-queue", "restaurant-cashier-history", "restaurant-cashier", "restaurant-pos-sales", "business-orders", "business-sales-stats", "business-daily-sales"]) {
+      for (const key of ["restaurant-cashier-queue", "restaurant-cashier-history", "restaurant-cashier", "restaurant-tables", "restaurant-pos-sales", "business-orders", "business-sales-stats", "business-daily-sales"]) {
         void qc.invalidateQueries({ queryKey: [key, businessId] });
       }
       onPaid(receipt);

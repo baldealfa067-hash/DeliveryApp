@@ -1,3 +1,5 @@
+import { useRestaurantTables } from "@/components/RestaurantTables";
+import { searchKey } from "@/lib/searchKey";
 import { CancelReadyOrder } from "@/components/CancelReadyOrder";
 import { RestaurantCheckout, usesRestaurantCheckout } from "@/components/RestaurantCheckout";
 import { RestaurantOrderOffers } from "@/components/RestaurantOrderOffers";
@@ -174,6 +176,16 @@ const OrderManagement = ({ businessId, canCancel, newOrder, onNewOrderOpened, sh
   const updateStatus = useUpdateOrderStatus();
   const validatePayment = useValidateOrderPayment();
   const reoffer = useReofferDelivery();
+  const [wide, setWide] = useState(false);
+  const [search, setSearch] = useState("");
+  useEffect(() => {
+    const query = window.matchMedia?.("(min-width: 1280px)");
+    if (!query) return;
+    const sync = () => setWide(query.matches);
+    sync();
+    query.addEventListener("change", sync);
+    return () => query.removeEventListener("change", sync);
+  }, []);
   const [origin, setOrigin] = useState("all");
   const [activeTab, setActiveTab] = useState("active");
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
@@ -189,7 +201,9 @@ const OrderManagement = ({ businessId, canCancel, newOrder, onNewOrderOpened, sh
 
   const ordersFor = (view: string) => allOrders.filter((order) =>
     (origin === "all" || (order.source === "manual" ? "manual" : "online") === origin)
-    && (view === "history") === HISTORY_STATUSES.includes(order.status),
+    && (view === "history") === HISTORY_STATUSES.includes(order.status)
+    && searchKey(`#${order.order_number} ${order.customer_name ?? ""} ${order.table_number ? t("manualOrder.table", { number: order.table_number }) : ""}`)
+      .includes(searchKey(search)),
   );
 
   const [focusPayment, setFocusPayment] = useState(false);
@@ -293,130 +307,152 @@ const OrderManagement = ({ businessId, canCancel, newOrder, onNewOrderOpened, sh
     return { avancar, agir, podeReoferecer, reoferecer, requiresDriverProof };
   };
 
+  const closeDetails = () => {
+    setDetailOpen(false);
+    setEditingPrepTime(false);
+  };
+  const orderDetails = selected && (
+    <>
+      {wide ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-lg font-semibold">#{selected.order_number} · {t("restaurantTables.details")}</h2>
+          <Button type="button" variant="ghost" size="sm" onClick={closeDetails}>{t("common.close")}</Button>
+          <OrderProgress order={selected} />
+          <p className="text-sm text-muted-foreground">{new Date(selected.created_at).toLocaleString()}</p>
+        </div>
+      ) : (
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2 text-title">#{selected.order_number}<OrderProgress order={selected} /></DialogTitle>
+          <DialogDescription>{new Date(selected.created_at).toLocaleString()}</DialogDescription>
+        </DialogHeader>
+      )}
+
+      {canCancel && selected.status !== "cancelado" && (
+        <div>
+          <CancelReadyOrder key={selected.id} orderId={selected.id} orderNumber={selected.order_number}
+            ownerCancellation mayBePaid={selected.total > 0
+              && (selected.payment_status === "validado" || ["concluido", "entregue"].includes(selected.status))} />
+        </div>
+      )}
+      {selected.source === "manual" && selected.consumption_option === "comer_no_local" &&
+        !selected.table_number && selected.payment_status === "pendente" &&
+        <p className="text-sm font-medium text-primary">{t("restaurantTables.waiting")}</p>}
+      {detailFor(selected)}
+      <RestaurantOrderOffers key={`offers-${selected.id}`} order={selected} />
+      <OrderPrintActions key={JSON.stringify([selected.id, selected.items])} order={selected} hideReceipt={usesRestaurantCheckout(selected)} />
+      {usesRestaurantCheckout(selected) && (
+        <RestaurantCheckout key={selected.id} order={selected} orders={allOrders} onOpenOrder={openOrder} focusPayment={focusPayment} />
+      )}
+      {selected.source === "manual" && selected.consumption_option === "comer_no_local"
+        && ["novo", "confirmado", "em_preparacao", "na_cozinha", "pronto"].includes(selected.status)
+        && selected.payment_status === "pendente" && (
+          <div className="space-y-2">
+            <MoveOrderTable key={selected.id} order={selected} />
+            {selected.table_number && (
+              <ManualOrderDialog key={`add-${selected.id}-${selected.table_number}`}
+                businessId={businessId} pickupConfigured={false} previousOrder={selected} />
+            )}
+          </div>
+        )}
+
+      {!usesRestaurantCheckout(selected) && <DialogFooter className="sm:flex-col sm:space-x-0">
+        {editingPrepTime ? <form className="w-full space-y-2" onSubmit={(event) => { event.preventDefault(); void confirmPrepTime(); }}>
+          <Label htmlFor="prep-time">{t("orderManagement.prepTimeMinutes")}</Label>
+          <Input id="prep-time" type="number" min="5" max="180" placeholder="30"
+            value={prepTimeInput} onChange={(event) => setPrepTimeInput(event.target.value)} />
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" onClick={() => setEditingPrepTime(false)}>{t("common.cancel")}</Button>
+            <Button type="submit" disabled={updateStatus.isPending}><Timer className="mr-2 h-4 w-4" />{t("common.confirm")}</Button>
+          </div>
+        </form> : <OrderActions
+          {...statusActions(selected)}
+          pending={updateStatus.isPending}
+          reofferPending={reoffer.isPending}
+        />}
+      </DialogFooter>}
+    </>
+  );
+
   return (
     <div>
-      {showSourceFilter && <div className="mb-3 flex flex-wrap gap-2">
-        {["all", "online", "manual"].map((value) => (
-          <Button key={value} aria-pressed={origin === value} variant={origin === value ? "default" : "outline"}
-            onClick={() => setOrigin(value)}>{t(`restaurantPos.${value}`)}</Button>
-        ))}
-      </div>}
-      <Tabs
-        value={activeTab}
-        onValueChange={(v) => {
-          setActiveTab(v);
-          setSelectedOrder(null);
-        }}
-      >
-        <TabsList className="grid w-full grid-cols-2">
-          {["active", "history"].map((view) => (
-            <TabsTrigger key={view} value={view}>{t(`restaurantPos.${view}`)} · {ordersFor(view).length}</TabsTrigger>
-          ))}
-        </TabsList>
-        {["active", "history"].map((view) => {
-          const groups = new Map<string, Order[]>();
-          for (const order of ordersFor(view)) {
-            const group = order.consumption_option === "comer_no_local" && order.table_number
-              ? t("manualOrder.table", { number: order.table_number })
-              : t(`restaurantPos.${order.source === "manual" ? "manual" : "online"}`);
-            const members = groups.get(group);
-            if (members) members.push(order);
-            else groups.set(group, [order]);
-          }
-          return (
-            <TabsContent key={view} value={view}>
-              {isLoading ? (
-                <div className="mt-3 flex flex-col gap-3">
-                  {Array.from({ length: 3 }).map((_, i) => (
-                    <OrderCardSkeleton key={i} />
-                  ))}
-                </div>
-              ) : groups.size === 0 ? (
-                <div className="flex flex-col items-center px-6 py-12 text-center">
-                  <div className="flex h-16 w-16 items-center justify-center rounded-full bg-muted">
-                    <Inbox className="h-7 w-7 text-muted-foreground" aria-hidden="true" />
-                  </div>
-                  <p className="mt-4 text-body text-muted-foreground">
-                    {t("orderManagement.noOrders")}
-                  </p>
-                </div>
-              ) : (
-                <div className="mt-3 space-y-4">
-                  {[...groups].map(([label, orders]) => (
-                    <section key={label} className="space-y-2">
-                      <h2 className="font-semibold">{label}</h2>
-                      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-                        {orders.map((order) => <OrderCard key={order.id} order={order} onOpen={() => openOrder(order)} />)}
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(320px,0.75fr)]">
+        <div className="min-w-0">
+          <Input className="mb-3" type="search" aria-label={t("restaurantTables.search")}
+            placeholder={t("restaurantTables.search")} value={search} onChange={(event) => setSearch(event.target.value)} />
+          {showSourceFilter && <div className="mb-3 flex flex-wrap gap-2">
+            {["all", "online", "manual"].map((value) => (
+              <Button key={value} aria-pressed={origin === value} variant={origin === value ? "default" : "outline"}
+                onClick={() => setOrigin(value)}>{t(`restaurantPos.${value}`)}</Button>
+            ))}
+          </div>}
+          <Tabs
+            value={activeTab}
+            onValueChange={(v) => {
+              setActiveTab(v);
+              setSelectedOrder(null);
+            }}
+          >
+            <TabsList className="grid w-full grid-cols-2">
+              {["active", "history"].map((view) => (
+                <TabsTrigger key={view} value={view}>{t(`restaurantPos.${view}`)} · {ordersFor(view).length}</TabsTrigger>
+              ))}
+            </TabsList>
+            {["active", "history"].map((view) => {
+              const groups = new Map<string, Order[]>();
+              for (const order of ordersFor(view)) {
+                const group = order.consumption_option === "comer_no_local" && order.table_number
+                  ? t("manualOrder.table", { number: order.table_number })
+                  : order.source === "manual" && order.consumption_option === "comer_no_local" && view === "active"
+                    ? t("restaurantTables.waiting") : t(`restaurantPos.${order.source === "manual" ? "manual" : "online"}`);
+                const members = groups.get(group);
+                if (members) members.push(order);
+                else groups.set(group, [order]);
+              }
+              return (
+                <TabsContent key={view} value={view}>
+                  {isLoading ? (
+                    <div className="mt-3 flex flex-col gap-3">
+                      {Array.from({ length: 3 }).map((_, i) => (
+                        <OrderCardSkeleton key={i} />
+                      ))}
+                    </div>
+                  ) : groups.size === 0 ? (
+                    <div className="flex flex-col items-center px-6 py-12 text-center">
+                      <div className="flex h-16 w-16 items-center justify-center rounded-full bg-muted">
+                        <Inbox className="h-7 w-7 text-muted-foreground" aria-hidden="true" />
                       </div>
-                    </section>
-                  ))}
-                </div>
-              )}
-            </TabsContent>
-          );
-        })}
-      </Tabs>
+                      <p className="mt-4 text-body text-muted-foreground">
+                        {t("orderManagement.noOrders")}
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="mt-3 space-y-4">
+                      {[...groups].map(([label, orders]) => (
+                        <section key={label} className="space-y-2">
+                          <h2 className="font-semibold">{label}</h2>
+                          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                            {orders.map((order) => <OrderCard key={order.id} order={order} selected={detailOpen && selected?.id === order.id} onOpen={() => openOrder(order)} />)}
+                          </div>
+                        </section>
+                      ))}
+                    </div>
+                  )}
+                </TabsContent>
+              );
+            })}
+          </Tabs>
 
-      {/* Detalhe completo em diálogo, em qualquer tamanho de ecrã. */}
-      <Dialog open={detailOpen} onOpenChange={(open) => { setDetailOpen(open); if (!open) setEditingPrepTime(false); }}>
-        {/* [&>*]:min-w-0 — o DialogContent do shadcn e' uma grelha, e os filhos com
-            min-width:auto faziam a faixa crescer ate' ao conteudo mais largo (o
-            leitor de audio), empurrando tudo para fora do ecra em telemovel. */}
-        <DialogContent className="max-h-[85vh] w-[calc(100vw-2rem)] max-w-md overflow-y-auto [&>*]:min-w-0 sm:w-full sm:max-w-lg">
-          {selected && (
-            <>
-              <DialogHeader>
-                <DialogTitle className="flex items-center gap-2 text-title">
-                  #{selected.order_number}
-                  <OrderProgress order={selected} />
-                </DialogTitle>
-                <DialogDescription>{new Date(selected.created_at).toLocaleString()}</DialogDescription>
-              </DialogHeader>
-
-              {canCancel && selected.status !== "cancelado" && (
-                <div>
-                  <CancelReadyOrder key={selected.id} orderId={selected.id} orderNumber={selected.order_number}
-                    ownerCancellation mayBePaid={selected.total > 0
-                      && (selected.payment_status === "validado" || ["concluido", "entregue"].includes(selected.status))} />
-                </div>
-              )}
-              {detailFor(selected)}
-              <RestaurantOrderOffers key={`offers-${selected.id}`} order={selected} />
-              <OrderPrintActions key={JSON.stringify([selected.id, selected.items])} order={selected} hideReceipt={usesRestaurantCheckout(selected)} />
-              {usesRestaurantCheckout(selected) && (
-                <RestaurantCheckout key={selected.id} order={selected} orders={allOrders} onOpenOrder={openOrder} focusPayment={focusPayment} />
-              )}
-              {selected.source === "manual" && selected.consumption_option === "comer_no_local"
-                && ["novo", "confirmado", "em_preparacao", "na_cozinha", "pronto"].includes(selected.status)
-                && selected.payment_status === "pendente" && (
-                  <div className="space-y-2">
-                    <MoveOrderTable key={selected.id} order={selected} />
-                    {selected.table_number && (
-                      <ManualOrderDialog key={`add-${selected.id}-${selected.table_number}`}
-                        businessId={businessId} pickupConfigured={false} previousOrder={selected} />
-                    )}
-                  </div>
-                )}
-
-              {!usesRestaurantCheckout(selected) && <DialogFooter className="sm:flex-col sm:space-x-0">
-                {editingPrepTime ? <form className="w-full space-y-2" onSubmit={(event) => { event.preventDefault(); void confirmPrepTime(); }}>
-                  <Label htmlFor="prep-time">{t("orderManagement.prepTimeMinutes")}</Label>
-                  <Input id="prep-time" type="number" min="5" max="180" placeholder="30"
-                    value={prepTimeInput} onChange={(event) => setPrepTimeInput(event.target.value)} />
-                  <div className="flex flex-wrap gap-2">
-                    <Button type="button" variant="outline" onClick={() => setEditingPrepTime(false)}>{t("common.cancel")}</Button>
-                    <Button type="submit" disabled={updateStatus.isPending}><Timer className="mr-2 h-4 w-4" />{t("common.confirm")}</Button>
-                  </div>
-                </form> : <OrderActions
-                  {...statusActions(selected)}
-                  pending={updateStatus.isPending}
-                  reofferPending={reoffer.isPending}
-                />}
-              </DialogFooter>}
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
+        </div>
+        {wide ? (
+          <aside className="sticky top-4 max-h-[calc(100dvh-2rem)] min-w-0 space-y-4 overflow-y-auto rounded-xl border bg-card p-4">
+            {detailOpen && selected ? orderDetails : <p className="text-sm text-muted-foreground">{t("restaurantTables.selectOrder")}</p>}
+          </aside>
+        ) : <Dialog open={detailOpen && !!selected} onOpenChange={(open) => { if (!open) closeDetails(); }}>
+          <DialogContent className="max-h-[90dvh] w-[calc(100vw-1rem)] max-w-lg overflow-y-auto [&>*]:min-w-0">
+            {orderDetails}
+          </DialogContent>
+        </Dialog>}
+      </div>
 
       {/* Payment proof preview */}
       <Dialog open={!!proofPreviewUrl} onOpenChange={(o) => { if (!o) setProofPreviewUrl(null); }}>
@@ -488,31 +524,42 @@ function MoveOrderTable({ order }: { order: Order }) {
   const qc = useQueryClient();
   const [destination, setDestination] = useState("");
   const tableNumber = Number(destination);
+  const tables = useRestaurantTables(order.business_id);
+  const available = tables.data?.some((entry) => entry.table_number === tableNumber && !entry.occupied);
   const move = useMutation({
     mutationFn: async () => {
       const { data, error } = await supabase.rpc("move_manual_order_table", {
         p_order_id: order.id,
         p_table_number: tableNumber,
       });
-      if (error || !data) throw new Error(t("manualOrder.moveFailed"));
+      if (error || !data) throw new Error(error?.message ?? t("manualOrder.moveFailed"));
     },
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ["business-orders", order.business_id] });
+      void qc.invalidateQueries({ queryKey: ["restaurant-tables", order.business_id] });
       setDestination("");
       toast.success(t("manualOrder.tableMoved", { number: tableNumber }));
     },
-    onError: (error: Error) => toast.error(error.message),
+    onError: (error: Error) => {
+      void qc.invalidateQueries({ queryKey: ["restaurant-tables", order.business_id] });
+      toast.error(error.message);
+    },
   });
 
   return (
-    <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); move.mutate(); }}>
+    <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); if (available) move.mutate(); }}>
       <label className="flex-1 space-y-1 text-sm">
         <span>{t("manualOrder.destinationTable")}</span>
-        <Input inputMode="numeric" maxLength={10} value={destination}
-          onChange={(event) => setDestination(event.target.value.replace(/\D/g, ""))} />
+        <select className="block h-10 w-full rounded-md border bg-background px-2"
+          value={destination} onChange={(event) => setDestination(event.target.value)}>
+          <option value="">{t("restaurantTables.choose")}</option>
+          {tables.data?.map((entry) => <option key={entry.table_number} value={entry.table_number}
+            disabled={entry.occupied || entry.table_number === order.table_number}>
+            {t("manualOrder.table", { number: entry.table_number })} · {t(entry.occupied ? "restaurantTables.occupied" : "restaurantTables.free")}
+          </option>)}
+        </select>
       </label>
-      <Button variant="outline" type="submit" disabled={move.isPending || tableNumber < 1
-        || tableNumber > 2147483647 || tableNumber === order.table_number}>{t("restaurantPos.moveBill")}</Button>
+      <Button variant="outline" type="submit" disabled={move.isPending || !available || tableNumber === order.table_number}>{t("restaurantPos.moveBill")}</Button>
     </form>
   );
 }
@@ -535,20 +582,17 @@ const OrderCardSkeleton = () => (
  * Cartão da lista. Só o que serve para decidir se vale a pena abrir — sem
  * botões de acção: essas vivem todas dentro do modal de detalhe.
  */
-const OrderCard = ({ order, onOpen }: { order: Order; onOpen: () => void }) => {
+const OrderCard = ({ order, selected, onOpen }: { order: Order; selected: boolean; onOpen: () => void }) => {
   const { t } = useTranslation();
 
   const consumo = t(CONSUMPTION_LABEL_KEYS[order.consumption_option] ?? "", order.consumption_option);
-  const resumo =
-    order.items.length === 1
-      ? `${order.items[0].name} x${order.items[0].qty}`
-      : t("orderManagement.itemCount", { count: order.items.length });
 
   return (
     <button
       type="button"
       onClick={onOpen}
-      className="flex w-full flex-col items-stretch justify-start rounded-lg border bg-card p-4 text-left shadow-soft transition-all hover:shadow-elevated active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+      aria-pressed={selected}
+      className="aria-pressed:border-primary flex w-full flex-col items-stretch justify-start rounded-lg border bg-card p-4 text-left shadow-soft transition-all hover:shadow-elevated active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
@@ -589,7 +633,14 @@ const OrderCard = ({ order, onOpen }: { order: Order; onOpen: () => void }) => {
       {order.table_number && (
         <p className="mt-0.5 text-caption font-medium">{t("manualOrder.table", { number: order.table_number })}</p>
       )}
-      <p className="mt-0.5 truncate text-caption text-muted-foreground">{resumo}</p>
+      <ul className="mt-2 space-y-1 border-t pt-2 text-caption">
+        {order.items.slice(0, 3).map((item, i) => <li className="flex justify-between gap-2" key={i}>
+          <span className="min-w-0 truncate">{item.qty} × {item.name}</span>
+          <span className="shrink-0">{formatCFA(item.qty * item.price)}</span>
+        </li>)}
+      </ul>
+      {order.items.length > 3 && <span className="text-xs text-muted-foreground">+{order.items.length - 3}</span>}
+      <span className="mt-auto pt-2 text-sm font-medium text-primary">{t("restaurantTables.details")}</span>
 
       {/* Pagamento online: discreto. Ícone e texto curto, nunca só a cor (§3). */}
       {order.payment_method === "online" && (

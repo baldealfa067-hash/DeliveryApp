@@ -1,4 +1,19 @@
 {
+  "restaurantTables": {
+    "title": "Tables",
+    "add": "Ajouter une table",
+    "duplicate": "Ce numéro de table existe déjà.",
+    "empty": "Aucune table configurée.",
+    "free": "Libre",
+    "occupied": "Occupée",
+    "choose": "Choisir une table",
+    "waiting": "En attente de table",
+    "occupiedHint": "Table occupée. Choisissez une autre table ou ajoutez à la note ouverte.",
+    "chooseAccount": "Sélectionner une note ouverte",
+    "details": "Voir les détails",
+    "selectOrder": "Sélectionnez une commande pour voir les détails.",
+    "search": "Rechercher par commande, client ou table"
+  },
   "restaurantPos": {
     "applyOffer": "Offrir cet article",
     "editOffer": "Modifier l’offre",

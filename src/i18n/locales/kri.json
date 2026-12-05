@@ -1,4 +1,19 @@
 {
+  "restaurantTables": {
+    "title": "Mesas",
+    "add": "Adisiona mesa",
+    "duplicate": "Ja ten mesa ku es númeru.",
+    "empty": "Inda ka ten mesa konfiguradu.",
+    "free": "Libri",
+    "occupied": "Okupadu",
+    "choose": "Skodji mesa",
+    "waiting": "Na spera di mesa",
+    "occupiedHint": "Mesa okupadu. Skodji utru mesa o adisiona na konta abertu.",
+    "chooseAccount": "Skodji konta abertu",
+    "details": "Odja detalhis",
+    "selectOrder": "Skodji un pedidu pa odja detalhis.",
+    "search": "Buska pa pedidu, klienti o mesa"
+  },
   "restaurantPos": {
     "applyOffer": "Aplica oferta",
     "editOffer": "Edita oferta",

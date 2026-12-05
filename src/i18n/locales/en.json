@@ -1,4 +1,19 @@
 {
+  "restaurantTables": {
+    "title": "Tables",
+    "add": "Add table",
+    "duplicate": "A table with this number already exists.",
+    "empty": "No tables configured yet.",
+    "free": "Available",
+    "occupied": "Occupied",
+    "choose": "Choose a table",
+    "waiting": "Waiting for a table",
+    "occupiedHint": "Table occupied. Choose another table or add to the open bill.",
+    "chooseAccount": "Select an open bill",
+    "details": "View details",
+    "selectOrder": "Select an order to see its details.",
+    "search": "Search by order, customer or table"
+  },
   "restaurantPos": {
     "applyOffer": "Apply complimentary item",
     "editOffer": "Edit complimentary item",

@@ -1059,6 +1059,12 @@ export type Database = {
           },
         ]
       }
+      restaurant_tables: {
+        Row: { business_id: string; table_number: number }
+        Insert: { business_id: string; table_number: number }
+        Update: never
+        Relationships: []
+      }
       restaurant_manual_offer_history: {
         Row: {
           id: string
@@ -2741,6 +2747,7 @@ export type Database = {
         Args: { p_at?: string; p_business_id: string }
         Returns: boolean
       }
+      get_restaurant_tables: { Args: { p_business_id: string }; Returns: { table_number: number; occupied: boolean }[] }
       is_business_owner: { Args: { p_business_id: string }; Returns: boolean }
       is_driver_of_fleet: { Args: { p_fleet_id: string }; Returns: boolean }
       ledger_registar_conclusao: {
