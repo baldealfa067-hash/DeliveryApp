@@ -1,3 +1,4 @@
+import { isFullRestaurantOffer } from "@/lib/restaurantTableAccounts";
 import { RestaurantCreditAction } from "@/components/RestaurantCredit";
 import { CancelReadyOrder } from "@/components/CancelReadyOrder";
 import { useRef, useState } from "react";
@@ -68,7 +69,7 @@ export function RestaurantCashierQueue({ businessId, businessName, userId, canCa
     queryFn: async () => {
       const { data, error } = await supabase.rpc("get_restaurant_cashier_queue", { p_business_id: businessId });
       if (error) throw error;
-      return data as QueueOrder[];
+      return (data as QueueOrder[]).filter((order) => !isFullRestaurantOffer(order));
     },
   });
   const salon = (query.data ?? []).filter((order) => order.consumption_option === "comer_no_local");

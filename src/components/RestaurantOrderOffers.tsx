@@ -30,7 +30,9 @@ export function RestaurantOrderOffers({ order, index, wholeOrder }: { order: Ord
       if (error) throw error;
     },
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["business-orders", order.business_id] });
+      await Promise.all(["business-orders", "restaurant-cashier-queue", "restaurant-tables"].map((key) =>
+        queryClient.invalidateQueries({ queryKey: [key, order.business_id] }),
+      ));
       setOpen(false);
       toast.success(t("restaurantGroup.offerSaved"));
     },

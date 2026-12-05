@@ -22,3 +22,12 @@ it("only combines open orders for the same account, table and restaurant", () =>
   expect(openRestaurantAccountMembers(orders[3], orders)).toEqual([]);
   expect(openRestaurantAccountMembers(orders[2], orders)).toEqual([orders[2]]);
 });
+
+it("excludes full gifts while preserving partially discounted orders in the same bill", () => {
+  const base = { business_id: "restaurant", source: "manual", consumption_option: "comer_no_local",
+    table_number: 1, restaurant_group_id: "account", status: "confirmado", payment_status: "pendente" };
+  const full = { ...base, id: "gift", total: 0, items: [{ name: "Water", qty: 1, price: 0, complimentary: true }] } as Order;
+  const partial = { ...base, id: "partial", total: 500, items: [...full.items, { name: "Coffee", qty: 1, price: 500 }] } as Order;
+  expect(openRestaurantAccountMembers(full, [full, partial])).toEqual([]);
+  expect(openRestaurantAccountMembers(partial, [full, partial])).toEqual([partial]);
+});

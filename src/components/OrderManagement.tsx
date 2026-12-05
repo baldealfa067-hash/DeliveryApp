@@ -1,4 +1,4 @@
-import { openRestaurantAccountMembers } from "@/lib/restaurantTableAccounts";
+import { isFullRestaurantOffer, openRestaurantAccountMembers } from "@/lib/restaurantTableAccounts";
 import { useRestaurantTables } from "@/components/RestaurantTables";
 import { searchKey } from "@/lib/searchKey";
 import { CancelReadyOrder } from "@/components/CancelReadyOrder";
@@ -85,7 +85,7 @@ const StatusBadge = ({ status, className }: { status: string; className?: string
 function OrderProgress({ order }: { order: Order }) {
   const { t } = useTranslation();
   const manual = usesRestaurantCheckout(order);
-  const state = order.status === "cancelado" ? null : order.total === 0 && manual ? "complimentaryOrder"
+  const state = order.status === "cancelado" ? null : isFullRestaurantOffer(order) ? "complimentaryOrder"
     : order.payment_status === "validado" ? "paid"
     : order.payment_status === "pendente" && !HISTORY_STATUSES.includes(order.status) ? "unpaid" : null;
   return <span className="inline-flex flex-wrap items-center gap-1">
@@ -199,7 +199,7 @@ const OrderManagement = ({ businessId, canCancel, newOrder, onNewOrderOpened, sh
 
   const ordersFor = (view: string) => allOrders.filter((order) =>
     (origin === "all" || (order.source === "manual" ? "manual" : "online") === origin)
-    && (view === "history") === HISTORY_STATUSES.includes(order.status)
+    && (view === "history") === (HISTORY_STATUSES.includes(order.status) || isFullRestaurantOffer(order))
     && searchKey(`#${order.order_number} ${order.customer_name ?? ""} ${order.table_number ? t("manualOrder.table", { number: order.table_number }) : ""}`)
       .includes(searchKey(search)),
   );
@@ -209,6 +209,10 @@ const OrderManagement = ({ businessId, canCancel, newOrder, onNewOrderOpened, sh
     if (!newOrder) return;
     const created = allOrders.find((order) => order.id === newOrder.id);
     if (!created) return;
+    if (isFullRestaurantOffer(created)) {
+      onNewOrderOpened?.();
+      return;
+    }
     setSelectedOrder(created);
     setDetailOpen(true);
     setActiveTab("active");
@@ -310,20 +314,18 @@ const OrderManagement = ({ businessId, canCancel, newOrder, onNewOrderOpened, sh
     setDetailOpen(false);
     setEditingPrepTime(false);
   };
-  const accountMembers = selected ? openRestaurantAccountMembers(selected, allOrders) : [];
-  const grouped = accountMembers.length > 1 && !!selected?.table_number;
   const orderDetails = selected && (
     <>
       {wide ? (
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold">{grouped ? t("manualOrder.table", { number: selected.table_number }) : `#${selected.order_number}`}</h2>
+          <h2 className="text-lg font-semibold">{`#${selected.order_number}`}</h2>
           <Button type="button" variant="ghost" size="sm" onClick={closeDetails}>{t("common.close")}</Button>
           <OrderProgress order={selected} />
           <p className="text-sm text-muted-foreground">{new Date(selected.created_at).toLocaleString()}</p>
         </div>
       ) : (
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-title">{grouped ? t("manualOrder.table", { number: selected.table_number }) : `#${selected.order_number}`}<OrderProgress order={selected} /></DialogTitle>
+          <DialogTitle className="flex items-center gap-2 text-title">{`#${selected.order_number}`}<OrderProgress order={selected} /></DialogTitle>
           <DialogDescription>{new Date(selected.created_at).toLocaleString()}</DialogDescription>
         </DialogHeader>
       )}
@@ -331,34 +333,28 @@ const OrderManagement = ({ businessId, canCancel, newOrder, onNewOrderOpened, sh
       {selected.source === "manual" && selected.consumption_option === "comer_no_local" &&
         !selected.table_number && selected.payment_status === "pendente" &&
         <p className="text-sm font-medium text-primary">{t("restaurantTables.waiting")}</p>}
-      {(grouped ? accountMembers : [selected]).map((member) => (
-        <section key={member.id} className="min-w-0 space-y-2 rounded-lg border p-3">
-          {grouped && <div className="flex items-center justify-between gap-2">
-            <h3 className="font-semibold">#{member.order_number}</h3>
-            <OrderProgress order={member} />
-          </div>}
-          {detailFor(member)}
-          <div className="flex flex-wrap items-start gap-2">
-            {canCancel && !HISTORY_STATUSES.includes(member.status) && (
-              <CancelReadyOrder orderId={member.id} orderNumber={member.order_number} ownerCancellation
-                mayBePaid={member.total > 0 && (member.payment_status === "validado" || ["concluido", "entregue"].includes(member.status))} />
-            )}
-            <RestaurantOrderOffers order={member} wholeOrder />
-          </div>
-          {member.source === "manual" && member.consumption_option === "comer_no_local" &&
-            member.payment_status === "pendente" && ["novo", "confirmado", "em_preparacao", "na_cozinha", "pronto"].includes(member.status) && (
-              <details className="rounded-md border px-2 py-1">
-                <summary className="cursor-pointer p-1 text-sm font-medium">{t("restaurantPos.moveBill")}</summary>
-                <MoveOrderTable order={member} />
-              </details>
-            )}
-          <details className="rounded-md border px-2 py-1">
-            <summary className="cursor-pointer p-1 text-sm font-medium">{t("orderPrint.title")}</summary>
-            <OrderPrintActions key={JSON.stringify(member.items)} order={member} hideReceipt={usesRestaurantCheckout(member)} />
-          </details>
-        </section>
-      ))}
-      {usesRestaurantCheckout(selected) && (
+      <section key={selected.id} className="min-w-0 space-y-2 rounded-lg border p-3">
+        {detailFor(selected)}
+        <div className="flex flex-wrap items-start gap-2">
+          {canCancel && !HISTORY_STATUSES.includes(selected.status) && (
+            <CancelReadyOrder orderId={selected.id} orderNumber={selected.order_number} ownerCancellation
+              mayBePaid={selected.total > 0 && (selected.payment_status === "validado" || ["concluido", "entregue"].includes(selected.status))} />
+          )}
+          <RestaurantOrderOffers order={selected} wholeOrder />
+        </div>
+        {selected.source === "manual" && selected.consumption_option === "comer_no_local" &&
+          selected.payment_status === "pendente" && ["novo", "confirmado", "em_preparacao", "na_cozinha", "pronto"].includes(selected.status) && (
+            <details className="rounded-md border px-2 py-1">
+              <summary className="cursor-pointer p-1 text-sm font-medium">{t("restaurantPos.moveBill")}</summary>
+              <MoveOrderTable order={selected} />
+            </details>
+          )}
+        <details className="rounded-md border px-2 py-1">
+          <summary className="cursor-pointer p-1 text-sm font-medium">{t("orderPrint.title")}</summary>
+          <OrderPrintActions key={JSON.stringify(selected.items)} order={selected} hideReceipt={usesRestaurantCheckout(selected)} />
+        </details>
+      </section>
+      {usesRestaurantCheckout(selected) && !isFullRestaurantOffer(selected) && (
         <RestaurantCheckout key={selected.id} order={selected} orders={allOrders} onOpenOrder={openOrder} focusPayment={focusPayment} />
       )}
       {selected.source === "manual" && selected.consumption_option === "comer_no_local"
@@ -457,8 +453,9 @@ const OrderManagement = ({ businessId, canCancel, newOrder, onNewOrderOpened, sh
                               const members = view === "active" && order.table_number
                                 ? openRestaurantAccountMembers(order, allOrders) : [];
                               return <OrderCard key={order.id} order={order} members={members}
-                                selected={detailOpen && (selected?.id === order.id || members.some((member) => member.id === selected?.id))}
-                                onOpen={() => openOrder(order)} />;
+                                visibleOrders={orders}
+                                selectedId={detailOpen ? selected?.id : undefined}
+                                onOpen={openOrder} />;
                             })}
                           </div>
                         </section>
@@ -612,22 +609,39 @@ const OrderCardSkeleton = () => (
  * Cartão da lista. Só o que serve para decidir se vale a pena abrir — sem
  * botões de acção: essas vivem todas dentro do modal de detalhe.
  */
-const OrderCard = ({ order, members, selected, onOpen }: {
-  order: Order; members: Order[]; selected: boolean; onOpen: () => void;
+const OrderCard = ({ order, members, visibleOrders, selectedId, onOpen }: {
+  order: Order; members: Order[]; visibleOrders: Order[]; selectedId?: string; onOpen: (selected: Order) => void;
 }) => {
   const { t } = useTranslation();
   const account = members.length > 0 && !!order.table_number;
   const total = account ? members.reduce((sum, member) => sum + member.total, 0) : order.total;
+  if (account) {
+    return <article className="space-y-2 rounded-lg border bg-card px-3 py-2">
+      <div className="flex items-center justify-between gap-2">
+        <p className="font-semibold">{t("manualOrder.table", { number: order.table_number })}</p>
+        <OrderTotals variant="stacked" total={total} consumptionOption={order.consumption_option} />
+      </div>
+      <div className="divide-y">
+        {members.filter((member) => visibleOrders.some(({ id }) => id === member.id)).map((member) => <button key={member.id} type="button" aria-pressed={member.id === selectedId}
+          className="flex min-h-9 w-full flex-wrap items-center justify-between gap-2 rounded px-1 text-left text-sm hover:bg-muted aria-pressed:bg-muted"
+          onClick={() => onOpen(member)}>
+          <span className="font-medium">#{member.order_number}</span>
+          <OrderProgress order={member} />
+          <span>{formatCFA(member.total)}</span>
+        </button>)}
+      </div>
+    </article>;
+  }
   return (
-    <button type="button" onClick={onOpen} aria-pressed={selected}
+    <button type="button" onClick={() => onOpen(order)} aria-pressed={selectedId === order.id}
       className="aria-pressed:border-primary flex w-full flex-wrap items-center justify-between gap-2 rounded-lg border bg-card px-3 py-2 text-left hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
       <div className="min-w-0">
-        <p className="font-semibold">{account ? t("manualOrder.table", { number: order.table_number }) : `#${order.order_number}`}</p>
-        <p className="truncate text-xs text-muted-foreground">{account
-          ? t(members.length === 1 ? "restaurantCompact.orderCount_one" : "restaurantCompact.orderCount_other", { count: members.length })
-          : t(CONSUMPTION_LABEL_KEYS[order.consumption_option] ?? "", order.consumption_option)}</p>
+        <p className="font-semibold">#{order.order_number}</p>
+        <p className="truncate text-xs text-muted-foreground">
+          {t(CONSUMPTION_LABEL_KEYS[order.consumption_option] ?? "", order.consumption_option)}
+        </p>
       </div>
-      <OrderProgress order={account ? { ...order, total } : order} />
+      <OrderProgress order={order} />
       {order.payment_method === "online" && <PaymentBadge status={order.payment_status} />}
       <OrderTotals variant="stacked" total={total} deliveryFee={order.delivery_fee} consumptionOption={order.consumption_option} />
     </button>

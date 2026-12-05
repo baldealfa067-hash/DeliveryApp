@@ -125,7 +125,7 @@ export const useBusinessOrders = (businessId: string | null, status?: string) =>
         p_status: status ?? null,
       });
       if (error) throw error;
-      return (data ?? []) as Order[];
+      return [...new Map(((data ?? []) as Order[]).map((order) => [order.id, order])).values()];
     },
     enabled: !!businessId,
     refetchInterval: 10000,

@@ -1,7 +1,12 @@
 import type { Order } from "@/hooks/useOrders";
 
+export function isFullRestaurantOffer(order: Pick<Order, "items" | "total">) {
+  return Number(order.total) === 0 && order.items.length > 0
+    && order.items.every((item) => item.complimentary === true);
+}
+
 export const isOpenRestaurantOrder = (order: Order) =>
-  ["novo", "confirmado", "em_preparacao", "na_cozinha", "pronto"].includes(order.status);
+  !isFullRestaurantOffer(order) && ["novo", "confirmado", "em_preparacao", "na_cozinha", "pronto"].includes(order.status);
 
 export function openTableAccounts(orders: Order[], table: number, excluding?: Order) {
   const accounts = new Map<string, Order>();
