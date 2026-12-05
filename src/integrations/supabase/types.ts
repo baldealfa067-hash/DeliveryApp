@@ -1059,6 +1059,26 @@ export type Database = {
           },
         ]
       }
+      restaurant_products: {
+        Row: {
+          id: string
+          business_id: string
+          name: string
+          unit: string
+          kind: string
+          menu_item_id: string | null
+        }
+        Insert: {
+          id?: string
+          business_id: string
+          name: string
+          unit: string
+          kind: string
+          menu_item_id?: string | null
+        }
+        Update: { name?: string; unit?: string; kind?: string; menu_item_id?: string | null }
+        Relationships: []
+      }
       restaurant_tables: {
         Row: { business_id: string; table_number: number }
         Insert: { business_id: string; table_number: number }

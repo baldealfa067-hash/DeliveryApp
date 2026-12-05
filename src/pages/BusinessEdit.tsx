@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   LogOut,
   ArrowLeft,
@@ -120,6 +120,10 @@ const lerPrivadasDoMeuPerfil = async (): Promise<PerfilPrivado | null> => {
 const BusinessDashboard = () => {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const selectedSection = params.get("section");
+  const section = selectedSection === "menu" || selectedSection === "verification" || selectedSection === "visibility" || selectedSection === "payments"
+    ? selectedSection : "profile";
   const { user, isBusiness, isAdmin, rolesLoaded, loading, signOut } = useAuth();
   const [profileId, setProfileId] = useState<string | null>(null);
   const [savingStock, setSavingStock] = useState<string | null>(null);
@@ -130,7 +134,7 @@ const BusinessDashboard = () => {
     if (profileId && window.location.hash === "#ponto-de-recolha") {
       pickupSection.current?.scrollIntoView({ block: "center" });
     }
-  }, [profileId]);
+  }, [profileId, section]);
 
   const [saving, setSaving] = useState(false);
   const [fetching, setFetching] = useState(true);
@@ -279,21 +283,26 @@ const BusinessDashboard = () => {
     e.preventDefault();
     if (!user) return;
     if (!form.name || !form.category || !form.phone || !form.location) {
+      if (profileId && section === "payments") setParams({});
       return toast.error(t("businessEdit.requiredFields"));
     }
     if (!form.consumption_options.length) {
+      if (profileId && section === "payments") setParams({});
       return toast.error(t("businessEdit.needConsumption"));
     }
     const prepTime = form.prep_time_minutes.trim() ? Number(form.prep_time_minutes) : null;
     if (prepTime !== null && (!Number.isInteger(prepTime) || prepTime < 1 || prepTime > 480)) {
+      if (profileId && section === "payments") setParams({});
       return toast.error(t("businessEdit.prepTimeInvalid"));
     }
     // A base recusa na mesma (CHECK profiles_orange_money_method_coerente); isto
     // só evita o erro técnico e diz ao dono o que falta.
     if (form.orange_money_method === "codigo" && !form.merchant_code.trim()) {
+      if (profileId && section !== "payments") setParams({ section: "payments" });
       return toast.error(t("businessEdit.orangeMoneyNeedsCode"));
     }
     if (form.orange_money_method === "numero" && !form.payment_number.trim()) {
+      if (profileId && section !== "payments") setParams({ section: "payments" });
       return toast.error(t("businessEdit.orangeMoneyNeedsNumber"));
     }
     setSaving(true);
@@ -490,18 +499,28 @@ const BusinessDashboard = () => {
         </div>
       </header>
 
-      <main className="max-w-2xl mx-auto px-4 py-6 pb-[calc(env(safe-area-inset-bottom))]">
+      <main className="max-w-4xl mx-auto px-4 py-6 pb-[calc(env(safe-area-inset-bottom))]">
         <h1 className="text-2xl font-bold mb-1 flex items-center gap-2">
           <Store className="h-6 w-6 text-primary" /> {t("businessEdit.myBusiness")}
         </h1>
         <p className="text-sm text-muted-foreground mb-6">
-          {profileId ? t("businessEdit.updateData") : t("businessEdit.completeToAppear")}
+          {profileId ? t("restaurantProducts.settings") : t("businessEdit.completeToAppear")}
         </p>
 
-        <Card>
-          <CardHeader><CardTitle className="text-base">{t("businessEdit.businessData")}</CardTitle></CardHeader>
+        {profileId && <nav className="mb-4 flex flex-wrap gap-2" aria-label={t("restaurantProducts.settings")}>
+          {(["profile", "payments", "menu", "visibility", "verification"] as const).map((entry) => (
+            <Button key={entry} type="button" variant={entry === section ? "default" : "outline"}
+              aria-pressed={entry === section} onClick={() => setParams(entry === "profile" ? {} : { section: entry })}>
+              {t(`restaurantProducts.${entry}`)}
+            </Button>
+          ))}
+        </nav>}
+
+        <Card hidden={!!profileId && section !== "profile" && section !== "payments"}>
+          <CardHeader><CardTitle className="text-base">{t(section === "payments" ? "restaurantProducts.payments" : "businessEdit.businessData")}</CardTitle></CardHeader>
           <CardContent>
             <form onSubmit={save} className="grid gap-4">
+              <fieldset hidden={!!profileId && section === "payments"} disabled={!!profileId && section === "payments"} className="space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center gap-4">
                 <Avatar className="h-20 w-20 rounded-xl self-start">
                   {form.photo_url ? <AvatarImage src={form.photo_url} className="object-cover" /> : null}
@@ -562,6 +581,8 @@ const BusinessDashboard = () => {
                 />
                 <p className="mt-0.5 text-caption text-muted-foreground">{t("businessEdit.prepTimeHint")}</p>
               </Field>
+              </fieldset>
+              <fieldset hidden={!!profileId && section !== "payments"} disabled={!!profileId && section !== "payments"} className="space-y-4">
               {/* Checkout, ponto 3: o dono ESCOLHE como recebe. O cliente vê só o
                   método escolhido (o servidor filtra em get_business_payment_info).
                   Os dois valores ficam guardados: trocar não apaga o outro. */}
@@ -606,6 +627,8 @@ const BusinessDashboard = () => {
                   <p className="text-[10px] text-muted-foreground mt-0.5">{t("businessEdit.paymentNumberHint")}</p>
                 </Field>
               )}
+              </fieldset>
+              <fieldset hidden={!!profileId && section === "payments"} disabled={!!profileId && section === "payments"} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <Field label={t("businessEdit.locationRequired")}>
                   <Select value={form.location} onValueChange={(v) => setForm({ ...form, location: v })}>
@@ -684,6 +707,7 @@ const BusinessDashboard = () => {
                   })}
                 </div>
               </Field>
+              </fieldset>
               <Button type="submit" disabled={saving} className="w-full">
                 {saving ? t("businessEdit.saving") : profileId ? t("businessEdit.saveChanges") : t("businessEdit.createProfile")}
               </Button>
@@ -691,7 +715,7 @@ const BusinessDashboard = () => {
           </CardContent>
         </Card>
 
-        {profileId && (
+        {profileId && section === "menu" && (
           <Card className="mt-4">
             <CardHeader>
               <CardTitle className="text-base flex items-center gap-2">
@@ -840,7 +864,7 @@ const BusinessDashboard = () => {
           </Card>
         )}
 
-        {profileId && (
+        {profileId && section === "verification" && (
           <Card className="mt-4">
             <CardHeader>
               <CardTitle className="text-base flex items-center gap-2">
@@ -913,9 +937,9 @@ const BusinessDashboard = () => {
         {/* Fase 2.5 — horário e galeria. Componentes à parte porque esta página
             já tem 834 linhas e a auditoria da Fase 1 marcou o crescimento
             destes ficheiros como dívida a não aumentar. */}
-        {profileId && <div className="space-y-4"><BusinessLocationVoice businessId={profileId} /></div>}
-        {profileId && <div className="space-y-4"><BusinessHoursEditor businessId={profileId} /></div>}
-        {profileId && <div className="space-y-4"><BusinessGallery businessId={profileId} /></div>}
+        {profileId && section === "visibility" && <div className="space-y-4"><BusinessLocationVoice businessId={profileId} /></div>}
+        {profileId && section === "visibility" && <div className="space-y-4"><BusinessHoursEditor businessId={profileId} /></div>}
+        {profileId && section === "visibility" && <div className="space-y-4"><BusinessGallery businessId={profileId} /></div>}
 
         {profileId && (
           <div className="mt-4 flex justify-center">

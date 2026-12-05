@@ -1,3 +1,4 @@
+import { RestaurantProducts } from "@/components/RestaurantProducts";
 import { RestaurantTables } from "@/components/RestaurantTables";
 import { RestaurantOfferHistory } from "@/components/RestaurantOfferHistory";
 import { RestaurantCashierQueue } from "@/components/RestaurantCashierQueue";
@@ -22,6 +23,7 @@ import {
   Utensils,
   Users,
   Gift,
+  Package,
   Grid2X2,
   ShoppingCart,
   ShieldCheck,
@@ -79,19 +81,26 @@ const BusinessDashboard = () => {
   const ordersAccess = owner || staffPermissions.includes("orders");
   const financeAccess = owner || staffPermissions.includes("finance");
   const commissionAccess = owner || staffPermissions.includes("commission");
-  const tabs = [
-    ["menu-pos", Utensils, "restaurantPos.menu", ordersAccess],
-    ["pedidos", ShoppingCart, "businessDashboard.ordersManagement", ordersAccess],
-    ["caixa", DollarSign, "cashier.tab", ordersAccess],
-    ["vendas", TrendingUp, "businessDashboard.salesTab", financeAccess],
-    ["conta", DollarSign, "businessDashboard.accountTab", financeAccess],
-    ["comissoes", DollarSign, "restaurantTeam.commission", commissionAccess],
-    ["equipa", Users, "restaurantTeam.title", owner],
-    ["mesas", Grid2X2, "restaurantTables.title", owner],
-    ["ofertas", Gift, "restaurantPos.offerHistory", owner],
-    ["perfil", Store, "businessDashboard.profileTab", owner],
+  const sections = [
+    { label: "operation", tabs: [
+      ["menu-pos", Utensils, "restaurantPos.menu", ordersAccess && !financeAccess],
+      ["pedidos", ShoppingCart, "businessDashboard.ordersManagement", ordersAccess],
+      ["mesas", Grid2X2, "restaurantTables.title", owner],
+      ["caixa", DollarSign, "cashier.tab", ordersAccess],
+    ] },
+    { label: "business", tabs: [
+      ["produtos", Package, "restaurantProducts.title", owner],
+      ["vendas", TrendingUp, "businessDashboard.salesTab", financeAccess],
+      ["conta", DollarSign, "businessDashboard.accountTab", financeAccess],
+      ["comissoes", DollarSign, "restaurantTeam.commission", commissionAccess],
+      ["ofertas", Gift, "restaurantPos.offerHistory", owner],
+    ] },
+    { label: "system", tabs: [
+      ["equipa", Users, "restaurantTeam.title", owner],
+      ["perfil", Store, "businessDashboard.profileTab", owner],
+    ] },
   ] as const;
-  const allowedTabs = tabs.filter(([, , , allowed]) => allowed);
+  const allowedTabs = sections.flatMap(({ tabs }) => [...tabs]).filter(([, , , allowed]) => allowed);
   const [selectedTab, setSelectedTab] = useState("menu-pos");
   const [newOrder, setNewOrder] = useState<{ id: string; payNow: boolean } | null>(null);
   const [fetching, setFetching] = useState(true);
@@ -261,6 +270,19 @@ const BusinessDashboard = () => {
     }
   })();
 
+  const salesMenu = profile && (
+    <>
+      <h2 className="text-2xl font-semibold">{t("restaurantPos.menu")}</h2>
+      <ManualOrderDialog embedded
+        onCreated={(order) => { setNewOrder(order); setSelectedTab("pedidos"); }}
+        businessId={profile.id}
+        onConfigurePickup={owner ? () => navigate("/painel-loja/editar#ponto-de-recolha") : undefined}
+        pickupConfigured={profile.lat != null && profile.lng != null
+          && Math.abs(profile.lat) <= 90 && Math.abs(profile.lng) <= 180}
+      />
+    </>
+  );
+
   return (
     <div className="min-h-screen bg-background">
       <PanelHeader
@@ -289,32 +311,35 @@ const BusinessDashboard = () => {
               {!owner && <p className="truncate px-2 text-sm text-muted-foreground">
                 {user?.user_metadata.full_name || restaurantStaffPhone(user?.email ?? "") || user?.email}
               </p>}
-            <TabsList className="flex h-auto w-full flex-wrap gap-1 p-1 lg:flex-col lg:items-stretch">
-              {allowedTabs.map(([valor, Icone, chave]) => (
-                <TabsTrigger
-                  key={valor}
-                  value={valor}
-                  className="flex min-h-14 min-w-0 flex-1 flex-col items-center gap-1 whitespace-normal px-1 py-2 text-xs sm:text-sm lg:min-h-10 lg:flex-row lg:gap-2 lg:px-2"
-                >
-                  <Icone className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span className="w-full break-words text-center leading-tight lg:text-left">{t(chave)}</span>
-                </TabsTrigger>
-              ))}
-            </TabsList>
-              {owner && <Link className="flex min-h-10 items-center gap-2 rounded-md px-2 text-sm hover:bg-muted" to="/painel-loja/editar">
-                <Settings className="h-4 w-4" />{t("restaurantPos.manageMenu")}
-              </Link>}
+              <TabsList className="grid h-auto w-full gap-3 bg-transparent p-0">
+                {sections.map(({ label, tabs }) => {
+                  const visible = tabs.filter((entry) => entry[3]);
+                  if (visible.length === 0 && !(label === "system" && owner)) return null;
+                  return <div key={label} className="min-w-0 space-y-1">
+                    <p className="px-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">{t(`restaurantProducts.${label}`)}</p>
+                    <div className="flex flex-wrap gap-1 lg:flex-col">
+                      {visible.map(([value, Icon, name]) => (
+                        <TabsTrigger key={value} value={value}
+                          className="min-h-9 min-w-0 justify-start gap-2 whitespace-normal px-2 py-2 lg:w-full">
+                          <Icon className="h-4 w-4 shrink-0" aria-hidden />
+                          <span className="break-words text-left text-sm">{t(name)}</span>
+                        </TabsTrigger>
+                      ))}
+                      {owner && label === "business" && <Link className="flex min-h-9 items-center gap-2 rounded-md px-2 text-sm hover:bg-muted" to="/painel-loja/editar?section=menu">
+                        <Utensils className="h-4 w-4" />{t("restaurantProducts.menu")}
+                      </Link>}
+                      {owner && label === "system" && <Link className="flex min-h-9 items-center gap-2 rounded-md px-2 text-sm hover:bg-muted" to="/painel-loja/editar">
+                        <Settings className="h-4 w-4" />{t("restaurantProducts.settings")}
+                      </Link>}
+                    </div>
+                  </div>;
+                })}
+              </TabsList>
             </div>
 
-            {ordersAccess && <TabsContent forceMount value="menu-pos" className="mt-0 min-w-0 space-y-3 data-[state=inactive]:hidden">
-              <h2 className="text-2xl font-semibold">{t("restaurantPos.menu")}</h2>
-              <ManualOrderDialog embedded
-                onCreated={(order) => { setNewOrder(order); setSelectedTab("pedidos"); }}
-                businessId={profile.id}
-                onConfigurePickup={owner ? () => navigate("/painel-loja/editar#ponto-de-recolha") : undefined}
-                pickupConfigured={profile.lat != null && profile.lng != null
-                  && Math.abs(profile.lat) <= 90 && Math.abs(profile.lng) <= 180}
-              />
+            {ordersAccess && !financeAccess && <TabsContent forceMount value="menu-pos"
+              className="mt-0 min-w-0 space-y-3 data-[state=inactive]:hidden">
+              {salesMenu}
             </TabsContent>}
 
             {ordersAccess && <TabsContent value="pedidos" className="mt-0 min-w-0 space-y-3">
@@ -324,11 +349,13 @@ const BusinessDashboard = () => {
 
             {ordersAccess && user && <TabsContent value="caixa" className="mt-0 space-y-3">
               <Tabs defaultValue="pending">
-                <TabsList className="mb-3 w-full">
+                <TabsList className="mb-3 flex h-auto w-full flex-wrap">
+                  {financeAccess && <TabsTrigger className="flex-1" value="menu-pos">{t("restaurantPos.menu")}</TabsTrigger>}
                   <TabsTrigger className="flex-1" value="pending">{t("cashierQueue.tab")}</TabsTrigger>
                   <TabsTrigger className="flex-1" value="paid">{t("restaurantPos.paidOrders")}</TabsTrigger>
                   <TabsTrigger className="flex-1" value="daily">{t("restaurantPos.closing")}</TabsTrigger>
                 </TabsList>
+                {financeAccess && <TabsContent value="menu-pos" className="space-y-3">{salesMenu}</TabsContent>}
                 <TabsContent value="pending">
                   <RestaurantCashierQueue businessId={profile.id} businessName={profile.name} userId={user.id} canCancel={owner}
                     onDelivery={() => setSelectedTab("pedidos")} />
@@ -560,6 +587,9 @@ const BusinessDashboard = () => {
               <BusinessCashSettlements businessId={profile.id} />
             </TabsContent>}
 
+            {owner && <TabsContent value="produtos" className="mt-0 min-w-0">
+              <RestaurantProducts key={profile.id} businessId={profile.id} />
+            </TabsContent>}
             {owner && <TabsContent value="mesas" className="mt-0 min-w-0">
               <RestaurantTables businessId={profile.id} />
             </TabsContent>}

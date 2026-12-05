@@ -243,7 +243,7 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
           <Minus className="h-4 w-4" />
         </Button>
         <span className="w-6 text-center text-sm tabular-nums">{quantidades[m.id] ?? 0}</span>
-        <Button type="button" variant="outline" size="icon" className="h-9 w-9 shrink-0"
+        <Button type="button" variant={embedded ? "default" : "outline"} size="icon" className="h-9 w-9 shrink-0 rounded-full"
           aria-label={`+ ${m.name}`} onClick={() => mudar(m.id, 1)}
           disabled={m.track_stock && (quantidades[m.id] ?? 0) >= (m.stock_qty ?? 0)}>
           <Plus className="h-4 w-4" />
@@ -423,8 +423,12 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
         {embedded && <div aria-label={t("restaurantPos.categories")} className="flex flex-wrap gap-2 py-2">
           {[{ id: "", name: t("restaurantPos.all") }, ...categories].map((entry) => (
             <Button key={entry.id} type="button" aria-pressed={category === entry.id}
+              className="h-auto min-h-11 gap-2 rounded-xl px-4 py-2"
               variant={category === entry.id ? "default" : "outline"} onClick={() => setCategory(entry.id)}>
               {entry.name}
+              <span aria-hidden className="rounded-full bg-current/10 px-1.5 text-xs tabular-nums">
+                {entry.id ? disponiveis.filter((item) => item.category_id === entry.id).length : disponiveis.length}
+              </span>
             </Button>
           ))}
         </div>}
