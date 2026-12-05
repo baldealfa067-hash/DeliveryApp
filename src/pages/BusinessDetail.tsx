@@ -167,10 +167,6 @@ const BusinessDetail = () => {
   }, [user?.id]);
   const createOrder = useCreateOrder();
   const { data: bairros = [] } = useBairros();
-  /* §14/§83: o cliente tem de saber a taxa de entrega ANTES de confirmar.
-     O preço vem do bairro (§15), não da distância, e é resolvido no servidor --
-     get_delivery_price() devolve só o valor aplicável, nunca a grelha de preços
-     de nenhuma frota. */
   const deliveryPricing = useDeliveryPrice(bairro || null, { businessId: id, destination: customerLocation });
   const { data: deliveryPrice, isLoading: deliveryPriceLoading } = deliveryPricing;
   const bizUserId = business ? String((business as Record<string, unknown>).user_id ?? "") : "";
@@ -378,8 +374,9 @@ const BusinessDetail = () => {
 
   const businessMerchantCode = paymentInfo?.merchant_code ?? "";
   const businessPaymentNumber = paymentInfo?.payment_number ?? "";
-  const pricedDelivery = !deliveryPricing.tariffPending && (!deliveryPricing.byRoad ||
-    !!deliveryPrice?.quoteId && !deliveryPricing.isError && !deliveryPricing.priceChanged);
+  const pricedDelivery = !deliveryPricing.tariffPending && !deliveryPricing.isError &&
+    !deliveryQuoteExpired(deliveryPrice) && (!deliveryPricing.byRoad ||
+      !!deliveryPrice?.quoteId && !deliveryPricing.priceChanged);
   const hasOnlinePayment = !!(businessMerchantCode || businessPaymentNumber) && pricedDelivery;
   // Fase 6.1: no Orange Money o restaurante recebe TUDO -- comida e entrega. Mostrar
   // só a comida fazia o cliente transferir a menos.
@@ -457,6 +454,15 @@ const BusinessDetail = () => {
     }
     setSending(true);
     try {
+      if (activeConsumption === "entrega") {
+        const currentTariff = await deliveryPricing.refreshTariff();
+        if (currentTariff.isError || !currentTariff.data ||
+          (currentTariff.data.pricing_mode === "road") !== deliveryPricing.byRoad ||
+          deliveryQuoteExpired(deliveryPrice)) {
+          toast.info(t("deliveryTariff.checkPrice"));
+          return;
+        }
+      }
       // A voz ja foi enviada pelo VoiceRecorderField quando a gravacao acabou
       // (§72): aqui so segue o nome do ficheiro.
       const uploadedVoiceUrl = voiceNoteUrl;
@@ -477,7 +483,7 @@ const BusinessDetail = () => {
         customerLng: activeConsumption === "entrega" ? customerLocation?.lng : undefined,
         voiceNoteUrl: activeConsumption === "entrega" ? uploadedVoiceUrl || undefined : undefined,
         paymentMethod: activeConsumption === "entrega" ? paymentMethod : "entrega",
-        paymentProofUrl: paymentMethod === "online" ? paymentProofUrl || undefined : undefined,
+        paymentProofUrl: pagaOrangeMoney ? paymentProofUrl || undefined : undefined,
       });
       setCart({});
       setBairro("");
@@ -499,8 +505,15 @@ const BusinessDetail = () => {
       navigate(`/pedido/${orderId}`, { state: { criado: true } satisfies AcabadoDeCriar });
     } catch (err) {
       console.error("[order] error:", err);
-      const msg = err instanceof Error ? err.message : String(err);
-      toast.error(msg || t("businessDetail.orderError"));
+      const response = err && typeof err === "object" ? err as { code?: string; message?: string } : null;
+      if (activeConsumption === "entrega" && response?.code === "PT409" &&
+        response.message?.includes("taxa de entrega")) {
+        toast.error(t("deliveryTariff.checkPrice"));
+        await deliveryPricing.refreshTariff();
+        if (deliveryPricing.byRoad && deliveryPricing.canQuote) await deliveryPricing.refetch();
+      } else {
+        toast.error(response?.message || (typeof err === "string" && err) || t("businessDetail.orderError"));
+      }
     } finally {
       setSending(false);
     }
@@ -820,11 +833,24 @@ const BusinessDetail = () => {
                     <span className="font-medium">{t("businessDetail.payOnDelivery")}</span>
                   </button>
 
-                  {(deliveryPricing.byRoad || deliveryPricing.isError) && (
+                  {(deliveryPricing.byRoad || deliveryPricing.tariffPending || deliveryPricing.isError) && (
                     <div className="space-y-1">
-                      {deliveryPrice && <p className="text-sm font-medium">
-                        {t("sendPage.deliveryPrice")} · {formatCustomerPrice(deliveryPrice.preco)}
-                      </p>}
+                      <div className="flex justify-between gap-3 text-sm">
+                        <span>{t("orderTotals.deliveryFee")}</span>
+                        <span>{pricedDelivery && deliveryPrice ? formatCustomerPrice(deliveryPrice.preco) : "—"}</span>
+                      </div>
+                      <div className="flex justify-between gap-3 text-sm font-semibold">
+                        <span>{t("orderTotals.totalToPay")}</span>
+                        <span>{pricedDelivery && deliveryPrice ? formatCustomerPrice(valorOrangeMoney) : "—"}</span>
+                      </div>
+                      {!deliveryPricing.isError && !deliveryPrice && (
+                        <p className="text-xs text-muted-foreground" role="status">
+                          {t(deliveryPricing.tariffPending || deliveryPricing.isFetching ? "deliveryTariff.refreshing"
+                            : !customerLocation ? "businessDetail.deliveryPointRequired"
+                            : !bairro ? "businessDetail.selectBairro"
+                            : !user ? "deliveryTariff.signInToQuote" : "deliveryTariff.checkPrice")}
+                        </p>
+                      )}
                       <DeliveryQuoteStatus pricing={deliveryPricing} />
                     </div>
                   )}
@@ -1105,19 +1131,19 @@ const BusinessDetail = () => {
                     <span>{formatCustomerPrice(cartTotal)}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">Taxa de entrega</span>
+                    <span className="text-muted-foreground">{t("orderTotals.deliveryFee")}</span>
                     <span>
                       {!bairro || (deliveryPricing.byRoad && !deliveryPrice && !deliveryPricing.canQuote)
                         ? "—"
                         : deliveryPriceLoading
                           ? "…"
-                          : deliveryPrice
+                          : pricedDelivery && deliveryPrice
                             ? formatCustomerPrice(deliveryPrice.preco)
-                            : "sem entrega"}
+                            : "—"}
                     </span>
                   </div>
                   <div className="flex justify-between font-bold border-t mt-1.5 pt-1.5">
-                    <span>Total a pagar</span>
+                    <span>{t("orderTotals.totalToPay")}</span>
                     <span>{pricedDelivery ? formatCustomerPrice(cartTotal + (deliveryPrice?.preco ?? 0)) : "—"}</span>
                   </div>
                   <DeliveryQuoteStatus pricing={deliveryPricing} />

@@ -33,7 +33,7 @@ export const useDeliveryTariff = () => useQuery({
 export function useDeliveryPricing(bairro: string | null, points?: DeliveryRoutePoints) {
   const { user } = useAuth();
   const tariff = useDeliveryTariff();
-  const byRoad = tariff.data?.enabled === true;
+  const byRoad = tariff.data?.pricing_mode === "road";
   const { businessId, pickup, destination } = points ?? {};
   const routeKey = JSON.stringify([user?.id, bairro, businessId, pickup?.lat, pickup?.lng,
     destination?.lat, destination?.lng]);
@@ -60,8 +60,13 @@ export function useDeliveryPricing(bairro: string | null, points?: DeliveryRoute
           p_destination_lat: destination.lat, p_destination_lng: destination.lng,
         });
         if (error) throw error;
-        const result = data as DeliveryPrice | { error: string };
+        const result = data as DeliveryPrice | { error: string } | null;
+        if (!result) throw new Error("route_unavailable");
         if ("error" in result) throw new Error(result.error);
+        if (!result.quoteId || !Number.isFinite(result.preco) || result.preco <= 0 ||
+          !Number.isFinite(Date.parse(result.expiresAt ?? ""))) {
+          throw new Error("route_unavailable");
+        }
         return result;
       }
       const { data, error } = await supabase.rpc("get_delivery_price", { p_bairro: bairro });
@@ -86,6 +91,7 @@ export function useDeliveryPricing(bairro: string | null, points?: DeliveryRoute
 
   return {
     ...price, byRoad, canQuote, priceChanged,
+    refreshTariff: tariff.refetch,
     confirmPrice: () => {
       if (quoteId && fee != null) setDisplayed({ key: routeKey, id: quoteId, fee, needsConfirmation: false });
     },

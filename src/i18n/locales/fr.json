@@ -1914,6 +1914,7 @@
     "orangeMoneyPending": "Orange Money — à valider"
   },
   "orderTotals": {
+    "totalToPay": "Total à payer",
     "food": "Repas",
     "deliveryFee": "Frais de livraison",
     "deliveryShort": "livraison"
@@ -1945,6 +1946,7 @@
     "resetDone": "Le tableau de bord compte maintenant les commandes et les ventes de la nouvelle activité."
   },
   "deliveryTariff": {
+    "signInToQuote": "Connectez-vous pour calculer les frais de livraison.",
     "title": "Tarifs de livraison",
     "firstKm": "Jusqu’à 1 km (CFA)",
     "extraKm": "Par km supplémentaire (CFA)",

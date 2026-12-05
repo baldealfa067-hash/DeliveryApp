@@ -1914,6 +1914,7 @@
     "orangeMoneyPending": "Orange Money — por validar"
   },
   "orderTotals": {
+    "totalToPay": "Total a pagar",
     "food": "Comida",
     "deliveryFee": "Taxa de entrega",
     "deliveryShort": "entrega"
@@ -1945,6 +1946,7 @@
     "resetDone": "O painel já conta os pedidos e as vendas da nova operação."
   },
   "deliveryTariff": {
+    "signInToQuote": "Entra na tua conta para calcular a taxa de entrega.",
     "title": "Tarifas de entrega",
     "firstKm": "Até 1 km (CFA)",
     "extraKm": "Por km adicional (CFA)",

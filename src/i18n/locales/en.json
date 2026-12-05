@@ -1914,6 +1914,7 @@
     "orangeMoneyPending": "Orange Money — awaiting check"
   },
   "orderTotals": {
+    "totalToPay": "Total to pay",
     "food": "Food",
     "deliveryFee": "Delivery fee",
     "deliveryShort": "delivery"
@@ -1945,6 +1946,7 @@
     "resetDone": "The dashboard now counts orders and sales for the new operation."
   },
   "deliveryTariff": {
+    "signInToQuote": "Sign in to calculate the delivery fee.",
     "title": "Delivery rates",
     "firstKm": "Up to 1 km (CFA)",
     "extraKm": "Per extra km (CFA)",
