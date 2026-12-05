@@ -19,11 +19,11 @@ import logo from "@/assets/itudoo-logo-preto.png";
  * "Ver site" vai a /inicio e não a "/": a raiz devolve contas de trabalho ao
  * seu painel, portanto usá-la aqui dava um botão que não saía do sítio.
  */
-export const PanelHeader = ({ onLogout, extra }: { onLogout: () => void; extra?: ReactNode }) => {
+export const PanelHeader = ({ onLogout, extra, restaurant }: { onLogout: () => void; extra?: ReactNode; restaurant?: boolean }) => {
   const { t } = useTranslation();
   return (
     <header className="border-b">
-      <div className="mx-auto flex max-w-2xl items-center justify-between gap-2 px-4 py-3">
+      <div className={`mx-auto flex items-center justify-between gap-2 px-4 ${restaurant ? "max-w-[1440px] py-1" : "max-w-2xl py-3"}`}>
         <img src={logo} alt="iTudoo" className="h-7 w-auto shrink-0 sm:h-8" />
         <div className="flex min-w-0 items-center gap-1 sm:gap-2">
           <Link to="/inicio">

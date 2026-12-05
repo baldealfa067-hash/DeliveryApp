@@ -2260,7 +2260,7 @@ export type Database = {
         Returns: undefined
       }
       mark_restaurant_order_offer: {
-        Args: { p_order_id: string; p_expected_items: Json; p_item_index?: number | null }
+        Args: { p_order_id: string; p_expected_items: Json; p_item_index?: number | null; p_quantity?: number | null; p_reason?: string }
         Returns: undefined
       }
       get_restaurant_cashier_queue: {
@@ -2809,6 +2809,14 @@ export type Database = {
       record_restaurant_customer_credit: {
         Args: { p_id: string; p_business_id: string; p_order_ids: string[]; p_total: number; p_name: string; p_phone: string; p_due?: string }
         Returns: undefined
+      }
+      get_restaurant_credit_order_numbers: {
+        Args: { p_business_id: string; p_credit_ids: string[] }
+        Returns: { credit_id: string; order_numbers: number[] }[]
+      }
+      get_restaurant_credit_sales_total: {
+        Args: { p_business_id: string; p_from: string; p_until: string; p_all: boolean }
+        Returns: { sold: number; received: number }[]
       }
       pay_restaurant_customer_credit: {
         Args: { p_id: string; p_credit_id: string; p_amount: number; p_method: string }

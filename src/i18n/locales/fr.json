@@ -1,4 +1,18 @@
 {
+  "restaurantCompact": {
+    "orderCount_one": "{{count}} commande",
+    "orderCount_other": "{{count}} commandes",
+    "accountTotal": "Total de l’addition",
+    "sales": "Historique des ventes",
+    "charge": "Encaisser",
+    "orderTotal": "Total de la commande",
+    "period": "Période",
+    "range": "Intervalle",
+    "through": "Jusqu’au",
+    "rangeError": "Choisissez une période valide de 31 jours maximum.",
+    "printSales": "Imprimer l’historique",
+    "receivable": "Total à recevoir"
+  },
   "restaurantOrderAlert": {
     "test": "Tester la notification",
     "testing": "Test en cours…",

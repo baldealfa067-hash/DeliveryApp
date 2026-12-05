@@ -1,4 +1,18 @@
 {
+  "restaurantCompact": {
+    "orderCount_one": "{{count}} order",
+    "orderCount_other": "{{count}} orders",
+    "accountTotal": "Bill total",
+    "sales": "Sales history",
+    "charge": "Take payment",
+    "orderTotal": "Order total",
+    "period": "Period",
+    "range": "Date range",
+    "through": "Through",
+    "rangeError": "Choose a valid range of up to 31 days.",
+    "printSales": "Print sales history",
+    "receivable": "Total receivable"
+  },
   "restaurantOrderAlert": {
     "test": "Test notification",
     "testing": "Testing…",

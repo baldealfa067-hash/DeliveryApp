@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { OrderPrintActions } from "@/components/OrderPrintActions";
 import type { Order } from "@/hooks/useOrders";
 import { supabase } from "@/integrations/supabase/client";
-import { isOpenRestaurantOrder, openTableAccounts } from "@/lib/restaurantTableAccounts";
+import { isOpenRestaurantOrder, openRestaurantAccountMembers, openTableAccounts } from "@/lib/restaurantTableAccounts";
 import { formatCFA } from "@/lib/format";
 
 type PaymentMethod = "cash" | "orange_money";
@@ -36,6 +36,7 @@ export function RestaurantCheckout({ order, orders, onOpenOrder, focusPayment }:
   const { t, i18n } = useTranslation();
   const qc = useQueryClient();
   const [method, setMethod] = useState<PaymentMethod>("cash");
+  const [showPayment, setShowPayment] = useState(!!focusPayment);
   const [received, setReceived] = useState("");
   const [destination, setDestination] = useState("");
   const open = isOpenRestaurantOrder(order) && order.payment_status === "pendente";
@@ -49,12 +50,7 @@ export function RestaurantCheckout({ order, orders, onOpenOrder, focusPayment }:
       return data as PaidReceipt | null;
     },
   });
-  const members = open ? orders.filter((candidate) => isOpenRestaurantOrder(candidate) && candidate.payment_status === "pendente" && usesRestaurantCheckout(candidate) &&
-    candidate.business_id === order.business_id && candidate.consumption_option === order.consumption_option && (
-      candidate.id === order.id
-      || (!!order.restaurant_group_id && candidate.restaurant_group_id === order.restaurant_group_id
-        && candidate.table_number === order.table_number)
-    )) : [];
+  const members = openRestaurantAccountMembers(order, orders);
   const accounts = hasTable && open ? openTableAccounts(orders, order.table_number!, order) : [];
   const accountChange = useMutation({
     mutationFn: async (accountOrderId?: string) => {
@@ -144,7 +140,7 @@ export function RestaurantCheckout({ order, orders, onOpenOrder, focusPayment }:
     <section className="space-y-3 rounded-lg border p-3 text-sm">
       <div className="flex items-center justify-between gap-3">
         <h3 className="font-semibold">{hasTable ? t("manualOrder.table", { number: order.table_number }) : t("cashier.bill")}</h3>
-        <strong>{formatCFA(total)}</strong>
+        <strong>{t("restaurantCompact.accountTotal")} · {formatCFA(total)}</strong>
       </div>
       <div className="flex flex-wrap gap-2">
         {members.map((member) => (
@@ -177,7 +173,8 @@ export function RestaurantCheckout({ order, orders, onOpenOrder, focusPayment }:
       )}
       {!needsTable && <OrderPrintActions receiptOnly receiptOrderNumbers={members.map((member) => member.order_number)}
         order={{ ...order, items: members.flatMap((member) => member.items), total }} />}
-      {needsTable ? <p>{t("cashier.assignTable")}</p> : !canReceive ? null : (
+      {!needsTable && canReceive && !showPayment && <Button type="button" size="sm" className="ml-2" onClick={() => setShowPayment(true)}>{t("restaurantCompact.charge")}</Button>}
+      {needsTable ? <p>{t("cashier.assignTable")}</p> : !canReceive || !showPayment ? null : (
         <div className="space-y-2 border-t pt-3">
           <fieldset className="flex gap-4">
             <legend className="mb-1 font-medium">{t("cashier.method")}</legend>
@@ -191,7 +188,7 @@ export function RestaurantCheckout({ order, orders, onOpenOrder, focusPayment }:
           </fieldset>
           <label className="block space-y-1">
             <span>{t("cashier.received")}</span>
-            <Input autoFocus={focusPayment} inputMode="numeric" maxLength={9} value={method === "cash" ? received : String(total)}
+            <Input autoFocus={showPayment} inputMode="numeric" maxLength={9} value={method === "cash" ? received : String(total)}
               disabled={method === "orange_money" || payment.isPending}
               onChange={(event) => setReceived(event.target.value.replace(/\D/g, ""))} />
           </label>

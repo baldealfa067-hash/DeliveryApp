@@ -57,15 +57,18 @@ export const useBusinessDailySales = (businessId: string | null, days = 7) =>
     refetchInterval: 30_000,
   });
 
-export function useRestaurantPosSales(businessId: string, userId: string, from: string, period: "day" | "month", all: boolean) {
-  const end = new Date(`${from}T00:00:00Z`);
-  if (period === "day") end.setUTCDate(end.getUTCDate() + 1);
+export function getRestaurantHistoryEnd(from: string, period: "day" | "month", through?: string) {
+  const end = new Date(`${through ?? from}T00:00:00Z`);
+  if (through || period === "day") end.setUTCDate(end.getUTCDate() + 1);
   else end.setUTCMonth(end.getUTCMonth() + 1);
-  const until = Number.isFinite(end.valueOf()) ? end.toISOString().slice(0, 10) : "";
+  return Number.isFinite(end.valueOf()) ? end.toISOString().slice(0, 10) : "";
+}
 
+export function useRestaurantPosSales(businessId: string, userId: string, from: string, period: "day" | "month", all: boolean, through?: string) {
+  const until = getRestaurantHistoryEnd(from, period, through);
   return useQuery({
     queryKey: ["restaurant-pos-sales", businessId, userId, from, until, all],
-    enabled: !!until,
+    enabled: !!until && until > from && Date.parse(until) - Date.parse(from) <= 31 * 86400000,
     refetchInterval: 15000,
     queryFn: async () => {
       const { data, error } = await supabase.rpc("get_restaurant_pos_sales", {

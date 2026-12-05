@@ -1,4 +1,18 @@
 {
+  "restaurantCompact": {
+    "orderCount_one": "{{count}} pididu",
+    "orderCount_other": "{{count}} pididus",
+    "accountTotal": "Total di konta",
+    "sales": "Istóriku di vendas",
+    "charge": "Kobra",
+    "orderTotal": "Total di pididu",
+    "period": "Períudu",
+    "range": "Intervalu",
+    "through": "Te",
+    "rangeError": "Skodje un intervalu válidu di até 31 dia.",
+    "printSales": "Imprimi istóriku",
+    "receivable": "Total pa resebe"
+  },
   "restaurantOrderAlert": {
     "test": "Testa notifikason",
     "testing": "Na testa…",

@@ -15,3 +15,15 @@ export function openTableAccounts(orders: Order[], table: number, excluding?: Or
   }
   return [...accounts.values()];
 }
+
+export function openRestaurantAccountMembers(order: Order, orders: Order[]): Order[] {
+  if (!isOpenRestaurantOrder(order) || order.payment_status !== "pendente" || order.source !== "manual"
+    || !["comer_no_local", "para_levar"].includes(order.consumption_option)) return [];
+  return orders.filter((candidate) =>
+    candidate.business_id === order.business_id && candidate.source === "manual"
+    && candidate.consumption_option === order.consumption_option && candidate.payment_status === "pendente"
+    && isOpenRestaurantOrder(candidate) && (candidate.id === order.id
+      || (!!order.restaurant_group_id && candidate.restaurant_group_id === order.restaurant_group_id
+        && candidate.table_number === order.table_number)),
+  );
+}

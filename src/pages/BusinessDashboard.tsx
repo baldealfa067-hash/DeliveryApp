@@ -295,14 +295,14 @@ const BusinessDashboard = () => {
 
   return (
     <div className="min-h-screen bg-background">
-      <PanelHeader
+      <PanelHeader restaurant
         onLogout={() => signOut().then(() => navigate("/"))}
         extra={isAdmin && (
           <Link to="/admin"><Button variant="outline" size="sm" className="min-h-11 px-2 sm:px-3">{t("common.admin")}</Button></Link>
         )}
       />
 
-      <main className="max-w-[1500px] mx-auto px-4 py-6 pb-[calc(env(safe-area-inset-bottom))]">
+      <main className="max-w-[1440px] mx-auto px-4 py-3 pb-[calc(env(safe-area-inset-bottom))]">
         {!profile || !allowedTabs.length ? (
           <Card>
             <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
@@ -315,15 +315,15 @@ const BusinessDashboard = () => {
           </Card>
         ) : (
           <Tabs value={allowedTabs.some(([value]) => value === selectedTab) ? selectedTab : allowedTabs[0]?.[0]} onValueChange={setSelectedTab}
-            className="grid items-start gap-4 lg:grid-cols-[200px_minmax(0,1fr)]">
-            <div className="space-y-3 rounded-xl border bg-card p-3 lg:sticky lg:top-4">
+            className="grid items-start gap-3 lg:grid-cols-[184px_minmax(0,1fr)]">
+            <div className="space-y-2 rounded-xl border bg-card p-2 lg:sticky lg:top-4">
               <h1 className="truncate px-2 text-lg font-semibold">{profile.name}</h1>
               {!owner && <p className="truncate px-2 text-sm text-muted-foreground">
                 {user?.user_metadata.full_name || restaurantStaffPhone(user?.email ?? "") || user?.email}
               </p>}
               {ordersAccess && <RestaurantOrderAlerts key={profile.id} businessId={profile.id}
                 onView={() => setSelectedTab("pedidos")} />}
-              <TabsList className="grid h-auto w-full gap-3 bg-transparent p-0">
+              <TabsList className="grid h-auto w-full gap-2 bg-transparent p-0">
                 {sections.map(({ label, tabs }) => {
                   const visible = tabs.filter((entry) => entry[3]);
                   if (visible.length === 0 && !(label === "system" && owner)) return null;
@@ -365,6 +365,7 @@ const BusinessDashboard = () => {
                   {financeAccess && <TabsTrigger className="flex-1" value="menu-pos">{t("restaurantPos.menu")}</TabsTrigger>}
                   <TabsTrigger className="flex-1" value="pending">{t("cashierQueue.tab")}</TabsTrigger>
                   <TabsTrigger className="flex-1" value="paid">{t("restaurantPos.paidOrders")}</TabsTrigger>
+                  <TabsTrigger className="flex-1" value="history">{t("restaurantCompact.sales")}</TabsTrigger>
                   <TabsTrigger className="flex-1" value="daily">{t("restaurantPos.closing")}</TabsTrigger>
                 </TabsList>
                 {financeAccess && <TabsContent value="menu-pos" className="space-y-3">{salesMenu}</TabsContent>}
@@ -374,6 +375,9 @@ const BusinessDashboard = () => {
                 </TabsContent>
                 <TabsContent value="paid">
                   <RestaurantCashier businessId={profile.id} businessName={profile.name} userId={user.id} view="paid" />
+                </TabsContent>
+                <TabsContent value="history">
+                  <RestaurantPosSales businessId={profile.id} userId={user.id} businessDay={businessDay} all={financeAccess} />
                 </TabsContent>
                 <TabsContent value="daily">
                   <RestaurantCashier businessId={profile.id} businessName={profile.name} userId={user.id} />

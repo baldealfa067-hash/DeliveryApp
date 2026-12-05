@@ -1,5 +1,9 @@
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { printTicket } from "@/components/OrderPrintActions";
+import { toast } from "sonner";
 import { useState } from "react";
-import { useRestaurantPosSales } from "@/hooks/useBusinessSales";
+import { getRestaurantHistoryEnd, useRestaurantPosSales } from "@/hooks/useBusinessSales";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,12 +18,33 @@ export function RestaurantPosSales({ businessId, userId, businessDay, day, all =
   onDay?: (day: string) => void;
 }) {
   const { t, i18n } = useTranslation();
+  const [mode, setMode] = useState("month");
+  const [start, setStart] = useState(businessDay);
+  const [finish, setFinish] = useState(businessDay);
   const [month, setMonth] = useState("");
   const [employee, setEmployee] = useState("");
   const [origin, setOrigin] = useState("all");
   const period = month || businessDay.slice(0, 7);
-  const from = day ?? `${period}-01`;
-  const sales = useRestaurantPosSales(businessId, userId, from, day ? "day" : "month", all);
+  const from = day ?? (mode === "month" ? `${period}-01` : start);
+  const through = !day && mode === "range" ? finish : undefined;
+  const badRange = !!through && (through < from || Date.parse(through) - Date.parse(from) >= 31 * 86400000);
+  const unit = day || mode !== "month" ? "day" : "month";
+  const until = getRestaurantHistoryEnd(from, unit, through);
+  const sales = useRestaurantPosSales(businessId, userId, from, unit, all, through);
+  const credit = useQuery({
+    queryKey: ["restaurant-pos-sales", businessId, userId, "credit", from, until, all],
+    enabled: origin !== "online" && !employee && !badRange && !!until && until > from,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("get_restaurant_credit_sales_total", {
+        p_business_id: businessId, p_from: from, p_until: until, p_all: all,
+      });
+      if (error) throw error;
+      return data[0];
+    },
+  });
+  const creditSummary = origin !== "online" && !employee && credit.data && credit.data.sold > 0
+    ? [`${t("restaurantOps.credit")} · ${formatCFA(credit.data.sold)}`,
+       `${t("restaurantCompact.receivable")} · ${formatCFA(credit.data.sold - credit.data.received)}`] : [];
   const entries = sales.data ?? [];
   const employees = new Map(entries.map((row) => [row.employee_id ?? "unknown", row.employee_name || t("restaurantPos.unassigned")]));
   const rows = entries.filter((row) =>
@@ -32,11 +57,41 @@ export function RestaurantPosSales({ businessId, userId, businessDay, day, all =
     dateStyle: "medium", timeZone: "UTC",
   });
 
+  const print = () => {
+    const periodLabel = through ? `${from} — ${through}` : day || mode !== "month" ? from : period;
+    try {
+      printTicket(t("restaurantCompact.sales"), [periodLabel,
+        ...rows.map((row) => [
+          row.sold_on, t(`restaurantPos.${row.origin}`), row.employee_name || t("restaurantPos.unassigned"),
+          row.order_numbers.map((number) => `#${number}`).join(" · "), formatCFA(row.amount),
+        ].join(" · ")),
+        `${t("cashier.saleCount", { count })} · ${formatCFA(total)}`,
+        ...creditSummary,
+      ]);
+    } catch {
+      toast.error(t("orderPrint.failed"));
+    }
+  };
+
   return (
     <section className="space-y-3 rounded-xl border bg-card p-4">
-      <h2 className="font-semibold">{t(day ? "restaurantPos.dailyHistory" : "restaurantPos.monthlyHistory")}</h2>
+      <h2 className="font-semibold">{t("restaurantCompact.sales")}</h2>
       <div className="flex flex-wrap items-end gap-3">
         {!day && <label className="space-y-1 text-sm">
+          {t("restaurantCompact.period")}
+          <select className="block h-10 rounded-md border bg-background px-2" value={mode} onChange={(e) => setMode(e.target.value)}>
+            <option value="day">{t("cashier.day")}</option>
+            <option value="month">{t("restaurantPos.month")}</option>
+            <option value="range">{t("restaurantCompact.range")}</option>
+          </select>
+        </label>}
+        {!day && mode !== "month" && <label className="space-y-1 text-sm">{t("cashier.day")}
+          <Input type="date" value={start} max={businessDay} onChange={(e) => setStart(e.target.value || businessDay)} />
+        </label>}
+        {!day && mode === "range" && <label className="space-y-1 text-sm">{t("restaurantCompact.through")}
+          <Input type="date" value={finish} min={start} max={businessDay} onChange={(e) => setFinish(e.target.value || start)} />
+        </label>}
+        {!day && mode === "month" && <label className="space-y-1 text-sm">
           <span>{t("restaurantPos.month")}</span>
           <Input type="month" value={period} max={businessDay.slice(0, 7)}
             onChange={(event) => { setMonth(event.target.value); setEmployee(""); }} />
@@ -58,13 +113,16 @@ export function RestaurantPosSales({ businessId, userId, businessDay, day, all =
           ))}
         </div>
       </div>
-      {sales.isError ? <Button variant="outline" onClick={() => void sales.refetch()}>{t("common.tryAgain")}</Button>
+      {badRange ? <p role="alert" className="text-sm">{t("restaurantCompact.rangeError")}</p> : sales.isError ? <Button variant="outline" onClick={() => void sales.refetch()}>{t("common.tryAgain")}</Button>
         : sales.isPending ? <p className="text-sm text-muted-foreground" aria-busy="true">{t("common.loading")}</p>
         : <>
           <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-lg bg-muted/60 px-3 py-2">
             <span className="text-sm font-medium">{t("cashier.saleCount", { count })}</span>
             <strong className="text-xl tabular-nums">{formatCFA(total)}</strong>
           </div>
+          {!!creditSummary.length && <p className="text-sm">{creditSummary.join(" · ")}</p>}
+          {origin !== "online" && !employee && credit.isError && <p role="alert" className="text-sm">{t("cashier.loadFailed")}</p>}
+          <Button type="button" size="sm" variant="outline" disabled={!rows.length} onClick={print}>{t("restaurantCompact.printSales")}</Button>
           {rows.length === 0 && <p className="text-sm text-muted-foreground">{t("restaurantPos.noSales")}</p>}
           <ul className="divide-y">
             {rows.map((row) => (

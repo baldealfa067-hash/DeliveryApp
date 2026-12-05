@@ -29,6 +29,8 @@ it("charges a grouped account directly from confirmed status and shows cash chan
   expect(screen.getByRole("button", { name: "#42" })).toBeVisible();
   expect(screen.queryByRole("button", { name: "#43" })).not.toBeInTheDocument();
   expect(screen.getAllByRole("button", { name: "Imprimir recibo da conta" })).toHaveLength(1);
+  expect(screen.queryByRole("textbox", { name: "Valor recebido" })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Cobrar" }));
   const amount = screen.getByRole("textbox", { name: "Valor recebido" });
   const confirm = screen.getByRole("button", { name: "Confirmar pagamento recebido" });
   fireEvent.change(amount, { target: { value: "4000" } });

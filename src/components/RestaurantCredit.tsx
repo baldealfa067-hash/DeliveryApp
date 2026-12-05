@@ -90,6 +90,18 @@ export function RestaurantCredit({ businessId, userId }: { businessId: string; u
       return data;
     },
   });
+  const creditIds = credit.data?.map((entry) => entry.id) ?? [];
+  const orderNumbers = useQuery({
+    queryKey: ["restaurant-credit-order-numbers", businessId, userId, creditIds],
+    enabled: creditIds.length > 0,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("get_restaurant_credit_order_numbers", {
+        p_business_id: businessId, p_credit_ids: creditIds,
+      });
+      if (error) throw error;
+      return new Map(data.map((entry) => [entry.credit_id, entry.order_numbers]));
+    },
+  });
   const payments = useQuery({
     queryKey: ["restaurant-customer-credit-payments", businessId, payment?.id, userId],
     enabled: !!payment,
@@ -111,7 +123,7 @@ export function RestaurantCredit({ businessId, userId }: { businessId: string; u
     onSuccess: () => {
       request.current = undefined;
       setPayment((current) => current && { ...current, amount: "" });
-      for (const key of ["restaurant-customer-credit", "restaurant-customer-credit-payments", "restaurant-cashier", "business-orders"]) {
+      for (const key of ["restaurant-customer-credit", "restaurant-customer-credit-payments", "restaurant-cashier", "business-orders", "restaurant-pos-sales"]) {
         void qc.invalidateQueries({ queryKey: [key, businessId] });
       }
       toast.success(t("restaurantOps.saved"));
@@ -119,18 +131,36 @@ export function RestaurantCredit({ businessId, userId }: { businessId: string; u
     onError: (e) => toast.error(e.message),
   });
   const rows = credit.data?.filter((entry) => searchKey(`${entry.customer_name} ${entry.customer_phone}`).includes(searchKey(search))) ?? [];
+  const customers = new Map<string, typeof rows>();
+  for (const entry of rows) {
+    const customer = customers.get(entry.customer_phone);
+    if (customer) customer.push(entry);
+    else customers.set(entry.customer_phone, [entry]);
+  }
+  const outstanding = rows.reduce((total, entry) => total + entry.total - entry.paid_amount, 0);
   return <section className="space-y-4">
     <h2 className="text-2xl font-semibold">{t("restaurantOps.credit")}</h2>
     <Input type="search" aria-label={t("restaurantOps.searchCustomer")} placeholder={t("restaurantOps.searchCustomer")}
       value={search} onChange={(e) => setSearch(e.target.value)} />
-    {credit.isError && <p role="alert">{t("cashier.loadFailed")}</p>}
+    {(credit.isError || orderNumbers.isError) && <p role="alert">{t("cashier.loadFailed")}</p>}
     {credit.isPending && <p role="status">{t("admin.loading")}</p>}
     {credit.isSuccess && rows.length === 0 && <p className="text-muted-foreground">{t("restaurantOps.empty")}</p>}
-    {rows.map((entry) => {
+    {!!rows.length && <p className="rounded-lg bg-muted px-3 py-2 text-sm">
+      {t("restaurantCompact.receivable")} · <strong>{formatCFA(outstanding)}</strong>
+    </p>}
+    {[...customers].map(([phone, entries]) => (
+      <details key={phone} className="rounded-lg border bg-card p-3">
+        <summary className="cursor-pointer font-semibold">
+          {entries[0].customer_name} · {formatCFA(entries.reduce((total, entry) => total + entry.total - entry.paid_amount, 0))}
+        </summary>
+        <p className="my-2 text-sm text-muted-foreground">{phone}</p>
+        <div className="space-y-2">
+    {entries.map((entry) => {
+      const numbers = orderNumbers.data?.get(entry.id) ?? [];
       const balance = entry.total - entry.paid_amount;
       return <article key={entry.id} className="space-y-3 rounded-xl border bg-card p-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <div><p className="font-semibold">{entry.customer_name}</p><p className="text-sm text-muted-foreground">{entry.customer_phone}</p></div>
+          <div><p className="font-semibold">{numbers.map((number) => `#${number}`).join(" · ") || formatCFA(entry.total)}</p><p className="text-sm text-muted-foreground">{new Date(entry.recorded_at).toLocaleDateString(undefined, { timeZone: "Africa/Bissau" })}</p></div>
           <div className="text-right">
             <p className="text-sm">{t("restaurantOps.balance")} · <strong>{formatCFA(balance)}</strong></p>
             {entry.due_on && <p className="text-xs text-muted-foreground">{t("restaurantOps.dueDate")} · {entry.due_on}</p>}
@@ -163,5 +193,8 @@ export function RestaurantCredit({ businessId, userId }: { businessId: string; u
         </>}
       </article>;
     })}
+        </div>
+      </details>
+    ))}
   </section>;
 }

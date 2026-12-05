@@ -4,7 +4,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { RestaurantSalesDay } from "@/components/RestaurantSalesDay";
-import { RestaurantPosSales } from "@/components/RestaurantPosSales";
 import { RestaurantCashierHistory } from "@/components/RestaurantCashierQueue";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -58,9 +57,7 @@ export function RestaurantCashier({ businessId, userId, businessName, view = "cl
           {report.data && <CountForm key={`${userId}-${day}`} businessId={businessId} day={day} summary={report.data} />}
         </section>
       )}
-      {view === "paid" && day && <RestaurantPosSales businessId={businessId} userId={userId} businessDay={businessDay} day={day} />}
-      {view === "paid" && <RestaurantPosSales businessId={businessId} userId={userId} businessDay={businessDay}
-        onDay={(value) => setSelectedDay(value === businessDay ? null : value)} />}
+
     </div>
   );
 }
