@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
@@ -39,26 +40,31 @@ export function RestaurantTables({ businessId }: { businessId: string }) {
   });
 
   return (
-    <section className="space-y-4 rounded-xl border bg-card p-4">
-      <h2 className="text-xl font-semibold">{t("restaurantTables.title")}</h2>
-      <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => {
-        event.preventDefault();
-        if (valid && !add.isPending) add.mutate(tableNumber);
-      }}>
-        <label className="space-y-1 text-sm">
-          <span>{t("manualOrder.tableNumber")}</span>
-          <Input inputMode="numeric" maxLength={10} value={value}
-            onChange={(event) => setValue(event.target.value.replace(/\D/g, ""))} />
-        </label>
-        <Button disabled={!valid || add.isPending}>{t("restaurantTables.add")}</Button>
-      </form>
+    <section className="min-w-0 space-y-4 rounded-xl border bg-card p-3 sm:p-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <h2 className="text-2xl font-semibold">{t("restaurantTables.title")}</h2>
+        <form className="flex w-full min-w-0 flex-wrap items-end gap-2 sm:w-auto" onSubmit={(event) => {
+          event.preventDefault();
+          if (valid && !add.isPending) add.mutate(tableNumber);
+        }}>
+          <label className="min-w-0 flex-1 space-y-1 text-sm sm:max-w-44">
+            <span>{t("manualOrder.tableNumber")}</span>
+            <Input inputMode="numeric" maxLength={10} value={value}
+              onChange={(event) => setValue(event.target.value.replace(/\D/g, ""))} />
+          </label>
+          <Button className="min-h-10 max-w-full" disabled={!valid || add.isPending}>{t("restaurantTables.add")}</Button>
+        </form>
+      </div>
       {tables.isError && <Button variant="outline" onClick={() => void tables.refetch()}>{t("common.tryAgain")}</Button>}
       {tables.data?.length === 0 && <p className="text-sm text-muted-foreground">{t("restaurantTables.empty")}</p>}
-      <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+      <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-3">
         {tables.data?.map((table) => (
-          <li key={table.table_number} className="rounded-lg border p-3">
-            <p className="font-medium">{t("manualOrder.table", { number: table.table_number })}</p>
-            <p className="text-sm text-muted-foreground">{t(table.occupied ? "restaurantTables.occupied" : "restaurantTables.free")}</p>
+          <li key={table.table_number} className="min-w-0 space-y-2 rounded-lg border bg-background p-3 sm:p-4">
+            <p className="break-words text-lg font-semibold">{t("manualOrder.table", { number: table.table_number })}</p>
+            <p className={cn("inline-flex rounded-full px-2 py-1 text-sm font-medium",
+              table.occupied ? "bg-primary/10 text-foreground" : "bg-muted text-foreground")}>
+              {t(table.occupied ? "restaurantTables.occupied" : "restaurantTables.free")}
+            </p>
           </li>
         ))}
       </ul>

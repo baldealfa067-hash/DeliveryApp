@@ -90,7 +90,7 @@ function OrderProgress({ order }: { order: Order }) {
     : order.payment_status === "pendente" && !HISTORY_STATUSES.includes(order.status) ? "unpaid" : null;
   return <span className="inline-flex flex-wrap items-center gap-1">
     {(!manual || !state) && <StatusBadge status={order.status} />}
-    {state && <span className="rounded-full bg-muted px-2.5 py-1 text-xs">{t(`restaurantPos.${state}`)}</span>}
+    {state && <span className="rounded-full bg-muted px-2.5 py-1 text-sm">{t(`restaurantPos.${state}`)}</span>}
   </span>;
 }
 
@@ -388,9 +388,9 @@ const OrderManagement = ({ businessId, canCancel, newOrder, onNewOrderOpened, sh
 
   return (
     <div translate="no" className="notranslate">
-      <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(320px,0.75fr)]">
+      <div className={cn("grid items-start gap-4", wide && detailOpen && selected && "grid-cols-[minmax(0,1fr)_minmax(360px,0.8fr)]")}>
         <div className="min-w-0">
-          <Input className="mb-3" type="search" aria-label={t("restaurantTables.search")}
+          <Input className="mb-3 h-12 text-base" type="search" aria-label={t("restaurantTables.search")}
             placeholder={t("restaurantTables.search")} value={search} onChange={(event) => setSearch(event.target.value)} />
           {showSourceFilter && <div className="mb-3 flex flex-wrap gap-2">
             {["all", "online", "manual"].map((value) => (
@@ -405,9 +405,9 @@ const OrderManagement = ({ businessId, canCancel, newOrder, onNewOrderOpened, sh
               setSelectedOrder(null);
             }}
           >
-            <TabsList className="grid w-full grid-cols-2">
+            <TabsList className="grid h-auto min-h-12 w-full grid-cols-2">
               {["active", "history"].map((view) => (
-                <TabsTrigger key={view} value={view}>{t(`restaurantPos.${view}`)} · {ordersFor(view).length}</TabsTrigger>
+                <TabsTrigger key={view} className="min-h-10 px-1 text-sm sm:text-base" value={view}>{t(`restaurantPos.${view}`)} · {ordersFor(view).length}</TabsTrigger>
               ))}
             </TabsList>
             {["active", "history"].map((view) => {
@@ -442,8 +442,8 @@ const OrderManagement = ({ businessId, canCancel, newOrder, onNewOrderOpened, sh
                     <div className="mt-3 space-y-4">
                       {[...groups].map(([label, orders]) => (
                         <section key={label} className="space-y-2">
-                          <h2 className="font-semibold">{label}</h2>
-                          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                          <h2 className="text-lg font-semibold">{label}</h2>
+                          <div className={cn("grid grid-cols-1 gap-3", !(wide && detailOpen && selected) && orders.length > 1 && "lg:grid-cols-[repeat(auto-fit,minmax(19rem,1fr))]")}>
                             {[...new Map(orders.map((order) => [
                               view === "active" && order.table_number && order.restaurant_group_id &&
                                 usesRestaurantCheckout(order) && order.payment_status === "pendente"
@@ -468,11 +468,11 @@ const OrderManagement = ({ businessId, canCancel, newOrder, onNewOrderOpened, sh
           </Tabs>
 
         </div>
-        {wide ? (
+        {wide ? (detailOpen && selected && (
           <aside className="sticky top-4 max-h-[calc(100dvh-2rem)] min-w-0 space-y-4 overflow-y-auto rounded-xl border bg-card p-4">
-            {detailOpen && selected ? orderDetails : <p className="text-sm text-muted-foreground">{t("restaurantTables.selectOrder")}</p>}
+            {orderDetails}
           </aside>
-        ) : <Dialog open={detailOpen && !!selected} onOpenChange={(open) => { if (!open) closeDetails(); }}>
+        )) : <Dialog open={detailOpen && !!selected} onOpenChange={(open) => { if (!open) closeDetails(); }}>
           <DialogContent translate="no" className="notranslate max-h-[90dvh] w-[calc(100vw-1rem)] max-w-lg overflow-y-auto [&>*]:min-w-0">
             {orderDetails}
           </DialogContent>
@@ -616,28 +616,28 @@ const OrderCard = ({ order, members, visibleOrders, selectedId, onOpen }: {
   const account = members.length > 0 && !!order.table_number;
   const total = account ? members.reduce((sum, member) => sum + member.total, 0) : order.total;
   if (account) {
-    return <article className="space-y-2 rounded-lg border bg-card px-3 py-2">
+    return <article className="space-y-2 rounded-lg border bg-card px-4 py-3">
       <div className="flex items-center justify-between gap-2">
-        <p className="font-semibold">{t("manualOrder.table", { number: order.table_number })}</p>
+        <p className="text-lg font-semibold">{t("manualOrder.table", { number: order.table_number })}</p>
         <OrderTotals variant="stacked" total={total} consumptionOption={order.consumption_option} />
       </div>
       <div className="divide-y">
         {members.filter((member) => visibleOrders.some(({ id }) => id === member.id)).map((member) => <button key={member.id} type="button" aria-pressed={member.id === selectedId}
-          className="flex min-h-9 w-full flex-wrap items-center justify-between gap-2 rounded px-1 text-left text-sm hover:bg-muted aria-pressed:bg-muted"
+          className="flex min-h-12 w-full flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded px-1 py-2 text-left text-base hover:bg-muted aria-pressed:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           onClick={() => onOpen(member)}>
           <span className="font-medium">#{member.order_number}</span>
           <OrderProgress order={member} />
-          <span>{formatCFA(member.total)}</span>
+          <span className="font-semibold tabular-nums">{formatCFA(member.total)}</span>
         </button>)}
       </div>
     </article>;
   }
   return (
     <button type="button" onClick={() => onOpen(order)} aria-pressed={selectedId === order.id}
-      className="aria-pressed:border-primary flex w-full flex-wrap items-center justify-between gap-2 rounded-lg border bg-card px-3 py-2 text-left hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      className="aria-pressed:border-primary flex w-full flex-wrap items-center justify-between gap-3 rounded-lg border bg-card px-4 py-3 text-left hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
       <div className="min-w-0">
-        <p className="font-semibold">#{order.order_number}</p>
-        <p className="truncate text-xs text-muted-foreground">
+        <p className="text-lg font-semibold">#{order.order_number}</p>
+        <p className="truncate text-sm text-muted-foreground">
           {t(CONSUMPTION_LABEL_KEYS[order.consumption_option] ?? "", order.consumption_option)}
         </p>
       </div>

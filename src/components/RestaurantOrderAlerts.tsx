@@ -88,13 +88,13 @@ export function RestaurantOrderAlerts({ businessId, onView }: { businessId: stri
   };
 
   const Icon = soundOn ? BellRing : Bell;
-  return <div className="space-y-1">
-    <Button type="button" variant="outline" size="sm" className="w-full justify-start gap-2"
+  return <div className="min-w-0 space-y-1">
+    <Button type="button" variant="outline" size="sm" className="h-auto min-h-9 w-full min-w-0 justify-start gap-2 px-2 py-2 text-left"
       aria-pressed={soundOn} onClick={() => void toggleSound()}>
-      <Icon className="h-4 w-4" aria-hidden />
-      {t(soundOn ? "restaurantOrderAlert.disable" : "restaurantOrderAlert.enable")}
+      <Icon className="h-4 w-4 shrink-0" aria-hidden />
+      <span className="min-w-0 whitespace-normal break-words">{t(soundOn ? "restaurantOrderAlert.disable" : "restaurantOrderAlert.enable")}</span>
     </Button>
-    <Button type="button" variant="ghost" size="sm" className="w-full justify-start"
+    <Button type="button" variant="ghost" size="sm" className="h-auto min-h-9 w-full min-w-0 justify-start whitespace-normal break-words px-2 py-2 text-left"
       disabled={testing} onClick={() => void testNotification()}>
       {t(testing ? "restaurantOrderAlert.testing" : "restaurantOrderAlert.test")}
     </Button>

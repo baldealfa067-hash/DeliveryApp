@@ -302,7 +302,7 @@ const BusinessDashboard = () => {
         )}
       />
 
-      <main className="max-w-[1440px] mx-auto px-4 py-3 pb-[calc(env(safe-area-inset-bottom))]">
+      <main className="w-full px-3 pt-3 sm:px-5 2xl:px-8 pb-[calc(env(safe-area-inset-bottom))]">
         {!profile || !allowedTabs.length ? (
           <Card>
             <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
@@ -315,8 +315,8 @@ const BusinessDashboard = () => {
           </Card>
         ) : (
           <Tabs value={allowedTabs.some(([value]) => value === selectedTab) ? selectedTab : allowedTabs[0]?.[0]} onValueChange={setSelectedTab}
-            className="grid items-start gap-3 lg:grid-cols-[184px_minmax(0,1fr)]">
-            <div className="space-y-2 rounded-xl border bg-card p-2 lg:sticky lg:top-4">
+            className="grid min-w-0 items-start gap-4 md:grid-cols-[clamp(12.5rem,20vw,16rem)_minmax(0,1fr)] lg:gap-6">
+            <div className="min-w-0 space-y-2 rounded-xl border bg-card p-2 md:sticky md:top-4">
               <h1 className="truncate px-2 text-lg font-semibold">{profile.name}</h1>
               {!owner && <p className="truncate px-2 text-sm text-muted-foreground">
                 {user?.user_metadata.full_name || restaurantStaffPhone(user?.email ?? "") || user?.email}
@@ -329,10 +329,10 @@ const BusinessDashboard = () => {
                   if (visible.length === 0 && !(label === "system" && owner)) return null;
                   return <div key={label} className="min-w-0 space-y-1">
                     <p className="px-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">{t(`restaurantProducts.${label}`)}</p>
-                    <div className="flex flex-wrap gap-1 lg:flex-col">
+                    <div className="flex flex-wrap gap-1 md:flex-col">
                       {visible.map(([value, Icon, name]) => (
                         <TabsTrigger key={value} value={value}
-                          className="min-h-9 min-w-0 justify-start gap-2 whitespace-normal px-2 py-2 lg:w-full">
+                          className="min-h-9 min-w-0 justify-start gap-2 whitespace-normal px-2 py-2 md:w-full">
                           <Icon className="h-4 w-4 shrink-0" aria-hidden />
                           <span className="break-words text-left text-sm">{t(name)}</span>
                         </TabsTrigger>
