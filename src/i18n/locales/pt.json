@@ -24,6 +24,15 @@
     "failed": "Não foi possível guardar a integração."
   },
   "payroll": {
+    "manageCategories": "Gerir categorias",
+    "categoryDescription": "Crie categorias personalizadas para os funcionários.",
+    "categoryName": "Nome da categoria",
+    "addCategory": "Criar categoria",
+    "editCategory": "Editar categoria",
+    "cancelCategoryEdit": "Cancelar edição",
+    "noCategories": "Nenhuma categoria criada.",
+    "category": "Categoria",
+    "noCategory": "Sem categoria",
     "employeeSetup": "Define a data de início e os valores salariais.",
     "noEmployees": "Ainda não há funcionários nesta lista.",
     "noPayDue": "Sem valor a pagar",

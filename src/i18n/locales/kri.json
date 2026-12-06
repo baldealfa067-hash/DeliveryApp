@@ -24,6 +24,15 @@
     "failed": "Ka pudi guarda integrason."
   },
   "payroll": {
+    "manageCategories": "Geri kategorias",
+    "categoryDescription": "Kria kategorias pa funsionarius.",
+    "categoryName": "Nomi di kategoria",
+    "addCategory": "Kria kategoria",
+    "editCategory": "Edita kategoria",
+    "cancelCategoryEdit": "Kansela edison",
+    "noCategories": "Ka ten kategoria kriadu.",
+    "category": "Kategoria",
+    "noCategory": "Sin kategoria",
     "employeeSetup": "Pui data di kumésu i valor di salário.",
     "noEmployees": "Inda ka ten trabadjadur na es lista.",
     "noPayDue": "Sin valor pa paga",

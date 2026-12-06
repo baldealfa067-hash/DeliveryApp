@@ -19,6 +19,10 @@ export function RestaurantPayroll({ businessId, businessName }: { businessId: st
   const { t } = useTranslation();
   const qc = useQueryClient();
   const [creationOpen, setCreationOpen] = useState(false);
+  const [categoriesOpen, setCategoriesOpen] = useState(false);
+  const [categoryName, setCategoryName] = useState("");
+  const [editingCategory, setEditingCategory] = useState("");
+  const [newEmployeeCategory, setNewEmployeeCategory] = useState("");
   const [employeeId, setEmployeeId] = useState("");
   const [name, setName] = useState("");
   const [start, setStart] = useState(todayInBissau);
@@ -34,11 +38,78 @@ export function RestaurantPayroll({ businessId, businessName }: { businessId: st
       return data;
     },
   });
+  const categoryKey = ["restaurant-employee-categories", businessId];
+
+  const categories = useQuery({
+    queryKey: categoryKey,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("restaurant_employee_categories")
+        .select("*")
+        .eq("business_id", businessId)
+        .order("name");
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  const saveCategory = useMutation({
+    mutationFn: async () => {
+      const category = categoryName.trim();
+      if (!category) throw new Error(t("payroll.categoryName"));
+
+      if (editingCategory) {
+        const { error } = await supabase
+          .from("restaurant_employee_categories")
+          .update({ name: category })
+          .eq("business_id", businessId)
+          .eq("id", editingCategory)
+          .select("id")
+          .single();
+        if (error) throw error;
+      } else {
+        const { error } = await supabase
+          .from("restaurant_employee_categories")
+          .insert({ business_id: businessId, name: category });
+        if (error) throw error;
+      }
+    },
+    onSuccess: async () => {
+      setCategoryName("");
+      setEditingCategory("");
+      await qc.invalidateQueries({ queryKey: categoryKey });
+      toast.success(t("restaurantOps.saved"));
+    },
+    onError: (error) => toast.error(error.message),
+  });
+
+  const assignCategory = useMutation({
+    mutationFn: async (input: {
+      employeeId: string;
+      categoryId: string;
+    }) => {
+      const { error } = await supabase
+        .from("restaurant_employees")
+        .update({ category_id: input.categoryId || null })
+        .eq("business_id", businessId)
+        .eq("id", input.employeeId)
+        .select("id")
+        .single();
+      if (error) throw error;
+    },
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: key });
+      toast.success(t("restaurantOps.saved"));
+    },
+    onError: (error) => toast.error(error.message),
+  });
+
   const create = useMutation({
     mutationFn: async () => {
       const { data, error } = await supabase.from("restaurant_employees").insert({
         business_id: businessId, name: name.trim(), started_on: start,
         monthly_salary: Number(salary), first_month_salary: Number(first),
+        category_id: newEmployeeCategory || null,
       }).select("id").single();
       if (error) throw error;
       return data.id;
@@ -47,6 +118,7 @@ export function RestaurantPayroll({ businessId, businessName }: { businessId: st
       setEmployeeId(id);
       setCreationOpen(false);
       setName(""); setSalary(""); setFirst("");
+      setNewEmployeeCategory("");
       void qc.invalidateQueries({ queryKey: key });
       toast.success(t("restaurantOps.saved"));
     },
@@ -56,6 +128,71 @@ export function RestaurantPayroll({ businessId, businessName }: { businessId: st
   return <section className="max-w-3xl space-y-4 rounded-xl border bg-card p-4">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <h2 className="text-xl font-semibold">{t("payroll.title")}</h2>
+      <Dialog open={categoriesOpen} onOpenChange={setCategoriesOpen}>
+        <DialogTrigger asChild>
+          <Button type="button" variant="outline">
+            {t("payroll.manageCategories")}
+          </Button>
+        </DialogTrigger>
+        <DialogContent className="max-h-[90dvh] max-w-lg overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{t("payroll.manageCategories")}</DialogTitle>
+            <DialogDescription>
+              {t("payroll.categoryDescription")}
+            </DialogDescription>
+          </DialogHeader>
+          <form className="space-y-3" onSubmit={(event) => {
+            event.preventDefault();
+            if (categoryName.trim() && !saveCategory.isPending)
+              saveCategory.mutate();
+          }}>
+            <label className="text-sm">
+              {t("payroll.categoryName")}
+              <Input required maxLength={120}
+                value={categoryName}
+                disabled={saveCategory.isPending}
+                onChange={(event) => setCategoryName(event.target.value)}
+              />
+            </label>
+            <Button disabled={!categoryName.trim() || saveCategory.isPending}>
+              {editingCategory ? t("common.save") : t("payroll.addCategory")}
+            </Button>
+            {editingCategory && <Button type="button" variant="ghost"
+              disabled={saveCategory.isPending}
+              onClick={() => {
+                setEditingCategory("");
+                setCategoryName("");
+              }}>
+              {t("payroll.cancelCategoryEdit")}
+            </Button>}
+          </form>
+          {categories.isPending && <p>{t("common.loading")}</p>}
+          {categories.isError && <Button variant="outline"
+            onClick={() => void categories.refetch()}>
+            {t("common.tryAgain")}
+          </Button>}
+          {categories.data?.length === 0 &&
+            <p className="text-sm text-muted-foreground">
+              {t("payroll.noCategories")}
+            </p>}
+          <div className="divide-y">
+            {categories.data?.map((category) => (
+              <div key={category.id}
+                className="flex items-center justify-between gap-2 py-2">
+                <span className="break-words">{category.name}</span>
+                <Button type="button" variant="outline" size="sm"
+                  disabled={saveCategory.isPending}
+                  onClick={() => {
+                    setEditingCategory(category.id);
+                    setCategoryName(category.name);
+                  }}>
+                  {t("payroll.editCategory")}
+                </Button>
+              </div>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
       <Dialog open={creationOpen} onOpenChange={(open) => { if (!create.isPending) setCreationOpen(open); }}>
         <DialogTrigger asChild><Button type="button">{t("payroll.add")}</Button></DialogTrigger>
         <DialogContent className="max-h-[90dvh] max-w-lg overflow-y-auto">
@@ -79,6 +216,19 @@ export function RestaurantPayroll({ businessId, businessName }: { businessId: st
             <label className="text-sm">{t("payroll.first")}
               <Input type="number" required min="0" max={maxCfa} step="1" value={first} onChange={(event) => setFirst(event.target.value)} />
             </label>
+            <label className="text-sm">{t("payroll.category")}
+              <select className="block h-10 w-full rounded-md border bg-background px-2"
+                value={newEmployeeCategory}
+                disabled={!categories.isSuccess}
+                onChange={(event) => setNewEmployeeCategory(event.target.value)}>
+                <option value="">{t("payroll.noCategory")}</option>
+                {categories.data?.map((category) =>
+                  <option key={category.id} value={category.id}>
+                    {category.name}
+                  </option>
+                )}
+              </select>
+            </label>
             <Button className="sm:justify-self-start" disabled={create.isPending}>{t("common.save")}</Button>
           </form>
         </DialogContent>
@@ -91,11 +241,39 @@ export function RestaurantPayroll({ businessId, businessName }: { businessId: st
       {employees.data.map((item) => <li key={item.id}>
         <button type="button" aria-pressed={item.id === employeeId} onClick={() => setEmployeeId(item.id)}
           className="flex w-full flex-wrap items-center justify-between gap-2 rounded-md px-3 py-2 text-left hover:bg-muted/60 aria-pressed:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-          <span className="min-w-0 break-words font-medium">{item.name}</span>
+          <span className="min-w-0 break-words font-medium">
+            {item.name}
+            <span className="block text-xs font-normal text-muted-foreground">
+              {categories.isSuccess
+                ? categories.data.find((category) => category.id === item.category_id)?.name
+                  ?? t("payroll.noCategory")
+                : categories.isPending ? t("common.loading") : "—"}
+            </span>
+          </span>
           <span className="shrink-0 text-sm">{formatCFA(item.monthly_salary)}</span>
         </button>
       </li>)}
     </ul>}
+    {employee && <div className="rounded-lg border p-3">
+      <label className="text-sm font-medium">
+        {t("payroll.category")} — {employee.name}
+        <select
+          className="mt-2 block h-10 w-full rounded-md border bg-background px-2"
+          value={employee.category_id || ""}
+          disabled={!categories.isSuccess || assignCategory.isPending}
+          onChange={(event) => assignCategory.mutate({
+            employeeId: employee.id,
+            categoryId: event.target.value,
+          })}>
+          <option value="">{t("payroll.noCategory")}</option>
+          {categories.data?.map((category) => (
+            <option key={category.id} value={category.id}>
+              {category.name}
+            </option>
+          ))}
+        </select>
+      </label>
+    </div>}
     {employee && <EmployeePayroll key={employee.id} employee={employee} businessName={businessName} />}
   </section>;
 }

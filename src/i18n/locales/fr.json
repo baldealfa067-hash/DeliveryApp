@@ -24,6 +24,15 @@
     "failed": "Impossible d’enregistrer l’intégration."
   },
   "payroll": {
+    "manageCategories": "Gérer les catégories",
+    "categoryDescription": "Créez des catégories personnalisées pour les employés.",
+    "categoryName": "Nom de la catégorie",
+    "addCategory": "Créer une catégorie",
+    "editCategory": "Modifier la catégorie",
+    "cancelCategoryEdit": "Annuler la modification",
+    "noCategories": "Aucune catégorie créée.",
+    "category": "Catégorie",
+    "noCategory": "Non attribuée",
     "employeeSetup": "Indiquez la date de début et les montants du salaire.",
     "noEmployees": "Cette liste ne contient encore aucun employé.",
     "noPayDue": "Aucun montant dû",

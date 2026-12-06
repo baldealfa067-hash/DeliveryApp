@@ -24,6 +24,15 @@
     "failed": "Could not save the integration."
   },
   "payroll": {
+    "manageCategories": "Manage categories",
+    "categoryDescription": "Create custom employee categories.",
+    "categoryName": "Category name",
+    "addCategory": "Create category",
+    "editCategory": "Edit category",
+    "cancelCategoryEdit": "Cancel editing",
+    "noCategories": "No categories created.",
+    "category": "Category",
+    "noCategory": "Unassigned",
     "employeeSetup": "Set the start date and salary amounts.",
     "noEmployees": "There are no employees on this list yet.",
     "noPayDue": "Nothing due",

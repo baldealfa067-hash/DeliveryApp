@@ -1107,11 +1107,52 @@ export type Database = {
         Update: never
         Relationships: []
       }
-      restaurant_employees: {
-        Row: { id: string; business_id: string; name: string; started_on: string; monthly_salary: number; first_month_salary: number }
-        Insert: { business_id: string; name: string; started_on: string; monthly_salary: number; first_month_salary: number }
-        Update: never
+      restaurant_employee_categories: {
+        Row: {
+          id: string
+          business_id: string
+          name: string
+          created_at: string
+        }
+        Insert: {
+          business_id: string
+          name: string
+        }
+        Update: {
+          name?: string
+        }
         Relationships: []
+      }
+      restaurant_employees: {
+        Row: {
+          id: string
+          business_id: string
+          name: string
+          started_on: string
+          monthly_salary: number
+          first_month_salary: number
+          category_id: string | null
+        }
+        Insert: {
+          business_id: string
+          name: string
+          started_on: string
+          monthly_salary: number
+          first_month_salary: number
+          category_id?: string | null
+        }
+        Update: {
+          category_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "restaurant_employees_category_fk"
+            columns: ["business_id", "category_id"]
+            isOneToOne: false
+            referencedRelation: "restaurant_employee_categories"
+            referencedColumns: ["business_id", "id"]
+          }
+        ]
       }
       restaurant_payroll_months: {
         Row: { employee_id: string; month: string; amount: number }
