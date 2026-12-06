@@ -19,6 +19,7 @@ it("guarda o telefone digitado e envia o número normalizado", async () => {
   render(<QueryClientProvider client={new QueryClient()}><MemoryRouter>
     <RestaurantTeam businessId="restaurant" />
   </MemoryRouter></QueryClientProvider>);
+  fireEvent.click(screen.getByRole("button", { name: "Criar funcionário" }));
   fireEvent.change(screen.getByLabelText("Nome do funcionário"), { target: { value: "Ana" } });
   const phone = screen.getByRole("textbox", { name: "Telefone" });
   fireEvent.change(phone, { target: { value: "955 123 456" } });

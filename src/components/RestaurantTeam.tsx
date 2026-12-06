@@ -1,3 +1,4 @@
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PasswordInput } from "@/components/ui/password-input";
 import { PhoneInput } from "@/components/PhoneInput";
 import { isValidPhone, normalizePhone } from "@/lib/clientAuth";
@@ -17,6 +18,7 @@ const permissions = ["orders", "finance", "commission"] as const;
 export function RestaurantTeam({ businessId }: { businessId: string }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
+  const [formOpen, setFormOpen] = useState(false);
   const [editingEmail, setEditingEmail] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -31,6 +33,13 @@ export function RestaurantTeam({ businessId }: { businessId: string }) {
       return data;
     },
   });
+  const resetForm = () => {
+    setEditingEmail(null);
+    setName("");
+    setPhone("");
+    setPin("");
+    setSelected([]);
+  };
   const save = useMutation({
     mutationFn: async ({ email, access }: { email?: string; access: string[] }) => {
       if (!email) {
@@ -50,70 +59,78 @@ export function RestaurantTeam({ businessId }: { businessId: string }) {
     },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey });
-      setEditingEmail(null);
-      setName("");
-      setPhone("");
-      setPin("");
-      setSelected([]);
+      setFormOpen(false);
+      resetForm();
       toast.success(t("restaurantTeam.saved"));
     },
     onError: (error) => toast.error(error.message || t("common.error")),
   });
 
   return (
-    <Card><CardContent className="space-y-4 p-4">
-      <h2 className="font-semibold">{t("restaurantTeam.title")}</h2>
-      <p className="text-sm text-muted-foreground">{t("restaurantTeam.hint")}</p>
+    <Card className="max-w-3xl"><CardContent className="space-y-4 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-xl font-semibold">{t("restaurantTeam.title")}</h2>
+        <Button type="button" onClick={() => { resetForm(); setFormOpen(true); }}>{t("restaurantTeam.create")}</Button>
+      </div>
       <Link className="text-sm underline" to="/login?mode=equipa">{t("restaurantTeam.login")}</Link>
-      <form className="space-y-3" onSubmit={(event) => {
-        event.preventDefault();
-        if (!name.trim() || !selected.length || save.isPending) return;
-        if (!editingEmail && (!isValidPhone(phone) || !isRestaurantStaffPin(pin))) return;
-        save.mutate({ email: editingEmail ?? undefined, access: selected });
+      <Dialog open={formOpen} onOpenChange={(open) => {
+        if (save.isPending) return;
+        setFormOpen(open);
+        if (!open) resetForm();
       }}>
-        <label className="block space-y-1 text-sm">
-          <span>{t("restaurantPos.employeeName")}</span>
-          <Input required maxLength={100} value={name} onChange={(event) => setName(event.target.value)} />
-        </label>
-        {editingEmail ? (
-          <div className="flex items-center justify-between gap-2 text-sm">
-            <span>{restaurantStaffPhone(editingEmail) ?? editingEmail}</span>
-            <Button variant="ghost" type="button" onClick={() => { setEditingEmail(null); setName(""); setSelected([]); }}>{t("common.cancel")}</Button>
-          </div>
-        ) : (
-          <>
-            <PhoneInput required value={phone} onChange={(event) => setPhone(event.target.value)} aria-label={t("auth.phone")} placeholder={t("auth.phonePlaceholder")} />
-            <PasswordInput required inputMode="numeric" autoComplete="new-password" maxLength={RESTAURANT_STAFF_PIN_LENGTH}
-              aria-label={t("restaurantTeam.pinSixDigits")} placeholder={t("restaurantTeam.pinSixDigits")}
-              value={pin} onChange={(event) => setPin(event.target.value.replace(/\D/g, "").slice(0, RESTAURANT_STAFF_PIN_LENGTH))} />
-          </>
-        )}
-        <label className="block space-y-1 text-sm">
-          <span>{t("restaurantPos.role")}</span>
-          <select className="block h-10 w-full rounded-md border bg-background px-2"
-            value={selected.length === 1 && selected.includes("orders") ? "cashier" :
-              selected.length === 2 && selected.includes("orders") && selected.includes("finance") ? "manager" : "custom"}
-            onChange={(event) => setSelected(event.target.value === "cashier" ? ["orders"] :
-              event.target.value === "manager" ? ["orders", "finance"] : [])}>
-            <option value="custom">{t("restaurantPos.custom")}</option>
-            <option value="cashier">{t("cashier.tab")}</option>
-            <option value="manager">{t("restaurantPos.manager")}</option>
-          </select>
-        </label>
-        <div className="flex flex-wrap gap-3">
-          {permissions.map((permission) => (
-            <label key={permission} className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={selected.includes(permission)}
-                onChange={(event) => setSelected((current) => event.target.checked
-                  ? [...current, permission] : current.filter((value) => value !== permission))} />
-              {t(`restaurantTeam.${permission}`)}
+        <DialogContent className="max-h-[90dvh] max-w-md overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{t(editingEmail ? "restaurantTeam.edit" : "restaurantTeam.create")}</DialogTitle>
+            <DialogDescription>{t("restaurantTeam.hint")}</DialogDescription>
+          </DialogHeader>
+          <form className="space-y-3" onSubmit={(event) => {
+            event.preventDefault();
+            if (!name.trim() || !selected.length || save.isPending) return;
+            if (!editingEmail && (!isValidPhone(phone) || !isRestaurantStaffPin(pin))) return;
+            save.mutate({ email: editingEmail ?? undefined, access: selected });
+          }}>
+            <label className="block space-y-1 text-sm">
+              <span>{t("restaurantPos.employeeName")}</span>
+              <Input required maxLength={100} value={name} onChange={(event) => setName(event.target.value)} />
             </label>
-          ))}
-        </div>
-        <Button disabled={!name.trim() || !selected.length || save.isPending || (!editingEmail && (!isValidPhone(phone) || !isRestaurantStaffPin(pin)))}>
-          {t(editingEmail ? "restaurantTeam.save" : "restaurantTeam.create")}
-        </Button>
-      </form>
+            {editingEmail ? (
+              <p className="break-words text-sm">{restaurantStaffPhone(editingEmail) ?? editingEmail}</p>
+            ) : (
+              <>
+                <PhoneInput required value={phone} onChange={(event) => setPhone(event.target.value)} aria-label={t("auth.phone")} placeholder={t("auth.phonePlaceholder")} />
+                <PasswordInput required inputMode="numeric" autoComplete="new-password" maxLength={RESTAURANT_STAFF_PIN_LENGTH}
+                  aria-label={t("restaurantTeam.pinSixDigits")} placeholder={t("restaurantTeam.pinSixDigits")}
+                  value={pin} onChange={(event) => setPin(event.target.value.replace(/\D/g, "").slice(0, RESTAURANT_STAFF_PIN_LENGTH))} />
+              </>
+            )}
+            <label className="block space-y-1 text-sm">
+              <span>{t("restaurantPos.role")}</span>
+              <select className="block h-10 w-full rounded-md border bg-background px-2"
+                value={selected.length === 1 && selected.includes("orders") ? "cashier" :
+                  selected.length === 2 && selected.includes("orders") && selected.includes("finance") ? "manager" : "custom"}
+                onChange={(event) => setSelected(event.target.value === "cashier" ? ["orders"] :
+                  event.target.value === "manager" ? ["orders", "finance"] : [])}>
+                <option value="custom">{t("restaurantPos.custom")}</option>
+                <option value="cashier">{t("cashier.tab")}</option>
+                <option value="manager">{t("restaurantPos.manager")}</option>
+              </select>
+            </label>
+            <div className="flex flex-wrap gap-3">
+              {permissions.map((permission) => (
+                <label key={permission} className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" checked={selected.includes(permission)}
+                    onChange={(event) => setSelected((current) => event.target.checked
+                      ? [...current, permission] : current.filter((value) => value !== permission))} />
+                  {t(`restaurantTeam.${permission}`)}
+                </label>
+              ))}
+            </div>
+            <Button disabled={!name.trim() || !selected.length || save.isPending || (!editingEmail && (!isValidPhone(phone) || !isRestaurantStaffPin(pin)))}>
+              {t(editingEmail ? "restaurantTeam.save" : "restaurantTeam.create")}
+            </Button>
+          </form>
+        </DialogContent>
+      </Dialog>
       {team.isError && <Button variant="outline" onClick={() => void team.refetch()}>{t("common.tryAgain")}</Button>}
       {team.data?.map((member) => (
         <div key={member.user_id} className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
@@ -127,6 +144,7 @@ export function RestaurantTeam({ businessId }: { businessId: string }) {
               setEditingEmail(member.email);
               setName(member.display_name ?? "");
               setSelected(member.permissions);
+              setFormOpen(true);
             }}>{t("restaurantTeam.edit")}</Button>
             {!!member.permissions.length && <Button variant="ghost" size="sm" disabled={save.isPending}
               onClick={() => save.mutate({ email: member.email, access: [] })}>{t("restaurantTeam.remove")}</Button>}

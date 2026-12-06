@@ -1,3 +1,4 @@
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -16,6 +17,7 @@ const maxCfa = 9999999999999;
 export function RestaurantPayroll({ businessId, businessName }: { businessId: string; businessName: string }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
+  const [creationOpen, setCreationOpen] = useState(false);
   const [employeeId, setEmployeeId] = useState("");
   const [name, setName] = useState("");
   const [start, setStart] = useState(todayInBissau);
@@ -42,6 +44,7 @@ export function RestaurantPayroll({ businessId, businessName }: { businessId: st
     },
     onSuccess: (id) => {
       setEmployeeId(id);
+      setCreationOpen(false);
       setName(""); setSalary(""); setFirst("");
       void qc.invalidateQueries({ queryKey: key });
       toast.success(t("restaurantOps.saved"));
@@ -49,37 +52,49 @@ export function RestaurantPayroll({ businessId, businessName }: { businessId: st
     onError: (error) => toast.error(error.message),
   });
   const employee = employees.data?.find((item) => item.id === employeeId);
-  return <section className="space-y-3 rounded-xl border bg-card p-4">
-    <h2 className="text-xl font-semibold">{t("payroll.title")}</h2>
-    <details className="rounded-md border p-3">
-      <summary className="cursor-pointer font-medium">{t("payroll.add")}</summary>
-      <form className="mt-3 grid gap-3 sm:grid-cols-2" onSubmit={(event) => {
-        event.preventDefault();
-        if (!create.isPending && name.trim() && first !== "") create.mutate();
-      }}>
-        <label className="text-sm">{t("restaurantPos.employeeName")}
-          <Input required maxLength={120} value={name} onChange={(event) => setName(event.target.value)} />
-        </label>
-        <label className="text-sm">{t("payroll.start")}
-          <Input type="date" required min="1900-01-01" max="9998-12-31" value={start} onChange={(event) => setStart(event.target.value)} />
-        </label>
-        <label className="text-sm">{t("payroll.salary")}
-          <Input type="number" required min="1" max={maxCfa} step="1" value={salary} onChange={(event) => setSalary(event.target.value)} />
-        </label>
-        <label className="text-sm">{t("payroll.first")}
-          <Input type="number" required min="0" max={maxCfa} step="1" value={first} onChange={(event) => setFirst(event.target.value)} />
-        </label>
-        <Button className="sm:justify-self-start" disabled={create.isPending}>{t("common.save")}</Button>
-      </form>
-    </details>
+  return <section className="max-w-3xl space-y-4 rounded-xl border bg-card p-4">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <h2 className="text-xl font-semibold">{t("payroll.title")}</h2>
+      <Dialog open={creationOpen} onOpenChange={(open) => { if (!create.isPending) setCreationOpen(open); }}>
+        <DialogTrigger asChild><Button type="button">{t("payroll.add")}</Button></DialogTrigger>
+        <DialogContent className="max-h-[90dvh] max-w-lg overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{t("payroll.add")}</DialogTitle>
+            <DialogDescription>{t("payroll.employeeSetup")}</DialogDescription>
+          </DialogHeader>
+          <form className="mt-3 grid gap-3 sm:grid-cols-2" onSubmit={(event) => {
+            event.preventDefault();
+            if (!create.isPending && name.trim() && first !== "") create.mutate();
+          }}>
+            <label className="text-sm">{t("restaurantPos.employeeName")}
+              <Input required maxLength={120} value={name} onChange={(event) => setName(event.target.value)} />
+            </label>
+            <label className="text-sm">{t("payroll.start")}
+              <Input type="date" required min="1900-01-01" max="9998-12-31" value={start} onChange={(event) => setStart(event.target.value)} />
+            </label>
+            <label className="text-sm">{t("payroll.salary")}
+              <Input type="number" required min="1" max={maxCfa} step="1" value={salary} onChange={(event) => setSalary(event.target.value)} />
+            </label>
+            <label className="text-sm">{t("payroll.first")}
+              <Input type="number" required min="0" max={maxCfa} step="1" value={first} onChange={(event) => setFirst(event.target.value)} />
+            </label>
+            <Button className="sm:justify-self-start" disabled={create.isPending}>{t("common.save")}</Button>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </div>
+    {employees.isPending && <p role="status" className="text-sm text-muted-foreground">{t("common.loading")}</p>}
     {employees.isError && <Button variant="outline" onClick={() => void employees.refetch()}>{t("common.tryAgain")}</Button>}
-    <label className="block text-sm">{t("restaurantPos.employeeName")}
-      <select className="block h-10 w-full rounded-md border bg-background px-2" value={employeeId}
-        onChange={(event) => setEmployeeId(event.target.value)}>
-        <option value="">{t("payroll.selectEmployee")}</option>
-        {employees.data?.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-      </select>
-    </label>
+    {employees.data?.length === 0 && <p className="text-sm text-muted-foreground">{t("payroll.noEmployees")}</p>}
+    {!!employees.data?.length && <ul className="divide-y rounded-lg border">
+      {employees.data.map((item) => <li key={item.id}>
+        <button type="button" aria-pressed={item.id === employeeId} onClick={() => setEmployeeId(item.id)}
+          className="flex w-full flex-wrap items-center justify-between gap-2 rounded-md px-3 py-2 text-left hover:bg-muted/60 aria-pressed:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <span className="min-w-0 break-words font-medium">{item.name}</span>
+          <span className="shrink-0 text-sm">{formatCFA(item.monthly_salary)}</span>
+        </button>
+      </li>)}
+    </ul>}
     {employee && <EmployeePayroll key={employee.id} employee={employee} businessName={businessName} />}
   </section>;
 }

@@ -1,5 +1,7 @@
 {
   "payroll": {
+    "employeeSetup": "Pui data di kumésu i valor di salário.",
+    "noEmployees": "Inda ka ten trabadjadur na es lista.",
     "noPayDue": "Sin valor pa paga",
     "title": "Trabadjaduris i salários",
     "add": "Adisiona trabadjadur",

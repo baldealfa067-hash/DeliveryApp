@@ -1,5 +1,7 @@
 {
   "payroll": {
+    "employeeSetup": "Define a data de início e os valores salariais.",
+    "noEmployees": "Ainda não há funcionários nesta lista.",
     "noPayDue": "Sem valor a pagar",
     "title": "Funcionários e salários",
     "add": "Adicionar funcionário",

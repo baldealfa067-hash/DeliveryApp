@@ -1,5 +1,7 @@
 {
   "payroll": {
+    "employeeSetup": "Set the start date and salary amounts.",
+    "noEmployees": "There are no employees on this list yet.",
     "noPayDue": "Nothing due",
     "title": "Employees and payroll",
     "add": "Add employee",

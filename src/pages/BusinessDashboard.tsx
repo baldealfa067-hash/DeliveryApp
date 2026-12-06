@@ -105,6 +105,7 @@ const BusinessDashboard = () => {
     ] },
     { label: "system", tabs: [
       ["equipa", Users, "restaurantTeam.title", owner],
+      ["funcionarios", Users, "payroll.title", owner],
       ["perfil", Store, "businessDashboard.profileTab", owner],
     ] },
   ] as const;
@@ -624,6 +625,9 @@ const BusinessDashboard = () => {
 
             {owner && <TabsContent value="equipa" className="mt-0 min-w-0 space-y-4">
               <RestaurantTeam businessId={profile.id} />
+            </TabsContent>}
+
+            {owner && <TabsContent value="funcionarios" className="mt-0 min-w-0">
               <RestaurantPayroll businessId={profile.id} businessName={profile.name} />
             </TabsContent>}
 
