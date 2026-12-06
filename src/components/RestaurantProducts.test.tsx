@@ -28,6 +28,8 @@ it("offers every unit while editing an existing product and allows a custom unit
   const dialog = within(screen.getByRole("dialog"));
   const category = dialog.getByRole("combobox", { name: "Categoria do gasto" });
   expect(category).toHaveValue("bar");
+  expect(within(category).getAllByRole("option").map((option) => option.getAttribute("value")))
+    .toEqual(["", "kitchen", "bar"]);
   fireEvent.change(category, { target: { value: "kitchen" } });
   expect(category).toHaveValue("kitchen");
   const unit = dialog.getByRole("combobox", { name: "Unidade" });

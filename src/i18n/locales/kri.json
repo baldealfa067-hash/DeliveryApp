@@ -32,6 +32,14 @@
     "unavailable": "Navegador ka konsegi ativa som. Avizus na ekran ta kontinua ativu."
   },
   "restaurantOps": {
+    "sinceStart": "Disna kumésu",
+    "currentMonth": "Es mês",
+    "rangeStart": "Di",
+    "invalidDates": "Skodje datas válidu pa períudu.",
+    "recordedCollections": "Dinheru resebidu rijistadu",
+    "creditBalance": "Kréditu pa resebe",
+    "withdrawal": "Retirada",
+    "monthlyOutflows": "Rezumu di mês",
     "spendingCategory": "Kategoria di gastu",
     "uncategorized": "Sin kategoria",
     "kitchen": "Kusinha",

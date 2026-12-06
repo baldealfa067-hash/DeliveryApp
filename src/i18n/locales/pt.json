@@ -32,6 +32,14 @@
     "unavailable": "O navegador não conseguiu ativar o som. Os avisos visuais continuam ativos."
   },
   "restaurantOps": {
+    "sinceStart": "Desde o início",
+    "currentMonth": "Este mês",
+    "rangeStart": "De",
+    "invalidDates": "Escolhe datas válidas para o período.",
+    "recordedCollections": "Recebimentos registados",
+    "creditBalance": "Crédito por receber",
+    "withdrawal": "Retirada",
+    "monthlyOutflows": "Resumo mensal",
     "spendingCategory": "Categoria do gasto",
     "uncategorized": "Sem categoria",
     "kitchen": "Cozinha",

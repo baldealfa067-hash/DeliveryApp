@@ -1,4 +1,3 @@
-import { SpendingCategory } from "@/components/SpendingCategory";
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -191,7 +190,7 @@ export function RestaurantPurchases({ businessId }: { businessId: string }) {
     },
     onError: (e) => toast.error(e.message),
   });
-  const updateLine = (id: string, field: "quantity" | "unit_cost" | "category", value: string) =>
+  const updateLine = (id: string, field: "quantity" | "unit_cost", value: string) =>
     setLines((current) => current.map((line) => line.product_id === id ? { ...line, [field]: value } : line));
   const catalog = products.data ?? [];
   const total = lines.reduce((sum, line) => sum + Math.round(Number(line.quantity) * Number(line.unit_cost)), 0);
@@ -235,7 +234,7 @@ export function RestaurantPurchases({ businessId }: { businessId: string }) {
             onChange={(e) => updateLine(line.product_id, "quantity", e.target.value)} /></label>
           <label className="text-xs">{t("restaurantOps.unitCost")}<Input type="number" required min="0" max="99999999" step=".01" value={line.unit_cost}
             onChange={(e) => updateLine(line.product_id, "unit_cost", e.target.value)} /></label>
-          <SpendingCategory value={line.category} onChange={(value) => updateLine(line.product_id, "category", value)} />
+          <p className="text-sm text-muted-foreground">{t(`restaurantOps.${line.category || "uncategorized"}`)}</p>
           <Button type="button" variant="ghost" onClick={() => setLines(lines.filter((entry) => entry.product_id !== line.product_id))}>{t("common.delete")}</Button>
         </div>;
       })}
@@ -267,12 +266,11 @@ export function RestaurantExpenses({ businessId }: { businessId: string }) {
   const businessDay = todayInBissau();
   const [date, setDate] = useState(businessDay);
   const [kind, setKind] = useState("operational");
-  const [category, setCategory] = useState("");
   const [month, setMonth] = useState(businessDay.slice(0, 7));
   const spending = useQuery({
     queryKey: ["restaurant-monthly-spending", businessId, month],
     queryFn: async () => {
-      const { data, error } = await supabase.rpc("get_restaurant_monthly_spending", {
+      const { data, error } = await supabase.rpc("get_restaurant_monthly_outflows", {
         p_business_id: businessId, p_month: `${month}-01`,
       });
       if (error) throw error;
@@ -297,7 +295,7 @@ export function RestaurantExpenses({ businessId }: { businessId: string }) {
   const save = useMutation({
     mutationFn: async () => {
       const { error } = await supabase.from("restaurant_expenses").insert({
-        business_id: businessId, spent_on: date, kind, category: category || null, description: description.trim(), amount: Number(amount), payment_method: method,
+        business_id: businessId, spent_on: date, kind, description: description.trim(), amount: Number(amount), payment_method: method,
       });
       if (error) throw error;
     },
@@ -309,12 +307,16 @@ export function RestaurantExpenses({ businessId }: { businessId: string }) {
     },
     onError: (e) => toast.error(e.message),
   });
+  const monthlyPurchases = spending.data?.filter((row) => row.kind === "purchase") ?? [];
+  const monthlyExpenses = spending.data?.filter((row) => row.kind !== "purchase") ?? [];
+  const businessTotal = spending.data?.reduce((sum, row) =>
+    sum + (row.kind === "purchase" || row.kind === "operational" ? row.amount : 0), 0) ?? 0;
   const consumables = purchases.data?.reduce((sum, purchase) => sum + purchase.consumable_total, 0) ?? 0;
   return <section className="space-y-4">
     <h2 className="text-2xl font-semibold">{t("restaurantOps.expenses")}</h2>
     <section className="space-y-3 rounded-xl border bg-card p-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <h3 className="font-semibold">{t("restaurantOps.monthlySpending")}</h3>
+        <h3 className="font-semibold">{t("restaurantOps.monthlyOutflows")}</h3>
         <label className="text-sm">{t("restaurantOps.spendingMonth")}
           <Input type="month" value={month} max={businessDay.slice(0, 7)}
             onChange={(event) => setMonth(event.target.value || businessDay.slice(0, 7))} />
@@ -322,18 +324,20 @@ export function RestaurantExpenses({ businessId }: { businessId: string }) {
       </div>
       <QueryStatus pending={spending.isPending} failed={spending.isError} empty={spending.data?.length === 0} />
       {!!spending.data?.length && <>
-        <p className="text-sm">{t("restaurantOps.businessSpending")} · <strong>{formatCFA(spending.data.reduce((sum, row) => sum + row.purchases + row.operating, 0))}</strong></p>
-        <div className="divide-y">
-          {spending.data.map((row) => <div key={row.category} className="space-y-1 py-2 text-sm">
-            <div className="flex justify-between gap-2 font-medium">
-              <span>{t(`restaurantOps.${row.category}`)}</span><span>{formatCFA(row.purchases + row.operating)}</span>
-            </div>
-            <p className="text-muted-foreground">
-              {t("restaurantOps.purchases")} {formatCFA(row.purchases)} · {t("restaurantOps.operational")} {formatCFA(row.operating)}
-              {row.personal > 0 && <> · {t("restaurantOps.personal")} {formatCFA(row.personal)}</>}
-            </p>
-          </div>)}
-        </div>
+        <p className="text-sm">{t("restaurantOps.businessSpending")} · <strong>{formatCFA(businessTotal)}</strong></p>
+        {!!monthlyPurchases.length && <div>
+          <h4 className="text-sm font-semibold">{t("restaurantOps.purchases")}</h4>
+          <ul className="divide-y">
+            {monthlyPurchases.map((row) => <li key={row.category} className="flex justify-between gap-2 py-2 text-sm">
+              <span>{t(`restaurantOps.${row.category ?? "uncategorized"}`)}</span><strong>{formatCFA(row.amount)}</strong>
+            </li>)}
+          </ul>
+        </div>}
+        {!!monthlyExpenses.length && <ul className="divide-y">
+          {monthlyExpenses.map((row) => <li key={row.kind} className="flex justify-between gap-2 py-2 text-sm">
+            <span>{t(`restaurantOps.${row.kind}`)}</span><strong>{formatCFA(row.amount)}</strong>
+          </li>)}
+        </ul>}
       </>}
     </section>
     <form className="grid items-end gap-3 rounded-xl border bg-card p-4 sm:grid-cols-2" onSubmit={(e) => {
@@ -345,9 +349,9 @@ export function RestaurantExpenses({ businessId }: { businessId: string }) {
         <select className={selectClass} value={kind} onChange={(e) => setKind(e.target.value)}>
           <option value="operational">{t("restaurantOps.operational")}</option>
           <option value="personal">{t("restaurantOps.personal")}</option>
+          <option value="withdrawal">{t("restaurantOps.withdrawal")}</option>
         </select>
       </label>
-      <SpendingCategory value={category} onChange={setCategory} />
       <label className="space-y-1 text-sm sm:col-span-2">{t("restaurantOps.description")}<Input required maxLength={300} value={description} onChange={(e) => setDescription(e.target.value)} /></label>
       <label className="space-y-1 text-sm">{t("restaurantOps.amount")}<Input required type="number" min="1" max="9999999999999" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
       <PaymentMethod value={method} onChange={(value) => setMethod(value || "cash")} />
@@ -358,7 +362,7 @@ export function RestaurantExpenses({ businessId }: { businessId: string }) {
     <div className="divide-y rounded-lg border bg-card px-4">
       {expenses.data?.map((expense) => (
         <div className="flex flex-wrap justify-between gap-2 py-3 text-sm" key={expense.id}>
-          <span>{expense.description} · {t(`restaurantOps.${expense.kind}`)} · {t(`restaurantOps.${expense.category || "uncategorized"}`)}</span>
+          <span>{expense.description} · {t(`restaurantOps.${expense.kind}`)} · {t(`cashier.${expense.payment_method}`)}</span>
           <strong>{formatCFA(expense.amount)}</strong>
         </div>
       ))}
@@ -433,7 +437,10 @@ export function RestaurantInventory({ businessId }: { businessId: string }) {
   </section>;
 }
 
-type FinanceDay = {
+type FinancePeriod = {
+  received: number;
+  outstanding: number;
+  withdrawals: number;
   sales: number;
   purchases: number;
   consumables: number;
@@ -449,34 +456,56 @@ type FinanceDay = {
 export function RestaurantFinance({ businessId }: { businessId: string }) {
   const { t } = useTranslation();
   const businessDay = todayInBissau();
-  const [date, setDate] = useState(businessDay);
+  const [period, setPeriod] = useState("all");
+  const [start, setStart] = useState(businessDay);
+  const [end, setEnd] = useState(businessDay);
+  const from = period === "all" ? null : period === "month" ? `${businessDay.slice(0, 7)}-01` : start;
+  const to = period === "day" ? start : period === "range" ? end : businessDay;
+  const valid = !!to && to <= businessDay && (period !== "range" && period !== "day" || !!from && from <= to);
   const report = useQuery({
-    queryKey: ["restaurant-operations-finance", businessId, date],
-    enabled: !!date,
+    queryKey: ["restaurant-operations-finance", businessId, from, to],
+    enabled: valid,
     refetchInterval: 15000,
     queryFn: async () => {
-      const { data, error } = await supabase.rpc("get_restaurant_operations_finance", {
-        p_business_id: businessId, p_date: date,
+      const { data, error } = await supabase.rpc("get_restaurant_finance_period", {
+        p_business_id: businessId, p_from: from, p_to: to,
       });
       if (error) throw error;
-      return data as FinanceDay;
+      return data as FinancePeriod;
     },
   });
   const data = report.data;
   const totals = data && [
-    ["registeredSales", data.sales], ["incomingCosts", data.purchases],
+    ["registeredSales", data.sales], ["recordedCollections", data.received],
+    ["creditBalance", data.outstanding], ["incomingCosts", data.purchases],
     ["knownCosts", data.known_cost], ["operational", data.operating],
     ["consumables", data.consumables], ["commissions", data.commissions], ["personal", data.personal],
+    ["withdrawal", data.withdrawals],
   ] as const;
 
   return <section className="space-y-4">
     <div className="flex flex-wrap items-end justify-between gap-3">
       <h2 className="text-2xl font-semibold">{t("restaurantOps.finance")}</h2>
-      <label className="text-sm">{t("cashier.day")}<Input type="date" max={businessDay} value={date}
-        onChange={(event) => setDate(event.target.value || businessDay)} /></label>
+      <label className="text-sm">{t("restaurantCompact.period")}
+        <select className={selectClass} value={period} onChange={(event) => setPeriod(event.target.value)}>
+          <option value="all">{t("restaurantOps.sinceStart")}</option>
+          <option value="month">{t("restaurantOps.currentMonth")}</option>
+          <option value="day">{t("cashier.day")}</option>
+          <option value="range">{t("restaurantCompact.range")}</option>
+        </select>
+      </label>
     </div>
-    <QueryStatus failed={report.isError} pending={report.isPending} />
-    {data && <>
+    {(period === "day" || period === "range") && <div className="flex flex-wrap gap-3">
+      <label className="text-sm">{t(period === "day" ? "cashier.day" : "restaurantOps.rangeStart")}
+        <Input type="date" max={businessDay} value={start} onChange={(event) => setStart(event.target.value)} />
+      </label>
+      {period === "range" && <label className="text-sm">{t("restaurantCompact.through")}
+        <Input type="date" min={start} max={businessDay} value={end} onChange={(event) => setEnd(event.target.value)} />
+      </label>}
+    </div>}
+    {valid ? <QueryStatus failed={report.isError} pending={report.isPending} />
+      : <p role="alert" className="text-sm">{t("restaurantOps.invalidDates")}</p>}
+    {valid && data && <>
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {totals?.map(([key, amount]) => <div key={key} className="rounded-lg border bg-card p-3">
           <p className="text-sm text-muted-foreground">{t(`restaurantOps.${key}`)}</p>

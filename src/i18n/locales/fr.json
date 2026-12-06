@@ -32,6 +32,14 @@
     "unavailable": "Le navigateur n’a pas pu activer le son. Les alertes visuelles restent actives."
   },
   "restaurantOps": {
+    "sinceStart": "Depuis le début",
+    "currentMonth": "Ce mois-ci",
+    "rangeStart": "Du",
+    "invalidDates": "Choisissez des dates valides pour la période.",
+    "recordedCollections": "Encaissements enregistrés",
+    "creditBalance": "Crédit à recevoir",
+    "withdrawal": "Retrait",
+    "monthlyOutflows": "Résumé mensuel",
     "spendingCategory": "Catégorie de dépense",
     "uncategorized": "Sans catégorie",
     "kitchen": "Cuisine",

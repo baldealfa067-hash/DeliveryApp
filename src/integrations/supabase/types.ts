@@ -2836,7 +2836,9 @@ export type Database = {
         Args: { p_product_id: string; p_delta: number; p_reason: string }
         Returns: undefined
       }
+      get_restaurant_monthly_outflows: { Args: { p_business_id: string; p_month: string }; Returns: { kind: string; category: string | null; amount: number }[] }
       get_restaurant_monthly_spending: { Args: { p_business_id: string; p_month: string }; Returns: { category: string; purchases: number; operating: number; personal: number }[] }
+      get_restaurant_finance_period: { Args: { p_business_id: string; p_from: string | null; p_to: string }; Returns: Json }
       get_restaurant_operations_finance: { Args: { p_business_id: string; p_date: string }; Returns: Json }
       get_restaurant_tables: { Args: { p_business_id: string }; Returns: { table_number: number; occupied: boolean }[] }
       is_business_owner: { Args: { p_business_id: string }; Returns: boolean }

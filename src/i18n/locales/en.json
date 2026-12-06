@@ -32,6 +32,14 @@
     "unavailable": "Your browser could not enable sound. Visual alerts remain active."
   },
   "restaurantOps": {
+    "sinceStart": "Since the start",
+    "currentMonth": "This month",
+    "rangeStart": "From",
+    "invalidDates": "Choose valid dates for the period.",
+    "recordedCollections": "Recorded receipts",
+    "creditBalance": "Outstanding credit",
+    "withdrawal": "Withdrawal",
+    "monthlyOutflows": "Monthly summary",
     "spendingCategory": "Spending category",
     "uncategorized": "Uncategorized",
     "kitchen": "Kitchen",
