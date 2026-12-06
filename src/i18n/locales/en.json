@@ -20,6 +20,8 @@
     "receipt": "Print payroll receipt"
   },
   "restaurantCompact": {
+    "hours": "By time",
+    "hoursError": "Choose an end time after the start time, within a 31-day period.",
     "printDailySales": "Print daily sales",
     "orderCount_one": "{{count}} order",
     "orderCount_other": "{{count}} orders",

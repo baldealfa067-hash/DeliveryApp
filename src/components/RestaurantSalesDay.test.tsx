@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { RestaurantCashier } from "@/components/RestaurantCashier";
 import { RestaurantSalesDay } from "@/components/RestaurantSalesDay";
+import { RestaurantPosSales } from "@/components/RestaurantPosSales";
 import i18n from "@/i18n";
 
 const { rpc, printTicket } = vi.hoisted(() => ({ rpc: vi.fn(), printTicket: vi.fn() }));
@@ -56,4 +57,36 @@ it("shows the cashier's own sales and keeps the receipts on the selected date", 
   expect(rpc).toHaveBeenCalledWith("get_restaurant_cashier_receipts", {
     p_business_id: "venue", p_day: "2026-12-03",
   });
+});
+
+it("prints the administrator's selected hours in Bissau time", async () => {
+  await i18n.changeLanguage("pt");
+  rpc.mockImplementation(async (name) => ({
+    data: name === "get_restaurant_pos_sales_window" ? {
+      rows: [{
+        sold_at: "2026-12-05T10:15:00Z", sold_on: "2026-12-05", origin: "manual",
+        employee_id: "a", employee_name: "Caixa", amount: 5000, order_count: 1, order_numbers: ["54"],
+      }],
+      credit: { sold: 0, received: 0 },
+    } : [],
+    error: null,
+  }));
+  render(<QueryClientProvider client={new QueryClient()}>
+    <RestaurantPosSales businessId="venue" userId="owner" businessDay="2026-12-06" all />
+  </QueryClientProvider>);
+  fireEvent.change(screen.getByLabelText("Período"), { target: { value: "hours" } });
+  fireEvent.change(screen.getByLabelText("De (data e hora)"), { target: { value: "2026-12-05T09:00" } });
+  fireEvent.change(screen.getByLabelText("Até (data e hora)"), { target: { value: "2026-12-05T11:00" } });
+  await screen.findByText(/10:15.*Manual/);
+  expect(rpc).toHaveBeenCalledWith("get_restaurant_pos_sales_window", {
+    p_business_id: "venue", p_start_at: "2026-12-05T09:00:00.000Z", p_end_at: "2026-12-05T11:00:00.000Z",
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Imprimir histórico" }));
+  expect(printTicket).toHaveBeenLastCalledWith("Histórico de vendas", expect.objectContaining({
+    meta: [expect.stringMatching(/09:00.*11:00.*Hora de Bissau/)],
+    rows: [expect.objectContaining({ detail: expect.stringContaining("#54"), label: expect.stringContaining("10:15") })],
+  }));
+  fireEvent.change(screen.getByLabelText("Até (data e hora)"), { target: { value: "2026-12-05T08:00" } });
+  expect(screen.getByRole("alert")).toHaveTextContent("hora final");
+  expect(screen.queryByRole("button", { name: "Imprimir histórico" })).not.toBeInTheDocument();
 });

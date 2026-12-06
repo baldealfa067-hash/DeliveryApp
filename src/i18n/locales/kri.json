@@ -20,6 +20,8 @@
     "receipt": "Imprimi resibu di salário"
   },
   "restaurantCompact": {
+    "hours": "Pur ora",
+    "hoursError": "Sukudji un ora final dipus di ora di kumesa, te 31 dia.",
     "printDailySales": "Imprimi vendas di dia",
     "orderCount_one": "{{count}} pididu",
     "orderCount_other": "{{count}} pididus",

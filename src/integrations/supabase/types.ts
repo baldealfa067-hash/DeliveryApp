@@ -2587,6 +2587,13 @@ export type Database = {
       get_my_restaurant_team_access: { Args: never; Returns: { business_id: string; permissions: string[] }[] }
       list_restaurant_team: { Args: { p_business_id: string }; Returns: { user_id: string; email: string; permissions: string[]; display_name: string | null }[] }
       update_restaurant_team_member: { Args: { p_business_id: string; p_email: string; p_permissions: string[]; p_name: string }; Returns: undefined }
+      get_restaurant_pos_sales_window: {
+        Args: { p_business_id: string; p_start_at: string; p_end_at: string }
+        Returns: {
+          rows: { sold_at: string; sold_on: string; employee_id: string | null; employee_name: string | null; origin: string; amount: number; order_count: number; order_numbers: string[] }[]
+          credit: { sold: number; received: number }
+        }
+      }
       get_restaurant_pos_sales: {
         Args: { p_business_id: string; p_from: string; p_until: string; p_all?: boolean }
         Returns: { sold_on: string; employee_id: string | null; employee_name: string | null; origin: string; amount: number; order_count: number; order_numbers: string[] }[]

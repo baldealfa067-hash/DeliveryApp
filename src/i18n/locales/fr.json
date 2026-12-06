@@ -20,6 +20,8 @@
     "receipt": "Imprimer le reçu de salaire"
   },
   "restaurantCompact": {
+    "hours": "Par heure",
+    "hoursError": "Choisissez une heure de fin après le début, sur une période de 31 jours maximum.",
     "printDailySales": "Imprimer les ventes du jour",
     "orderCount_one": "{{count}} commande",
     "orderCount_other": "{{count}} commandes",

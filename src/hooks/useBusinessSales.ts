@@ -64,11 +64,11 @@ export function getRestaurantHistoryEnd(from: string, period: "day" | "month", t
   return Number.isFinite(end.valueOf()) ? end.toISOString().slice(0, 10) : "";
 }
 
-export function useRestaurantPosSales(businessId: string, userId: string, from: string, period: "day" | "month", all: boolean, through?: string) {
+export function useRestaurantPosSales(businessId: string, userId: string, from: string, period: "day" | "month", all: boolean, through?: string, enabled = true) {
   const until = getRestaurantHistoryEnd(from, period, through);
   return useQuery({
     queryKey: ["restaurant-pos-sales", businessId, userId, from, until, all],
-    enabled: !!until && until > from && Date.parse(until) - Date.parse(from) <= 31 * 86400000,
+    enabled: enabled && !!until && until > from && Date.parse(until) - Date.parse(from) <= 31 * 86400000,
     refetchInterval: 15000,
     queryFn: async () => {
       const { data, error } = await supabase.rpc("get_restaurant_pos_sales", {

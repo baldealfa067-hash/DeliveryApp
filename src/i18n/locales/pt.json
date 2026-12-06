@@ -20,6 +20,8 @@
     "receipt": "Imprimir recibo salarial"
   },
   "restaurantCompact": {
+    "hours": "Por hora",
+    "hoursError": "Escolhe uma hora final posterior à inicial, num intervalo de até 31 dias.",
     "printDailySales": "Imprimir vendas do dia",
     "orderCount_one": "{{count}} pedido",
     "orderCount_other": "{{count}} pedidos",
