@@ -1,8 +1,9 @@
-export type PrintRow = { label: string; value?: string; detail?: string };
+export type PrintRow = { label: string; value?: string; detail?: string; quantity?: number };
 export type RestaurantPrintIdentity = { name?: string; phone?: string | null; id?: string };
 export type RestaurantPrintDocument = {
   business?: RestaurantPrintIdentity;
   meta?: string[];
+  service?: { reference: string; priceLabel: string; notes?: { label: string; text: string } };
   rows: PrintRow[];
   total?: PrintRow;
   payment?: PrintRow[];
@@ -45,6 +46,15 @@ export function printTicket(title: string, ticket: RestaurantPrintDocument) {
     .detail { color: #444; font-size: 8pt; white-space: pre-wrap; margin-top: 0.4mm }
     .total { font-size: 12pt; font-weight: bold; margin-top: 1mm; padding: 2.5mm 0 }
     footer { margin-top: 2mm; break-inside: avoid }
+    .service h2 { font-size: 18pt; font-weight: 800 }
+    .service-reference { font-size: 13pt; font-weight: bold; margin: 1mm 0 }
+    .service .rows .row { grid-template-columns: max-content minmax(0, 1fr) max-content;
+      font-size: 12pt; padding-block: 2.2mm }
+    .service .value { font-size: 10pt }
+    .service-price-label { text-align: right; font-size: 8pt; margin-top: 1mm }
+    .quantity { font-size: 14pt; line-height: 1.2; font-variant-numeric: tabular-nums }
+    .service-notes { border: 1px solid #333; padding: 2mm; margin-top: 2mm;
+      break-inside: avoid; white-space: pre-wrap }
     footer p { margin-bottom: 1mm }
     a { color: inherit; font-weight: bold }
   `;
@@ -56,20 +66,29 @@ export function printTicket(title: string, ticket: RestaurantPrintDocument) {
     parent.appendChild(node);
     return node;
   };
+  if (ticket.service) page.body.classList.add("service");
   const header = append(page.body, "header");
   append(header, "h1", ticket.business?.name || "iTudoo");
   if (ticket.business?.phone) append(header, "p", ticket.business.phone);
   append(header, "h2", title);
+  if (ticket.service) append(header, "p", ticket.service.reference, "service-reference");
   for (const line of ticket.meta ?? []) append(header, "p", line, "meta");
 
   const addRow = (parent: HTMLElement, row: PrintRow, className = "row") => {
     const line = append(parent, "div", undefined, className);
+    if (row.quantity != null) append(line, "strong", `${row.quantity} ×`, "quantity");
     const text = append(line, "div", row.label);
     if (row.detail) append(text, "p", row.detail, "detail");
     if (row.value) append(line, "strong", row.value, "value");
   };
   const items = append(page.body, "section", undefined, "rows");
+  if (ticket.service) append(items, "p", ticket.service.priceLabel, "service-price-label");
   for (const row of ticket.rows) addRow(items, row);
+  if (ticket.service?.notes) {
+    const notes = append(page.body, "section", undefined, "service-notes");
+    append(notes, "strong", ticket.service.notes.label);
+    append(notes, "p", ticket.service.notes.text);
+  }
   if (ticket.total) addRow(page.body, ticket.total, "row total");
   if (ticket.payment?.length) {
     const payment = append(page.body, "section", undefined, "payment");

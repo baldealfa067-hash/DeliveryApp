@@ -9,6 +9,12 @@ import { temTaxaDeEntrega, totalAPagar } from "@/components/OrderTotals";
 import type { Order } from "@/hooks/useOrders";
 import { formatCFA } from "@/lib/format";
 
+const serviceTypes: Record<string, string> = {
+  comer_no_local: "businessDetail.consumption.eatIn",
+  para_levar: "businessDetail.consumption.takeAway",
+  entrega: "businessDetail.consumption.delivery",
+};
+
 export function OrderPrintActions({ order, receiptOnly, receiptOrderNumbers, hideReceipt, receiptDetails, receiptTotal }: {
   order: Order;
   receiptOnly?: boolean;
@@ -23,33 +29,57 @@ export function OrderPrintActions({ order, receiptOnly, receiptOrderNumbers, hid
   const print = (kind: "kitchen" | "bar" | "receipt") => {
     const receipt = kind === "receipt";
     const title = receipt ? t("orderPrint.receipt") : kind === "bar" ? t("orderPrint.bar") : t("orderPrint.kitchen");
-    const items = receipt ? order.items : order.items.filter((_, index) => selection.includes(index));
-    const rows: PrintRow[] = items.map((item) => ({
+    const table = order.table_number ? t("manualOrder.table", { number: order.table_number }) : undefined;
+    const date = new Date(order.created_at).toLocaleString(i18n.language, { timeZone: "Africa/Bissau" });
+    if (!receipt) {
+      const items = order.items.filter((_, index) => selection.includes(index));
+      if (!items.length) return;
+      const serviceType = serviceTypes[order.consumption_option];
+      const notes = order.notes?.trim();
+      try {
+        printTicket(title, {
+          business: { name: business.name || order.business_name },
+          service: {
+            reference: [table ?? (serviceType ? t(serviceType) : undefined), `#${order.order_number}`].filter(Boolean).join(" · "),
+            priceLabel: t("orderPrint.unitPrice"),
+            notes: notes ? { label: t("orderTracking.notes"), text: notes } : undefined,
+          },
+          meta: [date],
+          rows: items.map((item) => ({
+            label: item.name,
+            quantity: item.qty,
+            value: formatCFA(item.price),
+          })),
+          total: { label: t("restaurantCompact.orderTotal"), value: formatCFA(order.total) },
+        });
+      } catch {
+        toast.error(t("orderPrint.failed"));
+      }
+      return;
+    }
+
+    const rows: PrintRow[] = order.items.map((item) => ({
       label: `${item.qty} × ${item.name}`,
       value: formatCFA(item.qty * item.price),
       detail: [`${t("orderPrint.unitPrice")} ${formatCFA(item.price)}`,
         item.complimentary && t("orderPrint.complimentary")].filter(Boolean).join(" · "),
     }));
-    if (order.notes && !receipt) rows.push({ label: t("orderTracking.notes"), detail: order.notes });
-    if (!receipt && items.length < order.items.length) {
-      rows.push({ label: t("orderPrint.selectedTotal"), value: formatCFA(items.reduce((sum, item) => sum + item.price * item.qty, 0)) });
-    }
-    if (receipt && temTaxaDeEntrega(order.consumption_option, order.delivery_fee)) {
+    if (temTaxaDeEntrega(order.consumption_option, order.delivery_fee)) {
       rows.push({ label: t("orderTotals.deliveryFee"), value: formatCFA(order.delivery_fee) });
     }
-    const paid = receipt && order.payment_status === "validado";
+    const paid = order.payment_status === "validado";
     try {
       printTicket(title, {
         business: { ...business, name: business.name || order.business_name },
         meta: [
           (receiptOrderNumbers ?? [order.order_number]).map((number) => `#${number}`).join(" · "),
-          new Date(order.created_at).toLocaleString(i18n.language, { timeZone: "Africa/Bissau" }),
-          ...(order.table_number ? [t("manualOrder.table", { number: order.table_number })] : []),
+          date,
+          ...(table ? [table] : []),
         ],
         rows,
         total: {
-          label: t(receipt && !paid ? "orderPrint.amountDue" : "orderTracking.total"),
-          value: formatCFA(receipt ? receiptTotal ?? totalAPagar(order.total, order.consumption_option, order.delivery_fee) : order.total),
+          label: t(!paid ? "orderPrint.amountDue" : "orderTracking.total"),
+          value: formatCFA(receiptTotal ?? totalAPagar(order.total, order.consumption_option, order.delivery_fee)),
         },
         payment: receiptDetails,
         footer: paid ? { message: t("orderPrint.visitAndReview"), url: customerUrl } : undefined,
