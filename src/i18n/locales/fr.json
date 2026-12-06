@@ -120,6 +120,7 @@
     "payLater": "Payer plus tard",
     "quantity": "Quantité",
     "unitCost": "Coût unitaire",
+    "purchaseTotal": "Montant total de l’achat",
     "recordPurchase": "Confirmer l’achat",
     "balance": "Solde restant",
     "recordPayment": "Enregistrer le paiement",
@@ -2143,6 +2144,7 @@
     "pdfFailed": "Impossible de générer le PDF."
   },
   "cashier": {
+    "paid": "Payé",
     "businessDay": "Journée de travail de 08 h à 08 h le lendemain · heure de Bissau",
     "restaurantShiftBasis": "Total du restaurant · commandes créées et payées pendant ce service",
     "tab": "Caisse",

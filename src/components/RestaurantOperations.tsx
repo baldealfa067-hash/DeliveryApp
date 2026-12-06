@@ -328,11 +328,11 @@ export function RestaurantPurchases({ businessId }: { businessId: string }) {
   const [supplier, setSupplier] = useState("");
   const [method, setMethod] = useState<Method | "">("");
   const [productPickerOpen, setProductPickerOpen] = useState(false);
-  const [lines, setLines] = useState<{ product_id: string; quantity: string; unit_cost: string; category: string }[]>([]);
+  const [lines, setLines] = useState<{ product_id: string; quantity: string; line_total: string; category: string }[]>([]);
   const request = useRef<{ key: string; id: string }>();
   const save = useMutation({
     mutationFn: async () => {
-      const items = lines.map((line) => ({ product_id: line.product_id, quantity: Number(line.quantity), unit_cost: Number(line.unit_cost), category: line.category || null }));
+      const items = lines.map((line) => ({ product_id: line.product_id, quantity: Number(line.quantity), line_total: Number(line.line_total), category: line.category || null }));
       const key = JSON.stringify([supplier, date, method, items]);
       if (request.current?.key !== key) request.current = { key, id: crypto.randomUUID() };
       const { error } = await supabase.rpc("record_restaurant_purchase", {
@@ -351,11 +351,11 @@ export function RestaurantPurchases({ businessId }: { businessId: string }) {
     },
     onError: (e) => toast.error(e.message),
   });
-  const updateLine = (id: string, field: "quantity" | "unit_cost", value: string) =>
+  const updateLine = (id: string, field: "quantity" | "line_total", value: string) =>
     setLines((current) => current.map((line) => line.product_id === id ? { ...line, [field]: value } : line));
   const catalog = products.data ?? [];
   const available = catalog.filter((item) => !lines.some((line) => line.product_id === item.id));
-  const total = lines.reduce((sum, line) => sum + Math.round(Number(line.quantity) * Number(line.unit_cost)), 0);
+  const total = lines.reduce((sum, line) => sum + Number(line.line_total), 0);
 
   return <section className="space-y-4">
     <h2 className="text-2xl font-semibold">{t("restaurantOps.purchases")}</h2>
@@ -391,7 +391,7 @@ export function RestaurantPurchases({ businessId }: { businessId: string }) {
                 <CommandItem key={product.id} value={product.id} keywords={[product.name, product.unit]}
                   onSelect={() => {
                     setLines((current) => current.some((line) => line.product_id === product.id) ? current : [...current, {
-                      product_id: product.id, quantity: "1", unit_cost: "", category: product.spending_category ?? "",
+                      product_id: product.id, quantity: "1", line_total: "", category: product.spending_category ?? "",
                     }]);
                     setProductPickerOpen(false);
                   }}>
@@ -409,8 +409,13 @@ export function RestaurantPurchases({ businessId }: { businessId: string }) {
           <span className="text-sm font-medium">{product?.name} · {product?.unit}</span>
           <label className="text-xs">{t("restaurantOps.quantity")}<Input type="number" required min=".001" max="999999" step=".001" value={line.quantity}
             onChange={(e) => updateLine(line.product_id, "quantity", e.target.value)} /></label>
-          <label className="text-xs">{t("restaurantOps.unitCost")}<Input type="number" required min="0" max="99999999" step=".01" value={line.unit_cost}
-            onChange={(e) => updateLine(line.product_id, "unit_cost", e.target.value)} /></label>
+          <label className="text-xs">{t("restaurantOps.purchaseTotal")}
+            <Input type="number" required min="0" max="99999999" step="1" value={line.line_total}
+              onChange={(e) => updateLine(line.product_id, "line_total", e.target.value)} />
+          </label>
+          <label className="text-xs">{t("restaurantOps.unitCost")}
+            <Input readOnly value={Number(line.quantity) > 0 && line.line_total !== "" ? (Number(line.line_total) / Number(line.quantity)).toFixed(2) : ""} />
+          </label>
           <p className="text-sm text-muted-foreground">{t(`restaurantOps.${line.category || "uncategorized"}`)}</p>
           <Button type="button" variant="ghost" onClick={() => setLines(lines.filter((entry) => entry.product_id !== line.product_id))}>{t("common.delete")}</Button>
         </div>;

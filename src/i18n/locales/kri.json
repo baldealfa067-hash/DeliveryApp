@@ -120,6 +120,7 @@
     "payLater": "Paga dipus",
     "quantity": "Kuantidadi",
     "unitCost": "Kustu di unidadi",
+    "purchaseTotal": "Valor total di kompra",
     "recordPurchase": "Konfirma kompra",
     "balance": "Saldo abertu",
     "recordPayment": "Regista pagamentu",
@@ -1829,6 +1830,7 @@
     "pdfFailed": "I ka pudi gera PDF."
   },
   "cashier": {
+    "paid": "Pagu",
     "businessDay": "Dia di tarbadju di 08h00 te 08h00 di dia siginti · ora di Bissau",
     "restaurantShiftBasis": "Total di restoranti · pedidus lansadu i pagu na es turnu",
     "tab": "Kaixa",

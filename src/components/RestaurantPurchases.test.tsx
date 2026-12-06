@@ -26,6 +26,22 @@ it("keeps the product list and filters by a name typed without accents", async (
     expect(list.getAllByRole("option")).toHaveLength(1);
     fireEvent.click(list.getByRole("option", { name: /Açúcar/ }));
     expect(screen.getByText(/Açúcar · kg/)).toBeVisible();
+    const quantity = screen.getByLabelText("Quantidade");
+    const total = screen.getByLabelText("Valor total da compra");
+    const unitCost = screen.getByLabelText("Custo unitário");
+
+    fireEvent.change(quantity, { target: { value: "12" } });
+    fireEvent.change(total, { target: { value: "2000" } });
+
+    expect(unitCost).toHaveValue("166.67");
+    expect(unitCost).toHaveAttribute("readonly");
+
+    fireEvent.change(quantity, { target: { value: "20" } });
+    expect(unitCost).toHaveValue("100.00");
+
+    fireEvent.change(total, { target: { value: "3000" } });
+    expect(unitCost).toHaveValue("150.00");
+
     fireEvent.click(picker);
     expect(within(screen.getByRole("listbox")).getAllByRole("option")).toHaveLength(1);
     expect(screen.getByRole("option", { name: /Azeite/ })).toBeVisible();
