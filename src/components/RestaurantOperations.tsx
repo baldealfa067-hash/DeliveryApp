@@ -1,9 +1,12 @@
+import { ChevronsUpDown } from "lucide-react";
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { todayInBissau } from "@/hooks/useRestaurantBusinessDay";
@@ -324,6 +327,7 @@ export function RestaurantPurchases({ businessId }: { businessId: string }) {
   const purchases = usePurchases(businessId, date);
   const [supplier, setSupplier] = useState("");
   const [method, setMethod] = useState<Method | "">("");
+  const [productPickerOpen, setProductPickerOpen] = useState(false);
   const [lines, setLines] = useState<{ product_id: string; quantity: string; unit_cost: string; category: string }[]>([]);
   const request = useRef<{ key: string; id: string }>();
   const save = useMutation({
@@ -350,6 +354,7 @@ export function RestaurantPurchases({ businessId }: { businessId: string }) {
   const updateLine = (id: string, field: "quantity" | "unit_cost", value: string) =>
     setLines((current) => current.map((line) => line.product_id === id ? { ...line, [field]: value } : line));
   const catalog = products.data ?? [];
+  const available = catalog.filter((item) => !lines.some((line) => line.product_id === item.id));
   const total = lines.reduce((sum, line) => sum + Math.round(Number(line.quantity) * Number(line.unit_cost)), 0);
 
   return <section className="space-y-4">
@@ -369,20 +374,35 @@ export function RestaurantPurchases({ businessId }: { businessId: string }) {
         <PaymentMethod value={method} onChange={setMethod} allowCredit />
       </div>
       <QueryStatus pending={products.isPending || suppliers.isPending} failed={products.isError || suppliers.isError} />
-      <label className="block space-y-1 text-sm">
-        {t("restaurantOps.selectProduct")}
-        <select className={selectClass} value="" onChange={(event) => {
-          const product = catalog.find((entry) => entry.id === event.target.value);
-          if (product) setLines((current) => [...current, {
-            product_id: product.id, quantity: "1", unit_cost: "", category: product.spending_category ?? "",
-          }]);
-        }} disabled={!catalog.some((item) => !lines.some((line) => line.product_id === item.id))}>
-          <option value="">{t("restaurantOps.selectProduct")}</option>
-          {catalog.filter((item) => !lines.some((line) => line.product_id === item.id)).map((item) =>
-            <option key={item.id} value={item.id}>{item.name} · {item.unit}</option>
-          )}
-        </select>
-      </label>
+      <Popover open={productPickerOpen} onOpenChange={setProductPickerOpen}>
+        <PopoverTrigger asChild>
+          <Button type="button" variant="outline" className="w-full justify-between" disabled={!available.length}>
+            {t("restaurantOps.selectProduct")}
+            <ChevronsUpDown className="h-4 w-4 opacity-60" aria-hidden="true" />
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent align="start" aria-label={t("restaurantOps.selectProduct")}
+          className="w-[var(--radix-popover-trigger-width)] p-0">
+          <Command label={t("manualOrder.searchProducts")} filter={(_id, query, keywords) => Number(searchKey(keywords?.join(" ") ?? "").includes(searchKey(query)))}>
+            <CommandInput aria-label={t("manualOrder.searchProducts")} placeholder={t("manualOrder.searchProducts")} />
+            <CommandList className="max-h-[min(18rem,var(--radix-popover-content-available-height))]">
+              <CommandEmpty>{t("restaurantProducts.empty")}</CommandEmpty>
+              {available.map((product) => (
+                <CommandItem key={product.id} value={product.id} keywords={[product.name, product.unit]}
+                  onSelect={() => {
+                    setLines((current) => current.some((line) => line.product_id === product.id) ? current : [...current, {
+                      product_id: product.id, quantity: "1", unit_cost: "", category: product.spending_category ?? "",
+                    }]);
+                    setProductPickerOpen(false);
+                  }}>
+                  <span className="min-w-0 break-words">{product.name}</span>
+                  <span className="ml-auto shrink-0 pl-3 text-muted-foreground">{product.unit}</span>
+                </CommandItem>
+              ))}
+            </CommandList>
+          </Command>
+        </PopoverContent>
+      </Popover>
       {lines.map((line) => {
         const product = catalog.find((item) => item.id === line.product_id);
         return <div key={line.product_id} className="grid items-end gap-2 border-t pt-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
