@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { todayInBissau } from "@/hooks/useRestaurantBusinessDay";
 import { formatCFA } from "@/lib/format";
@@ -113,6 +114,12 @@ export function RestaurantSuppliers({ businessId }: { businessId: string }) {
   const [payment, setPayment] = useState<{ id: string; amount: string } | null>(null);
   const [method, setMethod] = useState<Method>("cash");
   const request = useRef<{ key: string; id: string }>();
+  const resetSupplierForm = () => {
+    setName("");
+    setPhone("");
+    setOrangeMoneyPhone("");
+    setEditing(null);
+  };
   const save = useMutation({
     mutationFn: async () => {
       const fields = { name: name.trim(), phone: phone.trim() || null, orange_money_phone: orangeMoneyPhone.trim() || null };
@@ -123,7 +130,7 @@ export function RestaurantSuppliers({ businessId }: { businessId: string }) {
     },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["restaurant-suppliers", businessId] });
-      setName(""); setPhone(""); setOrangeMoneyPhone(""); setEditing(null);
+      resetSupplierForm();
     },
     onError: (e) => toast.error(e.message),
   });
@@ -155,9 +162,7 @@ export function RestaurantSuppliers({ businessId }: { businessId: string }) {
     }
   };
 
-  return <section className="space-y-4">
-    <h2 className="text-2xl font-semibold">{t("restaurantOps.suppliers")}</h2>
-    <form className="grid items-end gap-2 rounded-xl border bg-card p-4 sm:grid-cols-[1fr_1fr_1fr_auto]" onSubmit={(e) => {
+  const supplierForm = <form className={editing ? "grid gap-3" : "grid items-end gap-2 rounded-xl border bg-card p-4 sm:grid-cols-[1fr_1fr_1fr_auto]"} onSubmit={(e) => {
       e.preventDefault();
       if (name.trim() && !save.isPending) save.mutate();
     }}>
@@ -167,7 +172,22 @@ export function RestaurantSuppliers({ businessId }: { businessId: string }) {
         <Input type="tel" maxLength={40} value={orangeMoneyPhone} onChange={(e) => setOrangeMoneyPhone(e.target.value)} />
       </label>
       <Button disabled={!name.trim() || save.isPending}>{t(editing ? "common.save" : "restaurantOps.addSupplier")}</Button>
-    </form>
+    </form>;
+
+  return <section className="space-y-4">
+    <h2 className="text-2xl font-semibold">{t("restaurantOps.suppliers")}</h2>
+    {!editing && supplierForm}
+    <Dialog open={!!editing} onOpenChange={(open) => {
+      if (!open && !save.isPending) resetSupplierForm();
+    }}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{t("restaurantOps.editSupplier")}</DialogTitle>
+          <DialogDescription className="sr-only">{t("restaurantOps.suppliers")}</DialogDescription>
+        </DialogHeader>
+        {supplierForm}
+      </DialogContent>
+    </Dialog>
     <QueryStatus pending={suppliers.isPending || purchases.isPending} failed={suppliers.isError || purchases.isError} empty={suppliers.data?.length === 0} />
     {suppliers.data?.map((supplier) => {
       const entries = purchases.data?.filter((entry) => entry.supplier_id === supplier.id) ?? [];

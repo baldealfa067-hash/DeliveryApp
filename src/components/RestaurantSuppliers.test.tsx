@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { RestaurantSuppliers } from "@/components/RestaurantOperations";
 import i18n from "@/i18n";
@@ -21,8 +21,9 @@ it("shows the outstanding balance and opens the supplier's WhatsApp with the sel
       restaurant_purchases: { supplier_id: "s", purchased_on: "2026-12-05" },
     }],
   };
+  const update = vi.fn();
   from.mockImplementation((name: string) => {
-    const query = { select: vi.fn(), eq: vi.fn(), gt: vi.fn(), order: vi.fn(), range: vi.fn() };
+    const query = { select: vi.fn(), eq: vi.fn(), gt: vi.fn(), order: vi.fn(), range: vi.fn(), update, single: vi.fn() };
     Object.values(query).forEach((method) => method.mockReturnValue(query));
     const result = Promise.resolve({ data: tables[name], error: null });
     return Object.assign(query, { then: result.then.bind(result) });
@@ -43,4 +44,14 @@ it("shows the outstanding balance and opens the supplier's WhatsApp with the sel
   expect(printTicket).toHaveBeenCalledWith("Extrato do fornecedor", expect.objectContaining({
     total: expect.objectContaining({ value: expect.stringMatching(/40\s?000\sCFA/) }),
   }));
+
+  fireEvent.click(screen.getByRole("button", { name: "Editar fornecedor" }));
+  const editor = within(await screen.findByRole("dialog", { name: "Editar fornecedor" }));
+  expect(editor.getByLabelText("Número Orange Money")).toHaveValue("966123456");
+  fireEvent.change(editor.getByLabelText("Número Orange Money"), { target: { value: "977123456" } });
+  fireEvent.click(editor.getByRole("button", { name: "Guardar" }));
+  await waitFor(() => expect(update).toHaveBeenCalledWith({
+    name: "Mercado", phone: "955123456", orange_money_phone: "977123456",
+  }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 });
