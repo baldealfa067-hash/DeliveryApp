@@ -1,3 +1,4 @@
+import { AdminOrderIntegrations } from "@/components/AdminOrderIntegrations";
 import { CancelReadyOrder, canCancelReadyOrder } from "@/components/CancelReadyOrder";
 import { AdminDeliveryTariff } from "@/components/AdminDeliveryTariff";
 import { AdminPartnerOnboarding } from "@/components/AdminPartnerOnboarding";
@@ -33,6 +34,7 @@ import {
   Send,
   Bell,
   Coins,
+  Plug,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -108,6 +110,7 @@ type MenuKey =
   | "send_notification"
   | "commissions"
   | "onboarding"
+  | "integrations"
   | "settings";
 
 type ProviderFilter = "todos" | "avaliacao" | "ativos" | "rejeitados";
@@ -717,6 +720,7 @@ const AdminDashboard = () => {
     { key: "stats", label: t("admin.statistics"), icon: <BarChart3 className="h-4 w-4" /> },
     { key: "send_notification", label: t("admin.sendNotification"), icon: <Bell className="h-4 w-4" /> },
     { key: "commissions", label: t("admin.commissions"), icon: <Coins className="h-4 w-4" />, count: pendingCommPayments.length },
+    { key: "integrations", label: t("adminIntegrations.title"), icon: <Plug className="h-4 w-4" /> },
     { key: "settings", label: t("admin.settings"), icon: <Settings className="h-4 w-4" /> },
   ];
 
@@ -1424,6 +1428,8 @@ const AdminDashboard = () => {
               }
             }}
           />
+
+          {menu === "integrations" && user && isAdmin && <AdminOrderIntegrations userId={user.id} restaurants={restaurants} />}
 
           {menu === "settings" && (
             <div className="flex flex-col gap-4 max-w-lg">

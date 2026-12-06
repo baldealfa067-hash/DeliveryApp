@@ -1,4 +1,28 @@
 {
+  "adminIntegrations": {
+    "title": "Integrations",
+    "chooseRestaurant": "Choose restaurant",
+    "partner": "Partner platform",
+    "permissions": "Permissions",
+    "readOnly": "Read orders",
+    "readWrite": "Read and update orders",
+    "create": "Create connection",
+    "empty": "No connections yet.",
+    "existing": "Existing connection",
+    "active": "Active",
+    "suspended": "Suspended",
+    "rotate": "Generate new key",
+    "suspend": "Suspend",
+    "resume": "Reactivate",
+    "rotateHint": "The current key will stop working. Give the new key to the partner.",
+    "suspendHint": "The partner loses access until the connection is reactivated.",
+    "key": "API key",
+    "keyHint": "Copy the key now and share it with the partner through a secure channel. It is shown only once.",
+    "copy": "Copy key",
+    "copied": "Key copied.",
+    "copyFailed": "Select and copy the key manually.",
+    "failed": "Could not save the integration."
+  },
   "payroll": {
     "employeeSetup": "Set the start date and salary amounts.",
     "noEmployees": "There are no employees on this list yet.",

@@ -2879,6 +2879,18 @@ export type Database = {
         Args: { p_id: string; p_employee_id: string; p_month: string; p_month_amount: number; p_paid_on: string; p_amount: number; p_method: string }
         Returns: undefined
       }
+      admin_list_order_integrations: {
+        Args: Record<PropertyKey, never>
+        Returns: { id: string; business_id: string; business_name: string; label: string | null; start_at: string; active: boolean; can_update_orders: boolean }[]
+      }
+      admin_create_order_integration: {
+        Args: { p_business_id: string; p_label: string; p_can_update_orders: boolean }
+        Returns: string
+      }
+      admin_update_order_integration: {
+        Args: { p_id: string; p_active?: boolean; p_can_update_orders?: boolean; p_rotate?: boolean }
+        Returns: string | null
+      }
       get_restaurant_finance_period: { Args: { p_business_id: string; p_from: string | null; p_to: string }; Returns: Json }
       get_restaurant_operations_finance: { Args: { p_business_id: string; p_date: string }; Returns: Json }
       get_restaurant_tables: { Args: { p_business_id: string }; Returns: { table_number: number; occupied: boolean }[] }

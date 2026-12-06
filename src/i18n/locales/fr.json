@@ -1,4 +1,28 @@
 {
+  "adminIntegrations": {
+    "title": "Intégrations",
+    "chooseRestaurant": "Choisir un restaurant",
+    "partner": "Plateforme partenaire",
+    "permissions": "Autorisations",
+    "readOnly": "Consulter les commandes",
+    "readWrite": "Consulter et modifier les commandes",
+    "create": "Créer la connexion",
+    "empty": "Aucune connexion pour le moment.",
+    "existing": "Connexion existante",
+    "active": "Active",
+    "suspended": "Suspendue",
+    "rotate": "Générer une nouvelle clé",
+    "suspend": "Suspendre",
+    "resume": "Réactiver",
+    "rotateHint": "La clé actuelle cessera de fonctionner. Remettez la nouvelle clé au partenaire.",
+    "suspendHint": "Le partenaire perdra son accès jusqu’à la réactivation.",
+    "key": "Clé API",
+    "keyHint": "Copiez la clé et transmettez-la au partenaire par un canal sécurisé. Elle ne s’affiche qu’une fois.",
+    "copy": "Copier la clé",
+    "copied": "Clé copiée.",
+    "copyFailed": "Sélectionnez et copiez la clé manuellement.",
+    "failed": "Impossible d’enregistrer l’intégration."
+  },
   "payroll": {
     "employeeSetup": "Indiquez la date de début et les montants du salaire.",
     "noEmployees": "Cette liste ne contient encore aucun employé.",

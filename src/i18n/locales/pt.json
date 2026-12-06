@@ -1,4 +1,28 @@
 {
+  "adminIntegrations": {
+    "title": "Integrações",
+    "chooseRestaurant": "Escolher restaurante",
+    "partner": "Plataforma parceira",
+    "permissions": "Permissões",
+    "readOnly": "Consultar pedidos",
+    "readWrite": "Consultar e atualizar pedidos",
+    "create": "Criar ligação",
+    "empty": "Ainda não há ligações.",
+    "existing": "Ligação existente",
+    "active": "Ativa",
+    "suspended": "Suspensa",
+    "rotate": "Gerar nova chave",
+    "suspend": "Suspender",
+    "resume": "Reativar",
+    "rotateHint": "A chave atual deixa de funcionar. Entrega a nova chave ao parceiro.",
+    "suspendHint": "A plataforma parceira perde o acesso até a ligação ser reativada.",
+    "key": "Chave da API",
+    "keyHint": "Copia a chave agora e entrega-a ao parceiro por um canal seguro. Só aparece uma vez.",
+    "copy": "Copiar chave",
+    "copied": "Chave copiada.",
+    "copyFailed": "Seleciona e copia a chave manualmente.",
+    "failed": "Não foi possível guardar a integração."
+  },
   "payroll": {
     "employeeSetup": "Define a data de início e os valores salariais.",
     "noEmployees": "Ainda não há funcionários nesta lista.",

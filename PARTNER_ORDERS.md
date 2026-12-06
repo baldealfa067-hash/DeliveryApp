@@ -4,6 +4,8 @@ O iTudoo fornece a API para os sistemas de gestão dos restaurantes. O Gestão P
 
 Cada ligação recebe uma credencial hexadecimal de 64 caracteres, associada a um restaurante. Guardar a credencial no servidor do parceiro e enviá-la em `Authorization: Bearer <token>`. O iTudoo armazena o hash SHA-256 e permite desativar a ligação.
 
+A equipa iTudoo cria e gere cada ligação no painel da plataforma, em **Integrações**. Escolhe o restaurante e o acesso de leitura ou leitura e atualização. A chave aparece ao criar a ligação ou gerar uma nova chave. A chave anterior deixa de funcionar quando é substituída. Uma ligação suspensa bloqueia o acesso até ser reativada. A sincronização inclui pedidos da aplicação criados a partir da data da ligação.
+
 O endereço de produção para chamadas autenticadas será `https://www.itudoo.com/api/partner-orders`. Usar diretamente o domínio com `www` para evitar o redirecionamento que pode remover o cabeçalho de autorização.
 
 ## Ler pedidos

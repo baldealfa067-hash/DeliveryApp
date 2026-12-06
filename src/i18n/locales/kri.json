@@ -1,4 +1,28 @@
 {
+  "adminIntegrations": {
+    "title": "Integrasons",
+    "chooseRestaurant": "Sukudji restoranti",
+    "partner": "Plataforma parseru",
+    "permissions": "Permisons",
+    "readOnly": "Odja pididus",
+    "readWrite": "Odja i atualiza pididus",
+    "create": "Kria ligason",
+    "empty": "Ka ten ligason inda.",
+    "existing": "Ligason ki dja i ten",
+    "active": "Ativu",
+    "suspended": "Suspensu",
+    "rotate": "Gera xabi nobu",
+    "suspend": "Suspende",
+    "resume": "Ativa di nobu",
+    "rotateHint": "Xabi atual ta para di funsiona. Da parseru xabi nobu.",
+    "suspendHint": "Parseru ta perdi asessu te ligason ativa di nobu.",
+    "key": "Xabi API",
+    "keyHint": "Kopia xabi gosi i manda pa parseru na kanal siguru. I ta parsi só un bias.",
+    "copy": "Kopia xabi",
+    "copied": "Xabi kopiadu.",
+    "copyFailed": "Selesiona i kopia xabi na mon.",
+    "failed": "Ka pudi guarda integrason."
+  },
   "payroll": {
     "employeeSetup": "Pui data di kumésu i valor di salário.",
     "noEmployees": "Inda ka ten trabadjadur na es lista.",
