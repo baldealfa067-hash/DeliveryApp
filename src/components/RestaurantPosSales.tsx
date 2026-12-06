@@ -9,13 +9,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatCFA } from "@/lib/format";
 
-export function RestaurantPosSales({ businessId, userId, businessDay, day, all = false, onDay }: {
+export function RestaurantPosSales({ businessId, userId, businessDay, day, all = false, onDay, printOnly = false }: {
   businessId: string;
   userId: string;
   businessDay: string;
   day?: string;
   all?: boolean;
   onDay?: (day: string) => void;
+  printOnly?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const [mode, setMode] = useState("month");
@@ -39,7 +40,7 @@ export function RestaurantPosSales({ businessId, userId, businessDay, day, all =
         p_business_id: businessId, p_from: from, p_until: until, p_all: all,
       });
       if (error) throw error;
-      return data[0];
+      return data[0] ?? null;
     },
   });
   const creditSummary = origin !== "online" && !employee && credit.data && credit.data.sold > 0
@@ -72,6 +73,15 @@ export function RestaurantPosSales({ businessId, userId, businessDay, day, all =
       toast.error(t("orderPrint.failed"));
     }
   };
+
+  const printButton = (
+    <Button type="button" size="sm" variant="outline" disabled={sales.isPending || sales.isError || !rows.length}
+      onClick={print}>
+      {t(printOnly ? "restaurantCompact.printDailySales" : "restaurantCompact.printSales")}
+    </Button>
+  );
+
+  if (printOnly) return printButton;
 
   return (
     <section className="space-y-3 rounded-xl border bg-card p-4">
@@ -122,7 +132,7 @@ export function RestaurantPosSales({ businessId, userId, businessDay, day, all =
           </div>
           {!!creditSummary.length && <p className="text-sm">{creditSummary.join(" · ")}</p>}
           {origin !== "online" && !employee && credit.isError && <p role="alert" className="text-sm">{t("cashier.loadFailed")}</p>}
-          <Button type="button" size="sm" variant="outline" disabled={!rows.length} onClick={print}>{t("restaurantCompact.printSales")}</Button>
+          {printButton}
           {rows.length === 0 && <p className="text-sm text-muted-foreground">{t("restaurantPos.noSales")}</p>}
           <ul className="divide-y">
             {rows.map((row) => (

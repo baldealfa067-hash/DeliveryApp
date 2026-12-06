@@ -10,7 +10,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { OrderPrintActions } from "@/components/OrderPrintActions";
 import { CustomerContactLinks } from "@/components/CustomerContactLinks";
 import { DeliveryConfirmationCode } from "@/components/DeliveryConfirmationCode";
-import { useState, useEffect } from "react";
+import { useState, useEffect, type ReactNode } from "react";
 import {
   Timer,
   XCircle,
@@ -166,9 +166,10 @@ interface OrderManagementProps {
   newOrder?: { id: string; payNow: boolean } | null;
   onNewOrderOpened?: () => void;
   showSourceFilter?: boolean;
+  historyAction?: ReactNode;
 }
 
-const OrderManagement = ({ businessId, canCancel, newOrder, onNewOrderOpened, showSourceFilter = false }: OrderManagementProps) => {
+const OrderManagement = ({ businessId, canCancel, newOrder, onNewOrderOpened, showSourceFilter = false, historyAction }: OrderManagementProps) => {
   const { t } = useTranslation();
   const { data: allOrders = [], isLoading, refetch } = useBusinessOrders(businessId);
   const updateStatus = useUpdateOrderStatus();
@@ -423,6 +424,7 @@ const OrderManagement = ({ businessId, canCancel, newOrder, onNewOrderOpened, sh
               }
               return (
                 <TabsContent key={view} value={view}>
+                  {view === "history" && historyAction && <div className="flex justify-end py-2">{historyAction}</div>}
                   {isLoading ? (
                     <div className="mt-3 flex flex-col gap-3">
                       {Array.from({ length: 3 }).map((_, i) => (

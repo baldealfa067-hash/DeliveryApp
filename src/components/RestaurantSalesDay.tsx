@@ -1,3 +1,4 @@
+import { RestaurantPosSales } from "@/components/RestaurantPosSales";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Card, CardContent } from "@/components/ui/card";
@@ -41,6 +42,8 @@ export function RestaurantSalesDay({ businessId, userId, businessDay, day: contr
             }} />
           </label>
         </div>
+        <RestaurantPosSales businessId={businessId} userId={userId} businessDay={businessDay}
+          day={day} all={all} printOnly />
         {report.isError ? (
           <Button variant="outline" onClick={() => void report.refetch()}>{t("cashier.loadFailed")}</Button>
         ) : report.isPending ? (

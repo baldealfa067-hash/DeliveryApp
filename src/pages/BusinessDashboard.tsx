@@ -356,7 +356,9 @@ const BusinessDashboard = () => {
 
             {ordersAccess && <TabsContent value="pedidos" className="mt-0 min-w-0 space-y-3">
               <OrderManagement businessId={profile.id} canCancel={owner} newOrder={newOrder}
-                onNewOrderOpened={() => setNewOrder(null)} showSourceFilter />
+                onNewOrderOpened={() => setNewOrder(null)} showSourceFilter
+                historyAction={user && <RestaurantPosSales businessId={profile.id} userId={user.id}
+                  businessDay={businessDay} day={businessDay} all={financeAccess} printOnly />} />
             </TabsContent>}
 
             {ordersAccess && user && <TabsContent value="caixa" className="mt-0 space-y-3">

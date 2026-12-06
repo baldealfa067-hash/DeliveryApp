@@ -1,5 +1,6 @@
 {
   "restaurantCompact": {
+    "printDailySales": "Print daily sales",
     "orderCount_one": "{{count}} order",
     "orderCount_other": "{{count}} orders",
     "accountTotal": "Bill total",

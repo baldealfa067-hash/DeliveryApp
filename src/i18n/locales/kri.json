@@ -1,5 +1,6 @@
 {
   "restaurantCompact": {
+    "printDailySales": "Imprimi vendas di dia",
     "orderCount_one": "{{count}} pididu",
     "orderCount_other": "{{count}} pididus",
     "accountTotal": "Total di konta",
