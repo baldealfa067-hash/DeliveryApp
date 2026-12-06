@@ -52,6 +52,11 @@
     "unavailable": "Navegador ka konsegi ativa som. Avizus na ekran ta kontinua ativu."
   },
   "restaurantOps": {
+    "financeFrom": "Di (data i ora)",
+    "financeUntil": "Te (data i ora)",
+    "applyPeriod": "Aplika períudu",
+    "bissauTime": "Ora di Bisau",
+    "dateOnlyEntries": "Rijistus ku data son ta konta na dia di trabadju, ku ta kumesa 08h00.",
     "payrollPaid": "Salários pagus",
     "sinceStart": "Disna kumésu",
     "currentMonth": "Es mês",
@@ -1831,6 +1836,7 @@
     "saved": "Konta atualizadu."
   },
   "orderPrint": {
+    "visitAndReview": "Obrigado pa bu vizita! Bulta na iTudoo pa fazi otru pididu ô dexa bu avaliasón.",
     "selectedTotal": "Subtotal di es komanda",
     "complimentary": "Oferta",
     "unitPrice": "Presu pa unidade",

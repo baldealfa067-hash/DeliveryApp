@@ -1,3 +1,4 @@
+import type { PrintRow } from "@/lib/restaurantPrint";
 import { RestaurantCreditAction } from "@/components/RestaurantCredit";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -108,24 +109,23 @@ export function RestaurantCheckout({ order, orders, onOpenOrder, focusPayment }:
 
   if (receipt.data) {
     const paid = receipt.data;
-    const details = [
-      t(`cashier.${paid.method}`),
+    const details: PrintRow[] = [
+      { label: t("cashier.method"), value: t(`cashier.${paid.method}`) },
       ...(paid.void_count ? [
-        t("orderVoid.receiptAdjustment", { amount: formatCFA(paid.void_amount ?? 0) }),
-        t("orderVoid.receiptNet", { amount: formatCFA(paid.total - (paid.void_amount ?? 0)) }),
+        { label: t("orderVoid.receiptAdjustment", { amount: formatCFA(paid.void_amount ?? 0) }) },
       ] : []),
-      `${t("cashier.received")} · ${formatCFA(paid.received)}`,
-      ...(paid.method === "cash" ? [`${t("cashier.change")} · ${formatCFA(paid.received - paid.total)}`] : []),
+      { label: t("cashier.received"), value: formatCFA(paid.received) },
+      ...(paid.method === "cash" ? [{ label: t("cashier.change"), value: formatCFA(paid.received - paid.total) }] : []),
     ];
     return (
       <section className="space-y-2 rounded-lg border p-3 text-sm">
         <h3 className="font-semibold">{t(paid.void_count ? "orderVoid.adjustedReceipt" : "cashier.confirmed")} · {formatCFA(paid.total - (paid.void_amount ?? 0))}</h3>
-        {details.map((detail) => <p key={detail}>{detail}</p>)}
+        {details.map((detail) => <p key={detail.label}>{detail.label}{detail.value && ` · ${detail.value}`}</p>)}
         <p className="text-muted-foreground">
           {paid.cashier_name && `${paid.cashier_name} · `}{new Date(paid.recorded_at).toLocaleString(i18n.language)}
         </p>
-        <OrderPrintActions receiptOnly receiptDetails={details} receiptOrderNumbers={paid.orders.map((row) => row.number)}
-          order={{ ...order, table_number: paid.table_number, total: paid.total,
+        <OrderPrintActions receiptOnly receiptDetails={details} receiptTotal={paid.total - (paid.void_amount ?? 0)} receiptOrderNumbers={paid.orders.map((row) => row.number)}
+          order={{ ...order, table_number: paid.table_number, total: paid.total, created_at: paid.recorded_at,
             items: paid.orders.flatMap((row) => row.items), payment_status: "validado" }} />
       </section>
     );

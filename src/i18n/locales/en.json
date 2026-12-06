@@ -52,6 +52,11 @@
     "unavailable": "Your browser could not enable sound. Visual alerts remain active."
   },
   "restaurantOps": {
+    "financeFrom": "From (date and time)",
+    "financeUntil": "To (date and time)",
+    "applyPeriod": "Apply period",
+    "bissauTime": "Bissau time",
+    "dateOnlyEntries": "Entries with only a date are included by business day, which starts at 08:00.",
     "payrollPaid": "Payroll paid",
     "sinceStart": "Since the start",
     "currentMonth": "This month",
@@ -2145,6 +2150,7 @@
     "saved": "Bill updated."
   },
   "orderPrint": {
+    "visitAndReview": "Thanks for visiting! Come back to iTudoo to order again or leave a review.",
     "selectedTotal": "Ticket subtotal",
     "complimentary": "Complimentary",
     "unitPrice": "Unit price",

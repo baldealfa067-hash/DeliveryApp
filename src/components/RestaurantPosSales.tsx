@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { printTicket } from "@/components/OrderPrintActions";
+import { printTicket } from "@/lib/restaurantPrint";
+import { useRestaurantPrint } from "@/components/RestaurantPrintContext";
 import { toast } from "sonner";
 import { useState } from "react";
 import { getRestaurantHistoryEnd, useRestaurantPosSales } from "@/hooks/useBusinessSales";
@@ -19,6 +20,7 @@ export function RestaurantPosSales({ businessId, userId, businessDay, day, all =
   printOnly?: boolean;
 }) {
   const { t, i18n } = useTranslation();
+  const { business } = useRestaurantPrint();
   const [mode, setMode] = useState("month");
   const [start, setStart] = useState(businessDay);
   const [finish, setFinish] = useState(businessDay);
@@ -61,14 +63,21 @@ export function RestaurantPosSales({ businessId, userId, businessDay, day, all =
   const print = () => {
     const periodLabel = through ? `${from} — ${through}` : day || mode !== "month" ? from : period;
     try {
-      printTicket(t("restaurantCompact.sales"), [periodLabel,
-        ...rows.map((row) => [
-          row.sold_on, t(`restaurantPos.${row.origin}`), row.employee_name || t("restaurantPos.unassigned"),
-          row.order_numbers.map((number) => `#${number}`).join(" · "), formatCFA(row.amount),
-        ].join(" · ")),
-        `${t("cashier.saleCount", { count })} · ${formatCFA(total)}`,
-        ...creditSummary,
-      ]);
+      printTicket(t("restaurantCompact.sales"), {
+        business,
+        meta: [periodLabel],
+        rows: rows.map((row) => ({
+          label: `${dateFormat.format(new Date(`${row.sold_on}T00:00:00Z`))} · ${t(`restaurantPos.${row.origin}`)}`,
+          value: formatCFA(row.amount),
+          detail: [
+            row.employee_name || t("restaurantPos.unassigned"),
+            t("cashier.saleCount", { count: row.order_count }),
+            row.order_numbers.map((number) => `#${number}`).join(" · "),
+          ].filter(Boolean).join(" · "),
+        })),
+        total: { label: t("cashier.saleCount", { count }), value: formatCFA(total) },
+        payment: creditSummary.map((label) => ({ label })),
+      });
     } catch {
       toast.error(t("orderPrint.failed"));
     }

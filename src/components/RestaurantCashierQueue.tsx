@@ -8,7 +8,8 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { printTicket } from "@/components/OrderPrintActions";
+import { downloadReceiptPdf, printTicket, type PrintRow, type RestaurantPrintDocument } from "@/lib/restaurantPrint";
+import { useRestaurantPrint } from "@/components/RestaurantPrintContext";
 import type { Order } from "@/hooks/useOrders";
 import { supabase } from "@/integrations/supabase/client";
 import { formatCFA } from "@/lib/format";
@@ -49,9 +50,17 @@ function itemLines(items: QueueOrder["items"], complimentary: string) {
   return items.map((item) => `${item.qty} × ${item.name}${item.complimentary ? ` · ${complimentary}` : ""} · ${formatCFA(item.qty * item.price)}`);
 }
 
-function print(title: string, lines: string[], error: string) {
+function receiptItems(items: QueueOrder["items"], complimentary: string): PrintRow[] {
+  return items.map((item) => ({
+    label: `${item.qty} × ${item.name}`,
+    value: formatCFA(item.qty * item.price),
+    detail: item.complimentary ? complimentary : undefined,
+  }));
+}
+
+function print(title: string, ticket: RestaurantPrintDocument, error: string) {
   try {
-    printTicket(title, lines);
+    printTicket(title, ticket);
   } catch {
     toast.error(error);
   }
@@ -61,6 +70,7 @@ export function RestaurantCashierQueue({ businessId, businessName, userId, canCa
   businessId: string; businessName: string; userId: string; canCancel?: boolean; onDelivery: () => void;
 }) {
   const { t, i18n } = useTranslation();
+  const { business } = useRestaurantPrint();
   const [billing, setBilling] = useState<QueueOrder[] | null>(null);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const query = useQuery({
@@ -107,11 +117,12 @@ export function RestaurantCashierQueue({ businessId, businessName, userId, canCa
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <strong className="pr-1 tabular-nums">{formatCFA(sum(orders))}</strong>
-                    <Button type="button" size="sm" variant="outline" onClick={() => print(t("cashierQueue.preview"), [
-                      businessName, section.label,
-                      ...orders.flatMap((order) => [`#${order.order_number}`, ...itemLines(order.items, t("orderPrint.complimentary"))]),
-                      `${t("orderPrint.amountDue")} · ${formatCFA(sum(orders))}`,
-                    ], t("orderPrint.failed"))}>{t("cashierQueue.preview")}</Button>
+                    <Button type="button" size="sm" variant="outline" onClick={() => print(t("cashierQueue.preview"), {
+                      business: { ...business, name: business.name || businessName },
+                      meta: [section.label, orders.map((order) => `#${order.order_number}`).join(" · ")],
+                      rows: orders.flatMap((order) => receiptItems(order.items, t("orderPrint.complimentary"))),
+                      total: { label: t("orderPrint.amountDue"), value: formatCFA(sum(orders)) },
+                    }, t("orderPrint.failed"))}>{t("cashierQueue.preview")}</Button>
                     <RestaurantCreditAction businessId={businessId} orderIds={orders.map((order) => order.id)} total={sum(orders)} />
                     <Button type="button" size="sm" onClick={() => setBilling(orders)}>
                       {t(sum(orders) ? "cashierQueue.charge" : "cashierQueue.closeComplimentary")}
@@ -287,37 +298,35 @@ function ReceiptDialog({ receipt, businessName, onClose }: { receipt: Receipt; b
   const [downloading, setDownloading] = useState(false);
   const number = receipt.receipt_number ?? receipt.orders[0]?.number;
   const title = `${t("cashierQueue.receipt")} #${number}`;
-  const lines = [
-    businessName, new Date(receipt.recorded_at).toLocaleString(i18n.language),
-    ...(receipt.cashier_name ? [`${t("cashier.tab")} · ${receipt.cashier_name}`] : []),
-    ...(receipt.table_number ? [t("manualOrder.table", { number: receipt.table_number })] : []),
-    ...receipt.orders.flatMap((order) => [`#${order.number}`, ...itemLines(order.items, t("orderPrint.complimentary"))]),
-    `${t("orderTracking.total")} · ${formatCFA(receipt.total)}`, t(`cashier.${receipt.method}`),
-    ...(receipt.void_count ? [
-      t("orderVoid.receiptAdjustment", { amount: formatCFA(receipt.void_amount ?? 0) }),
-      t("orderVoid.receiptNet", { amount: formatCFA(receipt.total - (receipt.void_amount ?? 0)) }),
-    ] : []),
-    ...(receipt.payment_reference ? [`${t("cashierQueue.reference")} · ${receipt.payment_reference}`] : []),
-    ...(receipt.method === "cash" ? [
-      `${t("cashier.received")} · ${formatCFA(receipt.received)}`,
-      `${t("cashier.change")} · ${formatCFA(receipt.received - receipt.total)}`,
-    ] : []),
-  ];
+  const { business, customerUrl } = useRestaurantPrint();
+  const ticket: RestaurantPrintDocument = {
+    business: { ...business, name: business.name || businessName },
+    meta: [
+      new Date(receipt.recorded_at).toLocaleString(i18n.language, { timeZone: "Africa/Bissau" }),
+      ...(receipt.cashier_name ? [`${t("cashier.tab")} · ${receipt.cashier_name}`] : []),
+      ...(receipt.table_number ? [t("manualOrder.table", { number: receipt.table_number })] : []),
+      receipt.orders.map((order) => `#${order.number}`).join(" · "),
+    ],
+    rows: receipt.orders.flatMap((order) => receiptItems(order.items, t("orderPrint.complimentary"))),
+    total: { label: t("orderTracking.total"), value: formatCFA(receipt.total - (receipt.void_amount ?? 0)) },
+    payment: [
+      { label: t("cashier.method"), value: t(`cashier.${receipt.method}`) },
+      ...(receipt.void_count ? [
+        { label: t("orderVoid.receiptAdjustment", { amount: formatCFA(receipt.void_amount ?? 0) }) },
+        { label: t("orderVoid.receiptNet", { amount: formatCFA(receipt.total - (receipt.void_amount ?? 0)) }) },
+      ] : []),
+      ...(receipt.payment_reference ? [{ label: t("cashierQueue.reference"), detail: receipt.payment_reference }] : []),
+      ...(receipt.method === "cash" ? [
+        { label: t("cashier.received"), value: formatCFA(receipt.received) },
+        { label: t("cashier.change"), value: formatCFA(receipt.received - receipt.total) },
+      ] : []),
+    ],
+    footer: { message: t("orderPrint.visitAndReview"), url: customerUrl },
+  };
   const download = async () => {
     setDownloading(true);
     try {
-      const { jsPDF } = await import("jspdf");
-      const document = new jsPDF();
-      document.setFontSize(11);
-      let y = 16;
-      for (const line of [title, "", ...lines]) {
-        for (const part of document.splitTextToSize(line.replace(/\u202f/g, " "), 178) as string[]) {
-          if (y > 281) { document.addPage(); y = 16; }
-          document.text(part, 16, y);
-          y += 6;
-        }
-      }
-      document.save(`itudoo-recibo-${number}.pdf`);
+      await downloadReceiptPdf(title, ticket, `itudoo-recibo-${number}.pdf`);
     } catch {
       toast.error(t("cashierQueue.pdfFailed"));
     } finally {
@@ -331,9 +340,25 @@ function ReceiptDialog({ receipt, businessName, onClose }: { receipt: Receipt; b
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{t(receipt.void_count ? "orderVoid.adjustedReceipt" : "cashier.confirmed")}</DialogDescription>
         </DialogHeader>
-        <div className="space-y-1 text-sm">{lines.map((line, index) => <p key={index}>{line}</p>)}</div>
+        <div className="space-y-2 text-sm">
+          <div className="text-center">
+            <p className="text-lg font-semibold">{ticket.business?.name}</p>
+            {ticket.business?.phone && <p>{ticket.business.phone}</p>}
+            {ticket.meta?.map((line) => <p key={line} className="text-muted-foreground">{line}</p>)}
+          </div>
+          <div className="divide-y border-y">
+            {ticket.rows.map((row, index) => <div key={index} className="flex justify-between gap-2 py-2">
+              <span>{row.label}{row.detail && <span className="block text-xs text-muted-foreground">{row.detail}</span>}</span>
+              <strong className="shrink-0">{row.value}</strong>
+            </div>)}
+          </div>
+          <p className="flex justify-between gap-2 text-base font-semibold"><span>{ticket.total?.label}</span><span>{ticket.total?.value}</span></p>
+          {ticket.payment?.map((row) => <p key={row.label} className="flex flex-wrap justify-between gap-2">
+            <span>{row.label}{row.detail && <span className="block break-all text-xs text-muted-foreground">{row.detail}</span>}</span><strong>{row.value}</strong>
+          </p>)}
+        </div>
         <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" onClick={() => print(title, lines, t("orderPrint.failed"))}>{t("cashierQueue.print")}</Button>
+          <Button type="button" variant="outline" onClick={() => print(title, ticket, t("orderPrint.failed"))}>{t("cashierQueue.print")}</Button>
           <Button type="button" disabled={downloading} onClick={() => void download()}>{t("cashierQueue.pdf")}</Button>
         </div>
       </DialogContent>

@@ -52,6 +52,11 @@
     "unavailable": "O navegador não conseguiu ativar o som. Os avisos visuais continuam ativos."
   },
   "restaurantOps": {
+    "financeFrom": "De (data e hora)",
+    "financeUntil": "Até (data e hora)",
+    "applyPeriod": "Aplicar período",
+    "bissauTime": "Hora de Bissau",
+    "dateOnlyEntries": "Os lançamentos que só têm data entram pelo dia de trabalho, que começa às 08h00.",
     "payrollPaid": "Salários pagos",
     "sinceStart": "Desde o início",
     "currentMonth": "Este mês",
@@ -2145,6 +2150,7 @@
     "saved": "Conta atualizada."
   },
   "orderPrint": {
+    "visitAndReview": "Obrigado pela visita! Volta ao iTudoo para encomendar novamente ou deixar a tua avaliação.",
     "selectedTotal": "Subtotal desta comanda",
     "complimentary": "Oferta",
     "unitPrice": "Preço unitário",

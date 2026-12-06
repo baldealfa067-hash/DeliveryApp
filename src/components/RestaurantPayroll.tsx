@@ -5,7 +5,8 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { printTicket } from "@/components/OrderPrintActions";
+import { printTicket } from "@/lib/restaurantPrint";
+import { useRestaurantPrint } from "@/components/RestaurantPrintContext";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { todayInBissau } from "@/hooks/useRestaurantBusinessDay";
@@ -101,6 +102,7 @@ export function RestaurantPayroll({ businessId, businessName }: { businessId: st
 
 function EmployeePayroll({ employee, businessName }: { employee: Employee; businessName: string }) {
   const { t, i18n } = useTranslation();
+  const { business } = useRestaurantPrint();
   const qc = useQueryClient();
   const today = todayInBissau();
   const firstMonth = employee.started_on.slice(0, 7);
@@ -215,8 +217,16 @@ function EmployeePayroll({ employee, businessName }: { employee: Employee; busin
               <span>{payment.paid_on} · {t(`cashier.${payment.method}`)} · {formatCFA(payment.amount)}</span>
               <Button type="button" variant="outline" size="sm" onClick={() => {
                 try {
-                  printTicket(t("payroll.receipt"), [businessName, employee.name, formatMonth.format(new Date(date)),
-                    `${t("payroll.paidOn")} · ${payment.paid_on}`, t(`cashier.${payment.method}`), formatCFA(payment.amount), payment.id]);
+                  printTicket(t("payroll.receipt"), {
+                    business: { ...business, name: business.name || businessName },
+                    meta: [employee.name, formatMonth.format(new Date(date))],
+                    rows: [
+                      { label: t("payroll.paidOn"), value: payment.paid_on },
+                      { label: t("cashier.method"), value: t(`cashier.${payment.method}`) },
+                      { label: t("cashierQueue.reference"), detail: payment.id },
+                    ],
+                    total: { label: t("restaurantOps.amount"), value: formatCFA(payment.amount) },
+                  });
                 } catch { toast.error(t("orderPrint.failed")); }
               }}>{t("payroll.receipt")}</Button>
             </div>

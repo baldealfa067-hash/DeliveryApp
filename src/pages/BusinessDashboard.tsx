@@ -1,3 +1,4 @@
+import { RestaurantPrintContext } from "@/components/RestaurantPrintContext";
 import { RestaurantPayroll } from "@/components/RestaurantPayroll";
 import { RestaurantOrderAlerts } from "@/components/RestaurantOrderAlerts";
 import { RestaurantCredit } from "@/components/RestaurantCredit";
@@ -67,6 +68,7 @@ type DashboardProfile = {
   name: string;
   category: string;
   photo_url: string | null;
+  phone: string | null;
   verification_status: string;
   lat: number | null;
   lng: number | null;
@@ -213,7 +215,7 @@ const BusinessDashboard = () => {
     let active = true;
     setFetching(true);
     (async () => {
-      const columns = "id, user_id, name, category, photo_url, verification_status, lat, lng";
+      const columns = "id, user_id, name, category, photo_url, verification_status, lat, lng, phone";
       const query = supabase.from("profiles").select(columns).eq("profile_type", "business");
       const own = await query.eq("user_id", user.id).maybeSingle();
       const { data } = own.data || !staff.data ? own : await supabase.from("profiles")
@@ -304,6 +306,7 @@ const BusinessDashboard = () => {
         )}
       />
 
+      <RestaurantPrintContext.Provider value={{ name: profile?.name, phone: profile?.phone, id: profile?.id }}>
       <main className="w-full px-3 pt-3 sm:px-5 2xl:px-8 pb-[calc(env(safe-area-inset-bottom))]">
         {!profile || !allowedTabs.length ? (
           <Card>
@@ -715,6 +718,7 @@ const BusinessDashboard = () => {
           </Tabs>
         )}
       </main>
+      </RestaurantPrintContext.Provider>
     </div>
   );
 };

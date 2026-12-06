@@ -68,8 +68,7 @@ it("opens the stored receipt from the cashier history", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Ver recibo" }));
   const dialog = within(await screen.findByRole("dialog"));
   expect(dialog.getByRole("heading", { name: "Recibo #1" })).toBeVisible();
-  expect(dialog.getByText("#1")).toBeVisible();
-  expect(dialog.getByText("#2")).toBeVisible();
+  expect(dialog.getByText("#1 · #2")).toBeVisible();
   expect(dialog.getByRole("button", { name: "Imprimir" })).toBeEnabled();
   expect(dialog.getByRole("button", { name: "Baixar PDF" })).toBeEnabled();
 });

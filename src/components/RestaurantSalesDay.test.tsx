@@ -6,7 +6,7 @@ import { RestaurantSalesDay } from "@/components/RestaurantSalesDay";
 import i18n from "@/i18n";
 
 const { rpc, printTicket } = vi.hoisted(() => ({ rpc: vi.fn(), printTicket: vi.fn() }));
-vi.mock("@/components/OrderPrintActions", () => ({ printTicket }));
+vi.mock("@/lib/restaurantPrint", async (load) => ({ ...await load<typeof import("@/lib/restaurantPrint")>(), printTicket }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc } }));
 
 it("queries the selected date and follows the new business day when showing today", async () => {
@@ -29,9 +29,10 @@ it("queries the selected date and follows the new business day when showing toda
     p_business_id: "venue", p_from: "2026-12-03", p_until: "2026-12-04", p_all: true,
   });
   fireEvent.click(screen.getByRole("button", { name: "Imprimir vendas do dia" }));
-  expect(printTicket).toHaveBeenCalledWith("Histórico de vendas", expect.arrayContaining([
-    "2026-12-03", expect.stringMatching(/#54.*138\s?500\sCFA/),
-  ]));
+  expect(printTicket).toHaveBeenCalledWith("Histórico de vendas", expect.objectContaining({
+    meta: ["2026-12-03"],
+    rows: [expect.objectContaining({ detail: expect.stringContaining("#54"), value: expect.stringMatching(/138\s?500\sCFA/) })],
+  }));
   fireEvent.change(picker, { target: { value: "2026-12-05" } });
   expect(await screen.findByText("0 CFA")).toBeVisible();
   rerender(screenFor("2026-12-06"));

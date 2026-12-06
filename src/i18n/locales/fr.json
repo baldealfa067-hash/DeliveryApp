@@ -52,6 +52,11 @@
     "unavailable": "Le navigateur n’a pas pu activer le son. Les alertes visuelles restent actives."
   },
   "restaurantOps": {
+    "financeFrom": "Du (date et heure)",
+    "financeUntil": "Au (date et heure)",
+    "applyPeriod": "Appliquer la période",
+    "bissauTime": "Heure de Bissau",
+    "dateOnlyEntries": "Les écritures sans heure sont incluses selon la journée de travail, qui commence à 08 h 00.",
     "payrollPaid": "Salaires versés",
     "sinceStart": "Depuis le début",
     "currentMonth": "Ce mois-ci",
@@ -2145,6 +2150,7 @@
     "saved": "Addition mise à jour."
   },
   "orderPrint": {
+    "visitAndReview": "Merci de votre visite ! Retrouvez-nous sur iTudoo pour commander à nouveau ou laisser un avis.",
     "selectedTotal": "Sous-total du bon",
     "complimentary": "Offert",
     "unitPrice": "Prix unitaire",
