@@ -8,6 +8,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { todayInBissau } from "@/hooks/useRestaurantBusinessDay";
 import { formatCFA } from "@/lib/format";
 import { searchKey } from "@/lib/searchKey";
+import { useRestaurantPrint } from "@/components/RestaurantPrintContext";
+import { downloadReceiptPdf, printTicket, type RestaurantPrintDocument } from "@/lib/restaurantPrint";
+import { whatsappNumber } from "@/lib/whatsapp";
 
 const selectClass = "h-10 w-full rounded-md border bg-background px-2 text-sm";
 type Method = "cash" | "orange_money";
@@ -16,7 +19,7 @@ function useSuppliers(businessId: string) {
   return useQuery({
     queryKey: ["restaurant-suppliers", businessId],
     queryFn: async () => {
-      const { data, error } = await supabase.from("restaurant_suppliers").select("id,name,phone")
+      const { data, error } = await supabase.from("restaurant_suppliers").select("id,name,phone,orange_money_phone")
         .eq("business_id", businessId).order("name");
       if (error) throw error;
       return data;
@@ -27,14 +30,25 @@ function useSuppliers(businessId: string) {
 function usePurchases(businessId: string, date?: string) {
   return useQuery({
     queryKey: ["restaurant-purchases", businessId, date],
-    queryFn: async () => {
+    queryFn: () => readPages(async (from, to) => {
       const query = supabase.from("restaurant_purchases").select("*").eq("business_id", businessId);
       const { data, error } = await (date ? query.eq("purchased_on", date) : query.gt("total", 0))
-        .order("purchased_on", { ascending: false }).order("recorded_at", { ascending: false });
+        .order("purchased_on", { ascending: false }).order("recorded_at", { ascending: false })
+        .order("id").range(from, to);
       if (error) throw error;
       return data;
-    },
+    }),
   });
+}
+
+async function readPages<T>(fetchPage: (from: number, to: number) => Promise<T[]>) {
+  const size = 500;
+  const rows: T[] = [];
+  for (let offset = 0; ; offset += size) {
+    const page = await fetchPage(offset, offset + size - 1);
+    rows.push(...page);
+    if (page.length < size) return rows;
+  }
 }
 
 function useCatalog(businessId: string) {
@@ -72,19 +86,36 @@ function QueryStatus({ pending, failed, empty }: { pending: boolean; failed: boo
 }
 
 export function RestaurantSuppliers({ businessId }: { businessId: string }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const { business } = useRestaurantPrint();
   const qc = useQueryClient();
   const suppliers = useSuppliers(businessId);
   const purchases = usePurchases(businessId);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [orangeMoneyPhone, setOrangeMoneyPhone] = useState("");
+  const [selected, setSelected] = useState<string | null>(null);
+  const [receiptId, setReceiptId] = useState<string | null>(null);
+  const [downloading, setDownloading] = useState(false);
+  const payments = useQuery({
+    queryKey: ["restaurant-supplier-payments", businessId, selected],
+    enabled: !!selected,
+    queryFn: () => readPages(async (from, to) => {
+      const { data, error } = await supabase.from("restaurant_supplier_payments")
+        .select("id,purchase_id,payment_amount,payment_method,recorded_at,restaurant_purchases!inner(supplier_id,purchased_on)")
+        .eq("business_id", businessId).eq("restaurant_purchases.supplier_id", selected!)
+        .order("recorded_at", { ascending: false }).order("id").range(from, to);
+      if (error) throw error;
+      return data;
+    }),
+  });
   const [editing, setEditing] = useState<string | null>(null);
   const [payment, setPayment] = useState<{ id: string; amount: string } | null>(null);
   const [method, setMethod] = useState<Method>("cash");
   const request = useRef<{ key: string; id: string }>();
   const save = useMutation({
     mutationFn: async () => {
-      const fields = { name: name.trim(), phone: phone.trim() || null };
+      const fields = { name: name.trim(), phone: phone.trim() || null, orange_money_phone: orangeMoneyPhone.trim() || null };
       const { error } = editing
         ? await supabase.from("restaurant_suppliers").update(fields).eq("business_id", businessId).eq("id", editing).select("id").single()
         : await supabase.from("restaurant_suppliers").insert({ ...fields, business_id: businessId });
@@ -92,7 +123,7 @@ export function RestaurantSuppliers({ businessId }: { businessId: string }) {
     },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["restaurant-suppliers", businessId] });
-      setName(""); setPhone(""); setEditing(null);
+      setName(""); setPhone(""); setOrangeMoneyPhone(""); setEditing(null);
     },
     onError: (e) => toast.error(e.message),
   });
@@ -109,29 +140,104 @@ export function RestaurantSuppliers({ businessId }: { businessId: string }) {
       setPayment(null);
       request.current = undefined;
       void qc.invalidateQueries({ queryKey: ["restaurant-purchases", businessId] });
+      void qc.invalidateQueries({ queryKey: ["restaurant-supplier-payments", businessId] });
     },
     onError: (e) => toast.error(e.message),
   });
+  const dateTime = new Intl.DateTimeFormat(i18n.language === "kri" ? "pt" : i18n.language, {
+    dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Bissau",
+  });
+  const print = (title: string, ticket: RestaurantPrintDocument) => {
+    try {
+      printTicket(title, ticket);
+    } catch {
+      toast.error(t("orderPrint.failed"));
+    }
+  };
+
   return <section className="space-y-4">
     <h2 className="text-2xl font-semibold">{t("restaurantOps.suppliers")}</h2>
-    <form className="grid items-end gap-2 rounded-xl border bg-card p-4 sm:grid-cols-[1fr_1fr_auto]" onSubmit={(e) => {
+    <form className="grid items-end gap-2 rounded-xl border bg-card p-4 sm:grid-cols-[1fr_1fr_1fr_auto]" onSubmit={(e) => {
       e.preventDefault();
       if (name.trim() && !save.isPending) save.mutate();
     }}>
       <label className="space-y-1 text-sm">{t("restaurantProducts.name")}<Input required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} /></label>
       <label className="space-y-1 text-sm">{t("auth.phone")}<Input type="tel" maxLength={40} value={phone} onChange={(e) => setPhone(e.target.value)} /></label>
+      <label className="space-y-1 text-sm">{t("restaurantOps.supplierOrangeMoney")}
+        <Input type="tel" maxLength={40} value={orangeMoneyPhone} onChange={(e) => setOrangeMoneyPhone(e.target.value)} />
+      </label>
       <Button disabled={!name.trim() || save.isPending}>{t(editing ? "common.save" : "restaurantOps.addSupplier")}</Button>
     </form>
     <QueryStatus pending={suppliers.isPending || purchases.isPending} failed={suppliers.isError || purchases.isError} empty={suppliers.data?.length === 0} />
     {suppliers.data?.map((supplier) => {
-      const debts = purchases.data?.filter((entry) => entry.supplier_id === supplier.id && entry.paid_amount < entry.total) ?? [];
+      const entries = purchases.data?.filter((entry) => entry.supplier_id === supplier.id) ?? [];
+      const debts = entries.filter((entry) => entry.paid_amount < entry.total);
+      const purchased = entries.reduce((total, entry) => total + Number(entry.total), 0);
+      const paid = entries.reduce((total, entry) => total + Number(entry.paid_amount), 0);
+      const balance = purchased - paid;
+      const opened = selected === supplier.id;
+      const history = opened ? payments.data : undefined;
+      const receipt = history?.find((item) => item.id === receiptId);
+      const contact = whatsappNumber(supplier.phone ?? "");
+      const statementTitle = t("restaurantOps.supplierStatement");
+      const info = [supplier.name, supplier.phone, supplier.orange_money_phone &&
+        `${t("restaurantOps.supplierOrangeMoney")} · ${supplier.orange_money_phone}`].filter((value): value is string => !!value);
+      const statement: RestaurantPrintDocument = {
+        business, meta: info,
+        rows: entries.map((entry) => ({
+          label: `${t("restaurantOps.purchases")} · ${entry.purchased_on}`,
+          value: formatCFA(entry.total),
+          detail: `${t("cashier.paid")} ${formatCFA(entry.paid_amount)} · ${t("restaurantOps.balance")} ${formatCFA(entry.total - entry.paid_amount)}`,
+        })),
+        total: { label: t("restaurantOps.balance"), value: formatCFA(balance) },
+        payment: history?.map((item) => ({
+          label: `${dateTime.format(new Date(item.recorded_at))} · ${t(`cashier.${item.payment_method}`)}`,
+          value: formatCFA(item.payment_amount),
+        })),
+      };
+      const receiptTitle = t("restaurantOps.supplierReceipt");
+      const receiptTicket: RestaurantPrintDocument | undefined = receipt && {
+        business,
+        meta: [supplier.name, dateTime.format(new Date(receipt.recorded_at)), `#${receipt.id}`],
+        rows: [
+          { label: t("cashier.method"), value: t(`cashier.${receipt.payment_method}`) },
+          { label: t("restaurantOps.purchases"), value: receipt.restaurant_purchases.purchased_on },
+        ],
+        total: { label: t("restaurantOps.payment"), value: formatCFA(receipt.payment_amount) },
+      };
+      const message = receiptTicket && [
+        receiptTitle, business.name, ...receiptTicket.meta ?? [],
+        ...receiptTicket.rows.map((row) => `${row.label} · ${row.value}`),
+        `${receiptTicket.total?.label} · ${receiptTicket.total?.value}`,
+      ].filter(Boolean).join("\n");
       return <article key={supplier.id} className="space-y-3 rounded-xl border bg-card p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div><h3 className="font-semibold">{supplier.name}</h3><p className="text-sm">{supplier.phone}</p></div>
-          <Button size="sm" variant="outline" onClick={() => {
-            setEditing(supplier.id); setName(supplier.name); setPhone(supplier.phone ?? "");
-          }}>{t("restaurantOps.editSupplier")}</Button>
-        </div>
+        <button type="button" aria-expanded={opened} className="flex w-full flex-wrap items-center justify-between gap-3 text-left"
+          onClick={() => { setSelected(opened ? null : supplier.id); setReceiptId(null); setPayment(null); }}>
+          <span className="font-semibold">{supplier.name}</span>
+          {purchases.isSuccess && <span className="text-right text-sm">
+            <span className="block text-muted-foreground">{t("restaurantOps.balance")}</span>
+            <strong className="text-lg tabular-nums">{formatCFA(balance)}</strong>
+          </span>}
+        </button>
+        {opened && <div className="space-y-4 border-t pt-3">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="space-y-1 text-sm">
+              {supplier.phone && <p>{t("auth.phone")} · {supplier.phone}</p>}
+              {supplier.orange_money_phone && <p>{t("restaurantOps.supplierOrangeMoney")} · {supplier.orange_money_phone}</p>}
+              {purchases.isSuccess && <p>{t("restaurantOps.purchases")} {formatCFA(purchased)} · {t("cashier.paid")} {formatCFA(paid)}</p>}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="outline" disabled={!purchases.isSuccess || !payments.isSuccess}
+                onClick={() => print(statementTitle, statement)}>{t("restaurantOps.printSupplierStatement")}</Button>
+              <Button size="sm" variant="outline" onClick={() => {
+                setEditing(supplier.id); setName(supplier.name); setPhone(supplier.phone ?? "");
+                setOrangeMoneyPhone(supplier.orange_money_phone ?? "");
+              }}>{t("restaurantOps.editSupplier")}</Button>
+            </div>
+          </div>
+          <h3 className="font-medium">{t("restaurantOps.openSupplierPurchases")}</h3>
+          {purchases.isSuccess && !debts.length && <p className="text-sm text-muted-foreground">{t("restaurantOps.empty")}</p>}
+
         {debts.map((entry) => {
           const remaining = entry.total - entry.paid_amount;
           return <div className="space-y-2 border-t pt-2 text-sm" key={entry.id}>
@@ -152,6 +258,37 @@ export function RestaurantSuppliers({ businessId }: { businessId: string }) {
             </form>}
           </div>;
         })}
+          <h3 className="font-medium">{t("restaurantOps.supplierPayments")}</h3>
+          <QueryStatus pending={payments.isPending} failed={payments.isError} empty={history?.length === 0} />
+          {payments.isError && <Button size="sm" variant="outline" onClick={() => void payments.refetch()}>{t("common.tryAgain")}</Button>}
+          {history?.map((item) => (
+            <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-sm">
+              <span>{dateTime.format(new Date(item.recorded_at))} · {t(`cashier.${item.payment_method}`)} · <strong>{formatCFA(item.payment_amount)}</strong></span>
+              <Button type="button" size="sm" variant="outline" aria-expanded={receiptId === item.id}
+                onClick={() => setReceiptId(receiptId === item.id ? null : item.id)}>{t("cashierQueue.viewReceipt")}</Button>
+            </div>
+          ))}
+          {receipt && receiptTicket && <div className="space-y-2 rounded-lg border p-3">
+            <p className="font-medium">{receiptTitle} · {formatCFA(receipt.payment_amount)}</p>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" size="sm" variant="outline" onClick={() => print(receiptTitle, receiptTicket)}>{t("cashierQueue.print")}</Button>
+              <Button type="button" size="sm" variant="outline" disabled={downloading} onClick={async () => {
+                setDownloading(true);
+                try {
+                  await downloadReceiptPdf(receiptTitle, receiptTicket, `itudoo-${receipt.id}.pdf`);
+                } catch {
+                  toast.error(t("cashierQueue.pdfFailed"));
+                } finally {
+                  setDownloading(false);
+                }
+              }}>{t("cashierQueue.pdf")}</Button>
+              {contact && <Button size="sm" variant="outline" asChild>
+                <a href={`https://wa.me/${contact}?text=${encodeURIComponent(message ?? "")}`}
+                  target="_blank" rel="noopener noreferrer">{t("restaurantOps.openSupplierWhatsApp")}</a>
+              </Button>}
+            </div>
+          </div>}
+        </div>}
       </article>;
     })}
   </section>;

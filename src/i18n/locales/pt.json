@@ -54,6 +54,14 @@
     "unavailable": "O navegador não conseguiu ativar o som. Os avisos visuais continuam ativos."
   },
   "restaurantOps": {
+    "supplierOrangeMoney": "Número Orange Money",
+    "supplierStatement": "Extrato do fornecedor",
+    "printSupplierStatement": "Imprimir extrato",
+    "openSupplierPurchases": "Compras em aberto",
+    "supplierPayments": "Pagamentos",
+    "supplierReceipt": "Recibo de pagamento ao fornecedor",
+    "openSupplierWhatsApp": "Abrir WhatsApp",
+    "payment": "Pagamento",
     "financeFrom": "De (data e hora)",
     "financeUntil": "Até (data e hora)",
     "applyPeriod": "Aplicar período",

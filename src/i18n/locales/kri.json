@@ -54,6 +54,14 @@
     "unavailable": "Navegador ka konsegi ativa som. Avizus na ekran ta kontinua ativu."
   },
   "restaurantOps": {
+    "supplierOrangeMoney": "Númeru di Orange Money",
+    "supplierStatement": "Stratu di fornisedor",
+    "printSupplierStatement": "Imprimi stratu",
+    "openSupplierPurchases": "Kumpras pa paga",
+    "supplierPayments": "Pagamentus",
+    "supplierReceipt": "Risibu di pagamentu pa fornisedor",
+    "openSupplierWhatsApp": "Abri WhatsApp",
+    "payment": "Pagamentu",
     "financeFrom": "Di (data i ora)",
     "financeUntil": "Te (data i ora)",
     "applyPeriod": "Aplika períudu",

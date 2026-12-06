@@ -54,6 +54,14 @@
     "unavailable": "Your browser could not enable sound. Visual alerts remain active."
   },
   "restaurantOps": {
+    "supplierOrangeMoney": "Orange Money number",
+    "supplierStatement": "Supplier statement",
+    "printSupplierStatement": "Print statement",
+    "openSupplierPurchases": "Outstanding purchases",
+    "supplierPayments": "Payments",
+    "supplierReceipt": "Supplier payment receipt",
+    "openSupplierWhatsApp": "Open WhatsApp",
+    "payment": "Payment",
     "financeFrom": "From (date and time)",
     "financeUntil": "To (date and time)",
     "applyPeriod": "Apply period",

@@ -54,6 +54,14 @@
     "unavailable": "Le navigateur n’a pas pu activer le son. Les alertes visuelles restent actives."
   },
   "restaurantOps": {
+    "supplierOrangeMoney": "Numéro Orange Money",
+    "supplierStatement": "Relevé du fournisseur",
+    "printSupplierStatement": "Imprimer le relevé",
+    "openSupplierPurchases": "Achats en attente de paiement",
+    "supplierPayments": "Paiements",
+    "supplierReceipt": "Reçu de paiement au fournisseur",
+    "openSupplierWhatsApp": "Ouvrir WhatsApp",
+    "payment": "Paiement",
     "financeFrom": "Du (date et heure)",
     "financeUntil": "Au (date et heure)",
     "applyPeriod": "Appliquer la période",

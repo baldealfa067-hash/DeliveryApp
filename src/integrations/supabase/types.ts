@@ -1072,9 +1072,9 @@ export type Database = {
         Relationships: []
       }
       restaurant_suppliers: {
-        Row: { id: string; business_id: string; name: string; phone: string | null }
-        Insert: { business_id: string; name: string; phone?: string | null }
-        Update: { name?: string; phone?: string | null }
+        Row: { id: string; business_id: string; name: string; phone: string | null; orange_money_phone: string | null }
+        Insert: { business_id: string; name: string; phone?: string | null; orange_money_phone?: string | null }
+        Update: { name?: string; phone?: string | null; orange_money_phone?: string | null }
         Relationships: []
       }
       restaurant_purchases: {
@@ -1082,6 +1082,18 @@ export type Database = {
         Insert: never
         Update: never
         Relationships: []
+      }
+      restaurant_supplier_payments: {
+        Row: { id: string; purchase_id: string; business_id: string; payment_amount: number; payment_method: string; recorded_at: string; recorded_by: string }
+        Insert: never
+        Update: never
+        Relationships: [{
+          foreignKeyName: "restaurant_supplier_payments_purchase_id_fkey"
+          columns: ["purchase_id"]
+          isOneToOne: false
+          referencedRelation: "restaurant_purchases"
+          referencedColumns: ["id"]
+        }]
       }
       restaurant_expenses: {
         Row: { category: string | null; id: string; business_id: string; spent_on: string; kind: string; description: string; amount: number; payment_method: string; recorded_at: string; recorded_by: string }
