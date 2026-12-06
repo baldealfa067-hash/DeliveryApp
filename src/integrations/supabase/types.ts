@@ -1102,6 +1102,7 @@ export type Database = {
           name: string
           unit: string
           kind: string
+          spending_category: string | null
           track_inventory: boolean
           inventory_qty: number
           menu_item_id: string | null
@@ -1112,10 +1113,11 @@ export type Database = {
           name: string
           unit: string
           kind: string
+          spending_category?: string | null
           track_inventory?: boolean
           menu_item_id?: string | null
         }
-        Update: { name?: string; unit?: string; kind?: string; track_inventory?: boolean; menu_item_id?: string | null }
+        Update: { spending_category?: string | null; name?: string; unit?: string; kind?: string; track_inventory?: boolean; menu_item_id?: string | null }
         Relationships: []
       }
       restaurant_tables: {

@@ -1,3 +1,4 @@
+import { SpendingCategory } from "@/components/SpendingCategory";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -14,7 +15,7 @@ import { searchKey } from "@/lib/searchKey";
 type Product = Database["public"]["Tables"]["restaurant_products"]["Row"];
 const units = ["un", "kg", "g", "L", "mL", "garrafa", "caixa", "pacote", "saco"] as const;
 const kinds = ["resale", "ingredient", "consumable"] as const;
-const emptyProduct: Omit<Product, "id" | "business_id" | "track_inventory" | "inventory_qty"> = { name: "", unit: "un", kind: "resale", menu_item_id: null };
+const emptyProduct: Omit<Product, "id" | "business_id" | "track_inventory" | "inventory_qty"> = { name: "", unit: "un", kind: "resale", menu_item_id: null, spending_category: null };
 
 export function RestaurantProducts({ businessId }: { businessId: string }) {
   const { t } = useTranslation();
@@ -42,8 +43,8 @@ export function RestaurantProducts({ businessId }: { businessId: string }) {
     },
   });
   const save = useMutation({
-    mutationFn: async ({ id, name, unit, kind, menu_item_id }: NonNullable<typeof editing>) => {
-      const fields = { name: name.trim(), unit: unit.trim(), kind, menu_item_id };
+    mutationFn: async ({ id, name, unit, kind, menu_item_id, spending_category }: NonNullable<typeof editing>) => {
+      const fields = { name: name.trim(), unit: unit.trim(), kind, menu_item_id, spending_category };
       const { error } = id
         ? await supabase.from("restaurant_products").update(fields).eq("business_id", businessId).eq("id", id).select("id").single()
         : await supabase.from("restaurant_products").insert({ ...fields, business_id: businessId });
@@ -127,6 +128,8 @@ export function RestaurantProducts({ businessId }: { businessId: string }) {
                   </select>
                 </label>
               </div>
+              <SpendingCategory value={editing.spending_category ?? ""}
+                onChange={(value) => setEditing({ ...editing, spending_category: value || null })} />
               <label className="block space-y-1 text-sm">
                 <span>{t("restaurantProducts.linkMenu")}</span>
                 <select className="h-10 w-full rounded-md border bg-background px-2" value={editing.menu_item_id ?? ""}
@@ -154,7 +157,7 @@ function ProductRow({ item, menuName, onEdit }: { item: Product; menuName?: stri
   return <li className="flex flex-wrap items-center justify-between gap-2 py-3">
     <div className="min-w-0">
       <p className="break-words font-medium">{item.name}</p>
-      <p className="text-sm text-muted-foreground">{t(`restaurantProducts.${item.kind}`)} · {item.unit} · {menuName ?? (item.menu_item_id ? t("restaurantProducts.linkMenu") : t("restaurantProducts.noMenuLink"))}</p>
+      <p className="text-sm text-muted-foreground">{t(`restaurantProducts.${item.kind}`)} · {item.unit} · {t(`restaurantOps.${item.spending_category ?? "uncategorized"}`)} · {menuName ?? (item.menu_item_id ? t("restaurantProducts.linkMenu") : t("restaurantProducts.noMenuLink"))}</p>
     </div>
     <Button variant="outline" size="sm" onClick={onEdit}>{t("restaurantProducts.edit")}</Button>
   </li>;

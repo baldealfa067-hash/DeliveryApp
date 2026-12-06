@@ -11,7 +11,7 @@ vi.mock("@/integrations/supabase/client", () => ({
       select: () => ({
         eq: () => ({
           order: () => table === "restaurant_products"
-            ? { order: async () => ({ data: [{ id: "water", name: "Água", unit: "un", kind: "resale", menu_item_id: null }], error: null }) }
+            ? { order: async () => ({ data: [{ id: "water", name: "Água", unit: "un", kind: "resale", menu_item_id: null, spending_category: "bar" }], error: null }) }
             : Promise.resolve({ data: [], error: null }),
         }),
       }),
@@ -26,6 +26,10 @@ it("offers every unit while editing an existing product and allows a custom unit
   </MemoryRouter></QueryClientProvider>);
   fireEvent.click(await screen.findByRole("button", { name: "Editar produto" }));
   const dialog = within(screen.getByRole("dialog"));
+  const category = dialog.getByRole("combobox", { name: "Categoria do gasto" });
+  expect(category).toHaveValue("bar");
+  fireEvent.change(category, { target: { value: "kitchen" } });
+  expect(category).toHaveValue("kitchen");
   const unit = dialog.getByRole("combobox", { name: "Unidade" });
   expect(unit).toHaveValue("un");
   expect(within(unit).getByRole("option", { name: "Litro (L)" })).toBeInTheDocument();

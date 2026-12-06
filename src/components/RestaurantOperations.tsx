@@ -1,3 +1,4 @@
+import { SpendingCategory } from "@/components/SpendingCategory";
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -11,18 +12,6 @@ import { searchKey } from "@/lib/searchKey";
 
 const selectClass = "h-10 w-full rounded-md border bg-background px-2 text-sm";
 type Method = "cash" | "orange_money";
-
-const spendingCategories = ["kitchen", "bar", "maintenance", "utilities", "other"] as const;
-
-function SpendingCategory({ value, onChange }: { value: string; onChange: (value: string) => void }) {
-  const { t } = useTranslation();
-  return <label className="space-y-1 text-sm">{t("restaurantOps.spendingCategory")}
-    <select className={selectClass} value={value} onChange={(event) => onChange(event.target.value)}>
-      <option value="">{t("restaurantOps.uncategorized")}</option>
-      {spendingCategories.map((category) => <option key={category} value={category}>{t(`restaurantOps.${category}`)}</option>)}
-    </select>
-  </label>;
-}
 
 function useSuppliers(businessId: string) {
   return useQuery({
@@ -227,8 +216,10 @@ export function RestaurantPurchases({ businessId }: { businessId: string }) {
       <label className="block space-y-1 text-sm">
         {t("restaurantOps.selectProduct")}
         <select className={selectClass} value="" onChange={(event) => {
-          const productId = event.target.value;
-          if (productId) setLines((current) => [...current, { product_id: productId, quantity: "1", unit_cost: "", category: "" }]);
+          const product = catalog.find((entry) => entry.id === event.target.value);
+          if (product) setLines((current) => [...current, {
+            product_id: product.id, quantity: "1", unit_cost: "", category: product.spending_category ?? "",
+          }]);
         }} disabled={!catalog.some((item) => !lines.some((line) => line.product_id === item.id))}>
           <option value="">{t("restaurantOps.selectProduct")}</option>
           {catalog.filter((item) => !lines.some((line) => line.product_id === item.id)).map((item) =>
