@@ -2152,7 +2152,8 @@
     "saved": "Addition mise à jour."
   },
   "orderPrint": {
-    "visitAndReview": "Merci de votre visite ! Retrouvez-nous sur iTudoo pour commander à nouveau ou laisser un avis.",
+    "thankYou": "Merci pour votre achat !",
+    "visitAndReview": "Retrouvez-nous sur iTudoo pour commander à nouveau ou laisser un avis.",
     "complimentary": "Offert",
     "unitPrice": "Prix unitaire",
     "subtotal": "Sous-total",

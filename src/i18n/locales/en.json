@@ -2152,7 +2152,8 @@
     "saved": "Bill updated."
   },
   "orderPrint": {
-    "visitAndReview": "Thanks for visiting! Come back to iTudoo to order again or leave a review.",
+    "thankYou": "Thank you for your purchase!",
+    "visitAndReview": "Come back to iTudoo to order again or leave a review.",
     "complimentary": "Complimentary",
     "unitPrice": "Unit price",
     "subtotal": "Subtotal",

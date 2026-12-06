@@ -2152,7 +2152,8 @@
     "saved": "Conta atualizada."
   },
   "orderPrint": {
-    "visitAndReview": "Obrigado pela visita! Volta ao iTudoo para encomendar novamente ou deixar a tua avaliação.",
+    "thankYou": "Obrigado pela compra!",
+    "visitAndReview": "Volta ao iTudoo para encomendar novamente ou deixar a tua avaliação.",
     "complimentary": "Oferta",
     "unitPrice": "Preço unitário",
     "subtotal": "Subtotal",

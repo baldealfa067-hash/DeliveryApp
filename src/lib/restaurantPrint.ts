@@ -7,7 +7,7 @@ export type RestaurantPrintDocument = {
   rows: PrintRow[];
   total?: PrintRow;
   payment?: PrintRow[];
-  footer?: { message: string; url: string };
+  footer?: { title: string; message: string; url: string };
 };
 
 export const itudooUrl = "https://itudoo.com";
@@ -55,6 +55,7 @@ export function printTicket(title: string, ticket: RestaurantPrintDocument) {
     .quantity { font-size: 14pt; line-height: 1.2; font-variant-numeric: tabular-nums }
     .service-notes { border: 1px solid #333; padding: 2mm; margin-top: 2mm;
       break-inside: avoid; white-space: pre-wrap }
+    .footer-title { font-size: 12pt; font-weight: bold }
     footer p { margin-bottom: 1mm }
     a { color: inherit; font-weight: bold }
   `;
@@ -95,7 +96,10 @@ export function printTicket(title: string, ticket: RestaurantPrintDocument) {
     for (const row of ticket.payment) addRow(payment, row);
   }
   const footer = append(page.body, "footer");
-  if (ticket.footer) append(footer, "p", ticket.footer.message);
+  if (ticket.footer) {
+    append(footer, "p", ticket.footer.title, "footer-title");
+    append(footer, "p", ticket.footer.message);
+  }
   const link = page.createElement("a");
   link.textContent = "itudoo.com";
   link.href = ticket.footer?.url ?? itudooUrl;
@@ -178,8 +182,14 @@ export async function downloadReceiptPdf(title: string, ticket: RestaurantPrintD
   if (ticket.total) { rule(); rows([ticket.total], true); }
   if (ticket.payment?.length) { rule(); rows(ticket.payment); }
   rule();
-  if (ticket.footer) center(ticket.footer.message, 9);
+  if (ticket.footer) {
+    center(ticket.footer.title, 12, true);
+    center(ticket.footer.message, 9);
+  }
   space(6);
-  pdf.textWithLink("itudoo.com", margin, y, { url: ticket.footer?.url ?? itudooUrl });
+  pdf.setFont("helvetica", "bold");
+  pdf.setFontSize(10);
+  const domain = "itudoo.com";
+  pdf.textWithLink(domain, (width - pdf.getTextWidth(domain)) / 2, y, { url: ticket.footer?.url ?? itudooUrl });
   pdf.save(filename);
 }

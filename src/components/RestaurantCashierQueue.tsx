@@ -321,7 +321,7 @@ function ReceiptDialog({ receipt, businessName, onClose }: { receipt: Receipt; b
         { label: t("cashier.change"), value: formatCFA(receipt.received - receipt.total) },
       ] : []),
     ],
-    footer: { message: t("orderPrint.visitAndReview"), url: customerUrl },
+    footer: { title: t("orderPrint.thankYou"), message: t("orderPrint.visitAndReview"), url: customerUrl },
   };
   const download = async () => {
     setDownloading(true);
@@ -357,6 +357,11 @@ function ReceiptDialog({ receipt, businessName, onClose }: { receipt: Receipt; b
             <span>{row.label}{row.detail && <span className="block break-all text-xs text-muted-foreground">{row.detail}</span>}</span><strong>{row.value}</strong>
           </p>)}
         </div>
+        {ticket.footer && <div className="space-y-1 border-t border-dashed pt-3 text-center text-sm">
+          <p className="font-semibold">{ticket.footer.title}</p>
+          <p className="text-muted-foreground">{ticket.footer.message}</p>
+          <a className="font-medium underline" href={ticket.footer.url}>itudoo.com</a>
+        </div>}
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="outline" onClick={() => print(title, ticket, t("orderPrint.failed"))}>{t("cashierQueue.print")}</Button>
           <Button type="button" disabled={downloading} onClick={() => void download()}>{t("cashierQueue.pdf")}</Button>

@@ -82,7 +82,7 @@ export function OrderPrintActions({ order, receiptOnly, receiptOrderNumbers, hid
           value: formatCFA(receiptTotal ?? totalAPagar(order.total, order.consumption_option, order.delivery_fee)),
         },
         payment: receiptDetails,
-        footer: paid ? { message: t("orderPrint.visitAndReview"), url: customerUrl } : undefined,
+        footer: paid ? { title: t("orderPrint.thankYou"), message: t("orderPrint.visitAndReview"), url: customerUrl } : undefined,
       });
     } catch {
       toast.error(t("orderPrint.failed"));
