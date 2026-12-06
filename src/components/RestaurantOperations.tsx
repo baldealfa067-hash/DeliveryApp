@@ -441,6 +441,7 @@ type FinancePeriod = {
   received: number;
   outstanding: number;
   withdrawals: number;
+  payroll_paid: number;
   sales: number;
   purchases: number;
   consumables: number;
@@ -480,7 +481,7 @@ export function RestaurantFinance({ businessId }: { businessId: string }) {
     ["creditBalance", data.outstanding], ["incomingCosts", data.purchases],
     ["knownCosts", data.known_cost], ["operational", data.operating],
     ["consumables", data.consumables], ["commissions", data.commissions], ["personal", data.personal],
-    ["withdrawal", data.withdrawals],
+    ["payrollPaid", data.payroll_paid], ["withdrawal", data.withdrawals],
   ] as const;
 
   return <section className="space-y-4">

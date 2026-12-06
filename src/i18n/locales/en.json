@@ -1,4 +1,22 @@
 {
+  "payroll": {
+    "noPayDue": "Nothing due",
+    "title": "Employees and payroll",
+    "add": "Add employee",
+    "start": "Start date",
+    "salary": "Monthly salary",
+    "first": "First month amount",
+    "selectEmployee": "Select employee",
+    "month": "Pay period",
+    "monthAmount": "Agreed amount for the month",
+    "paidOn": "Payment date",
+    "history": "Payroll history",
+    "paid": "Paid",
+    "partial": "Partially paid",
+    "overdue": "Overdue",
+    "open": "Open",
+    "receipt": "Print payroll receipt"
+  },
   "restaurantCompact": {
     "printDailySales": "Print daily sales",
     "orderCount_one": "{{count}} order",
@@ -32,6 +50,7 @@
     "unavailable": "Your browser could not enable sound. Visual alerts remain active."
   },
   "restaurantOps": {
+    "payrollPaid": "Payroll paid",
     "sinceStart": "Since the start",
     "currentMonth": "This month",
     "rangeStart": "From",

@@ -1,4 +1,22 @@
 {
+  "payroll": {
+    "noPayDue": "Sin valor pa paga",
+    "title": "Trabadjaduris i salários",
+    "add": "Adisiona trabadjadur",
+    "start": "Data di kumésu",
+    "salary": "Saláriu di mês",
+    "first": "Valor di purmeru mês",
+    "selectEmployee": "Skodje trabadjadur",
+    "month": "Mês di referénsia",
+    "monthAmount": "Valor kombinadu pa mês",
+    "paidOn": "Data di pagamentu",
+    "history": "Istóriku di salário",
+    "paid": "Pagu",
+    "partial": "Pagu un parti",
+    "overdue": "Atrasadu",
+    "open": "Abertu",
+    "receipt": "Imprimi resibu di salário"
+  },
   "restaurantCompact": {
     "printDailySales": "Imprimi vendas di dia",
     "orderCount_one": "{{count}} pididu",
@@ -32,6 +50,7 @@
     "unavailable": "Navegador ka konsegi ativa som. Avizus na ekran ta kontinua ativu."
   },
   "restaurantOps": {
+    "payrollPaid": "Salários pagus",
     "sinceStart": "Disna kumésu",
     "currentMonth": "Es mês",
     "rangeStart": "Di",

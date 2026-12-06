@@ -1095,6 +1095,24 @@ export type Database = {
         Update: never
         Relationships: []
       }
+      restaurant_employees: {
+        Row: { id: string; business_id: string; name: string; started_on: string; monthly_salary: number; first_month_salary: number }
+        Insert: { business_id: string; name: string; started_on: string; monthly_salary: number; first_month_salary: number }
+        Update: never
+        Relationships: []
+      }
+      restaurant_payroll_months: {
+        Row: { employee_id: string; month: string; amount: number }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
+      restaurant_payroll_payments: {
+        Row: { id: string; employee_id: string; month: string; paid_on: string; amount: number; method: string; recorded_by: string; recorded_at: string }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
       restaurant_products: {
         Row: {
           id: string
@@ -2838,6 +2856,10 @@ export type Database = {
       }
       get_restaurant_monthly_outflows: { Args: { p_business_id: string; p_month: string }; Returns: { kind: string; category: string | null; amount: number }[] }
       get_restaurant_monthly_spending: { Args: { p_business_id: string; p_month: string }; Returns: { category: string; purchases: number; operating: number; personal: number }[] }
+      record_restaurant_payroll_payment: {
+        Args: { p_id: string; p_employee_id: string; p_month: string; p_month_amount: number; p_paid_on: string; p_amount: number; p_method: string }
+        Returns: undefined
+      }
       get_restaurant_finance_period: { Args: { p_business_id: string; p_from: string | null; p_to: string }; Returns: Json }
       get_restaurant_operations_finance: { Args: { p_business_id: string; p_date: string }; Returns: Json }
       get_restaurant_tables: { Args: { p_business_id: string }; Returns: { table_number: number; occupied: boolean }[] }

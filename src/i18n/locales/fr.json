@@ -1,4 +1,22 @@
 {
+  "payroll": {
+    "noPayDue": "Aucun montant dû",
+    "title": "Employés et salaires",
+    "add": "Ajouter un employé",
+    "start": "Date de début",
+    "salary": "Salaire mensuel",
+    "first": "Montant du premier mois",
+    "selectEmployee": "Sélectionner un employé",
+    "month": "Mois de référence",
+    "monthAmount": "Montant convenu pour le mois",
+    "paidOn": "Date de paiement",
+    "history": "Historique des salaires",
+    "paid": "Payé",
+    "partial": "Partiellement payé",
+    "overdue": "En retard",
+    "open": "Ouvert",
+    "receipt": "Imprimer le reçu de salaire"
+  },
   "restaurantCompact": {
     "printDailySales": "Imprimer les ventes du jour",
     "orderCount_one": "{{count}} commande",
@@ -32,6 +50,7 @@
     "unavailable": "Le navigateur n’a pas pu activer le son. Les alertes visuelles restent actives."
   },
   "restaurantOps": {
+    "payrollPaid": "Salaires versés",
     "sinceStart": "Depuis le début",
     "currentMonth": "Ce mois-ci",
     "rangeStart": "Du",

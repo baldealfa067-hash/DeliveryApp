@@ -1,3 +1,4 @@
+import { RestaurantPayroll } from "@/components/RestaurantPayroll";
 import { RestaurantOrderAlerts } from "@/components/RestaurantOrderAlerts";
 import { RestaurantCredit } from "@/components/RestaurantCredit";
 import { RestaurantExpenses, RestaurantFinance, RestaurantInventory, RestaurantPurchases, RestaurantSuppliers } from "@/components/RestaurantOperations";
@@ -621,8 +622,9 @@ const BusinessDashboard = () => {
             </TabsContent>}
 
 
-            {owner && <TabsContent value="equipa" className="mt-0 min-w-0">
+            {owner && <TabsContent value="equipa" className="mt-0 min-w-0 space-y-4">
               <RestaurantTeam businessId={profile.id} />
+              <RestaurantPayroll businessId={profile.id} businessName={profile.name} />
             </TabsContent>}
 
             {owner && <TabsContent value="perfil" className="mt-0 space-y-4">
