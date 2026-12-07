@@ -1,5 +1,13 @@
 {
   "itudooAi": {
+    "whatsapp": "WhatsApp",
+    "whatsappLinked": "Númeru ligadu",
+    "whatsappConfirm": "Konfirma si es i bu númeru",
+    "whatsappStart": "Kria ligason",
+    "whatsappOpen": "Abri WhatsApp",
+    "whatsappRevoke": "Disliga WhatsApp",
+    "whatsappInstructions": "Manda kódigu na WhatsApp i bulta li pa konfirma. Kódigu ta kaba na 10 minutu.",
+    "clarify": "Purgunta sobri bendas di onti, despesas di es mês ô stock.",
     "dailySales": "Bendas pa dia",
     "previousSales": "Bendas di períudu anterior",
     "stockAlert": "Ten produtus kabadu. Odja reposison na Stock.",

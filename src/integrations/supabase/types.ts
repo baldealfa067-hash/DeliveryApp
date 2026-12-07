@@ -2947,6 +2947,13 @@ export type Database = {
       admin_set_itudoo_ai_provider_settings: {
         Args: { p_business_id: string; p_enabled: boolean; p_daily_limit: number }; Returns: undefined
       }
+      itudoo_ai_start_whatsapp_pairing: { Args: { p_business_id: string }; Returns: string }
+      itudoo_ai_whatsapp_status: {
+        Args: { p_business_id: string }
+        Returns: { linked_phone: string | null; pending_phone: string | null; expires_at: string | null }[]
+      }
+      itudoo_ai_confirm_whatsapp_pairing: { Args: { p_business_id: string; p_expected_phone: string }; Returns: undefined }
+      itudoo_ai_revoke_whatsapp_link: { Args: { p_business_id: string }; Returns: undefined }
       itudoo_ai_stock_summary: { Args: { p_business_id: string }; Returns: Json }
       get_restaurant_finance_period: { Args: { p_business_id: string; p_from: string | null; p_to: string }; Returns: Json }
       get_restaurant_operations_finance: { Args: { p_business_id: string; p_date: string }; Returns: Json }

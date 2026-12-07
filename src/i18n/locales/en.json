@@ -1,5 +1,13 @@
 {
   "itudooAi": {
+    "whatsapp": "WhatsApp",
+    "whatsappLinked": "Linked number",
+    "whatsappConfirm": "Confirm this is your number",
+    "whatsappStart": "Create pairing",
+    "whatsappOpen": "Open WhatsApp",
+    "whatsappRevoke": "Disconnect WhatsApp",
+    "whatsappInstructions": "Send the code in WhatsApp and return here to confirm. The code expires after 10 minutes.",
+    "clarify": "Try asking about yesterday’s sales, expenses this month, or stock.",
     "dailySales": "Daily sales",
     "previousSales": "Sales in the previous period",
     "stockAlert": "Some products are out of stock. Check replenishment in Stock.",

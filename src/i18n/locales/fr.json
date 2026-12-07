@@ -1,5 +1,13 @@
 {
   "itudooAi": {
+    "whatsapp": "WhatsApp",
+    "whatsappLinked": "Numéro associé",
+    "whatsappConfirm": "Confirmez que ce numéro est le vôtre",
+    "whatsappStart": "Créer une association",
+    "whatsappOpen": "Ouvrir WhatsApp",
+    "whatsappRevoke": "Dissocier WhatsApp",
+    "whatsappInstructions": "Envoyez le code sur WhatsApp puis revenez ici pour confirmer. Le code expire après 10 minutes.",
+    "clarify": "Essayez de demander les ventes d’hier, les dépenses du mois ou le stock.",
     "dailySales": "Ventes par jour",
     "previousSales": "Ventes sur la période précédente",
     "stockAlert": "Certains produits sont épuisés. Vérifiez le réapprovisionnement dans Stock.",

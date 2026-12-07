@@ -1,3 +1,4 @@
+import { RestaurantAiWhatsApp } from "@/components/RestaurantAiWhatsApp";
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -7,6 +8,8 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
 import { formatCFA } from "@/lib/format";
 import { useRestaurantBusinessDay } from "@/hooks/useRestaurantBusinessDay";
+
+import { resolveQuestion, type QuestionIntent, type Topic } from "../../supabase/functions/_shared/itudoo-ai-conversation";
 
 const modules = {
   sales: { recorded_sales: "money", order_count: "count" },
@@ -18,8 +21,7 @@ const modules = {
   cash: { cash_receipts: "money", orange_money_receipts: "money", closed_days: "count", cash_difference: "money" },
   profit: { gross_profit: "money", estimated_operating_result: "money", sales_without_cost: "count" },
 } as const;
-type Topic = keyof typeof modules | "all";
-type Answer = { id: string; from: string; to: string; topic: Topic; data: Json };
+type Answer = { id: string; from: string; to: string; topic: Topic; data: Json; question?: string };
 function record(value: Json | undefined) {
   return value && typeof value === "object" && !Array.isArray(value) ? value : {};
 }
@@ -32,11 +34,12 @@ export function RestaurantAiReport({ businessId }: { businessId: string }) {
   const [to, setTo] = useState(day);
   const [answers, setAnswers] = useState<Answer[]>([]);
   const [question, setQuestion] = useState("");
+  const [clarify, setClarify] = useState(false);
   const formatCount = new Intl.NumberFormat(i18n.language === "kri" ? "pt" : i18n.language);
   const cfaOrUnavailable = (value: Json | undefined) => typeof value === "number" ? formatCFA(value) : t("itudooAi.unavailable");
   const valid = !!from && !!to && from <= to && to <= day && Date.parse(to) - Date.parse(from) <= 30 * dayMs;
   const lookup = useMutation({
-    mutationFn: async (topic: Topic) => {
+    mutationFn: async ({ topic, from, to, question }: QuestionIntent & { question?: string }) => {
       const args = { p_business_id: businessId, p_from: from, p_to: to };
       let result;
       switch (topic) {
@@ -56,7 +59,7 @@ export function RestaurantAiReport({ businessId }: { businessId: string }) {
         case "all": result = await supabase.rpc("itudoo_ai_business_report", args); break;
       }
       if (result.error) throw result.error;
-      return { id: crypto.randomUUID(), topic, from, to, data: result.data };
+      return { id: crypto.randomUUID(), topic, from, to, question, data: result.data };
     },
     onSuccess: (answer) => setAnswers((previous) => [answer, ...previous].slice(0, 25)),
   });
@@ -64,16 +67,10 @@ export function RestaurantAiReport({ businessId }: { businessId: string }) {
   const submitQuestion = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!valid || lookup.isPending || !question.trim()) return;
-    const normalized = question.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-    const matches: [Topic, RegExp][] = [
-      ["suppliers", /forneced|supplier|fourniss|fornised|compras/],
-      ["customer_debt", /divid|credit|dettes|debt/],
-      ["employees", /salari|funcion|employ/],
-      ["profit", /lucro|margem|profit|rentabil/],
-      ["stock", /stock|invent/], ["cash", /caixa|caisse|cash/],
-      ["expenses", /despes|expenses|depenses|gast/], ["sales", /vend|sales|ventes|bendas/],
-    ];
-    lookup.mutate(matches.find(([, pattern]) => pattern.test(normalized))?.[0] ?? "all");
+    const intent = resolveQuestion(question, day, { topic: "all", from, to }, answers[0]);
+    setClarify(!intent);
+    if (!intent) return;
+    lookup.mutate({ ...intent, question: question.trim() });
     setQuestion("");
   };
 
@@ -120,9 +117,10 @@ export function RestaurantAiReport({ businessId }: { businessId: string }) {
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h2 className="text-2xl font-semibold">iTudoo AI</h2>
       <Button type="button" variant="outline" disabled={lookup.isPending || !answers.length}
-        onClick={() => { setAnswers([]); lookup.reset(); }}>{t("itudooAi.newConversation")}</Button>
+        onClick={() => { setAnswers([]); setClarify(false); lookup.reset(); }}>{t("itudooAi.newConversation")}</Button>
     </div>
     <p className="text-sm text-muted-foreground">{t("itudooAi.readOnly")}</p>
+    <RestaurantAiWhatsApp businessId={businessId} />
     <div className="flex flex-wrap gap-3">
       <label className="text-sm">{t("itudooAi.from")}<Input type="date" value={from} max={to || day} onChange={(event) => setFrom(event.target.value)} /></label>
       <label className="text-sm">{t("itudooAi.to")}<Input type="date" value={to} min={from} max={day} onChange={(event) => setTo(event.target.value)} /></label>
@@ -130,17 +128,19 @@ export function RestaurantAiReport({ businessId }: { businessId: string }) {
     {!valid && <p role="alert" className="text-sm">{t("restaurantCompact.rangeError")}</p>}
     <div className="flex flex-wrap gap-2">
       {(["all", ...Object.keys(modules)] as Topic[]).map((topic) => <Button key={topic} type="button" variant="outline" size="sm"
-        disabled={!valid || lookup.isPending} onClick={() => lookup.mutate(topic)}>{t(`itudooAi.${topic}`)}</Button>)}
+        disabled={!valid || lookup.isPending} onClick={() => { setClarify(false); lookup.mutate({ topic, from, to }); }}>{t(`itudooAi.${topic}`)}</Button>)}
     </div>
     <form className="flex gap-2" onSubmit={submitQuestion}>
       <Input aria-label={t("itudooAi.question")} placeholder={t("itudooAi.question")} maxLength={300}
         value={question} onChange={(event) => setQuestion(event.target.value)} />
       <Button disabled={!valid || !question.trim() || lookup.isPending}>{t("itudooAi.ask")}</Button>
     </form>
+    {clarify && <p role="status" className="text-sm">{t("itudooAi.clarify")}</p>}
     {lookup.isPending && <p role="status">{t("common.loading")}</p>}
     {lookup.isError && <p role="alert">{t("cashier.loadFailed")}</p>}
     <div aria-live="polite" className="space-y-4">
       {answers.map((answer) => <article key={answer.id} className="space-y-2">
+        {answer.question && <p className="ml-auto max-w-fit rounded-lg bg-primary/10 px-3 py-2 text-sm">{answer.question}</p>}
         <h3 className="text-sm font-semibold">{t(`itudooAi.${answer.topic}`)}
           {answer.topic !== "stock" && ` · ${answer.from} — ${answer.to}`}</h3>
         {answer.topic === "all" && <div className="space-y-1 rounded-lg border bg-muted/40 p-3 text-sm">
