@@ -43,3 +43,7 @@ A cópia de trabalho `/workspace/work/itudoo-ai` partiu do commit `316f384`, num
 2. Completar análise de vendas por produto e categoria, cancelamentos e descontos, e a visão de caixa de todos os operadores, cobertura da folha salarial, relatórios tabulares e gráficos. Validar a primeira versão web com proprietários em ambiente de teste.
 3. Ligar um adaptador externo em ambiente de testes usando apenas dados sintéticos. Completar registo de tokens, erros, custos e modelo; validar preços atuais e autorização antes de usar dados comerciais reais.
 4. Ligar o webhook oficial num ambiente de testes, validar a associação e revogação com um número de teste, completar respostas idempotentes e preparar o piloto. Preparar alertas e relatórios configuráveis antes de ativar qualquer mensagem automática.
+
+### Piloto Meta
+
+O utilizador confirmou a receção da mensagem de teste da Meta. A função Edge `itudoo-ai-whatsapp` foi preparada localmente para responder ao desafio de verificação da Meta e processar mensagens assinadas de associação. A conversa automática e o envio pelo iTudoo ainda não estão ativos. A publicação do endpoint e a instalação da migração de associação aguardam autorização. A configuração do servidor usa `ITUDOO_WHATSAPP_VERIFY_TOKEN`, `ITUDOO_WHATSAPP_APP_SECRET` e `ITUDOO_WHATSAPP_PHONE_NUMBER_ID`. Os segredos devem ser configurados no servidor, sem os incluir nas capturas ou no Git.

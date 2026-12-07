@@ -1,1 +1,4 @@
 project_id = "meafyvhedhhxbjcyzblw"
+# Meta authenticates the webhook using a verification token and signed POST requests.
+[functions.itudoo-ai-whatsapp]
+verify_jwt = false
