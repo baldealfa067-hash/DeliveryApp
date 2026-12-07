@@ -29,12 +29,15 @@ export function RestaurantOrderOffers({ order, index, wholeOrder }: { order: Ord
       });
       if (error) throw error;
     },
-    onSuccess: async () => {
-      await Promise.all(["business-orders", "restaurant-cashier-queue", "restaurant-tables"].map((key) =>
-        queryClient.invalidateQueries({ queryKey: [key, order.business_id] }),
-      ));
+    onSuccess: () => {
       setOpen(false);
       toast.success(t("restaurantGroup.offerSaved"));
+
+      void Promise.all(
+        ["business-orders", "restaurant-cashier-queue", "restaurant-tables"].map((key) =>
+          queryClient.invalidateQueries({ queryKey: [key, order.business_id] }),
+        ),
+      );
     },
     onError: (error) => toast.error(error.message),
   });
