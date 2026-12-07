@@ -2932,6 +2932,22 @@ export type Database = {
         Args: { p_id: string; p_active?: boolean; p_can_update_orders?: boolean; p_rotate?: boolean }
         Returns: string | null
       }
+      itudoo_ai_supplier_summary: { Args: { p_business_id: string; p_from: string; p_to: string }; Returns: Json }
+      itudoo_ai_customer_debt_summary: { Args: { p_business_id: string; p_from: string; p_to: string }; Returns: Json }
+      itudoo_ai_employee_summary: { Args: { p_business_id: string; p_from: string; p_to: string }; Returns: Json }
+      itudoo_ai_cash_summary: { Args: { p_business_id: string; p_from: string; p_to: string }; Returns: Json }
+      itudoo_ai_profit_summary: { Args: { p_business_id: string; p_from: string; p_to: string }; Returns: Json }
+      itudoo_ai_business_report: { Args: { p_business_id: string; p_from: string; p_to: string }; Returns: Json }
+      itudoo_ai_sales_summary: { Args: { p_business_id: string; p_start_at: string; p_end_at: string }; Returns: Json }
+      itudoo_ai_expenses_summary: { Args: { p_business_id: string; p_start_date: string; p_end_date: string }; Returns: Json }
+      admin_itudoo_ai_provider_settings: {
+        Args: { p_business_id: string }
+        Returns: { enabled: boolean; daily_request_limit: number; requests_today: number }[]
+      }
+      admin_set_itudoo_ai_provider_settings: {
+        Args: { p_business_id: string; p_enabled: boolean; p_daily_limit: number }; Returns: undefined
+      }
+      itudoo_ai_stock_summary: { Args: { p_business_id: string }; Returns: Json }
       get_restaurant_finance_period: { Args: { p_business_id: string; p_from: string | null; p_to: string }; Returns: Json }
       get_restaurant_operations_finance: { Args: { p_business_id: string; p_date: string }; Returns: Json }
       get_restaurant_tables: { Args: { p_business_id: string }; Returns: { table_number: number; occupied: boolean }[] }

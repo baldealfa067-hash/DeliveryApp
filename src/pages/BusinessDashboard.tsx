@@ -1,3 +1,4 @@
+import { RestaurantAiReport } from "@/components/RestaurantAiReport";
 import { RestaurantPrintContext } from "@/components/RestaurantPrintContext";
 import { RestaurantPayroll } from "@/components/RestaurantPayroll";
 import { RestaurantOrderAlerts } from "@/components/RestaurantOrderAlerts";
@@ -101,6 +102,7 @@ const BusinessDashboard = () => {
       ["stock", Package, "restaurantOps.inventory", owner],
       ["despesas", DollarSign, "restaurantOps.expenses", owner],
       ["financeiro", TrendingUp, "restaurantOps.finance", owner],
+      ["itudoo-ai", TrendingUp, "itudooAi.title", owner],
       ["vendas", TrendingUp, "businessDashboard.salesTab", financeAccess],
       ["conta", DollarSign, "businessDashboard.accountTab", financeAccess],
       ["comissoes", DollarSign, "restaurantTeam.commission", commissionAccess],
@@ -616,6 +618,7 @@ const BusinessDashboard = () => {
             {owner && <TabsContent value="compras" className="mt-0 min-w-0"><RestaurantPurchases businessId={profile.id} /></TabsContent>}
             {owner && <TabsContent value="fornecedores" className="mt-0 min-w-0"><RestaurantSuppliers businessId={profile.id} /></TabsContent>}
             {owner && <TabsContent value="stock" className="mt-0 min-w-0"><RestaurantInventory businessId={profile.id} /></TabsContent>}
+            {owner && <TabsContent value="itudoo-ai" className="mt-0 min-w-0"><RestaurantAiReport key={profile.id} businessId={profile.id} /></TabsContent>}
             {owner && <TabsContent value="financeiro" className="mt-0 min-w-0"><RestaurantFinance businessId={profile.id} /></TabsContent>}
             {owner && <TabsContent value="despesas" className="mt-0 min-w-0"><RestaurantExpenses businessId={profile.id} /></TabsContent>}
             {owner && <TabsContent value="produtos" className="mt-0 min-w-0">

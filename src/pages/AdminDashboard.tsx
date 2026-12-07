@@ -1,3 +1,4 @@
+import { AdminItudooAi } from "@/components/AdminItudooAi";
 import { AdminOrderIntegrations } from "@/components/AdminOrderIntegrations";
 import { CancelReadyOrder, canCancelReadyOrder } from "@/components/CancelReadyOrder";
 import { AdminDeliveryTariff } from "@/components/AdminDeliveryTariff";
@@ -1435,6 +1436,7 @@ const AdminDashboard = () => {
             <div className="flex flex-col gap-4 max-w-lg">
               <h1 className="text-2xl font-bold">{t("admin.settings")}</h1>
               <AdminDeliveryTariff />
+              {user && isAdmin && <AdminItudooAi userId={user.id} restaurants={restaurants} />}
               <Card>
                 <CardContent className="p-4 flex flex-col gap-3">
                   <div className="flex items-center justify-between text-sm">
