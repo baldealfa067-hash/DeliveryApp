@@ -1,4 +1,13 @@
 {
+  "deliveryCoverage": {
+    "tab": "Bairros",
+    "title": "Bairros atendidos",
+    "description": "Seleciona os bairros onde aceitas entregas. O valor da corrida é calculado pela distância.",
+    "empty": "Nenhum bairro selecionado. Sem bairros atendidos, não recebes ofertas.",
+    "inherited": "A utilizar os bairros da frota. Podes escolher os teus próprios bairros.",
+    "useFleet": "Usar bairros da frota",
+    "saved": "Bairros guardados."
+  },
   "cashierOpening": {
     "dailyHistory": "Histórico de contagens diárias",
     "sessions": "Voltar aos turnos",

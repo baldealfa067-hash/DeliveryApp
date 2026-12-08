@@ -771,6 +771,18 @@ export type Database = {
           },
         ]
       }
+      driver_delivery_coverage: {
+        Row: { driver_id: string; neighborhoods: string[] }
+        Insert: { driver_id: string; neighborhoods: string[] }
+        Update: { driver_id?: string; neighborhoods?: string[] }
+        Relationships: []
+      }
+      fleet_delivery_coverage: {
+        Row: { fleet_id: string; neighborhoods: string[] }
+        Insert: { fleet_id: string; neighborhoods: string[] }
+        Update: { fleet_id?: string; neighborhoods?: string[] }
+        Relationships: []
+      }
       driver_zone_prices: {
         Row: { driver_id: string; bairro: string; preco: number };
         Insert: { driver_id: string; bairro: string; preco: number };

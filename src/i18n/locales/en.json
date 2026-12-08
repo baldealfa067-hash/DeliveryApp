@@ -1,4 +1,13 @@
 {
+  "deliveryCoverage": {
+    "tab": "Neighborhoods",
+    "title": "Delivery neighborhoods",
+    "description": "Select the neighborhoods where you accept deliveries. The delivery fee is based on distance.",
+    "empty": "No neighborhoods selected. You will receive no delivery offers without coverage.",
+    "inherited": "Using the fleet’s neighborhoods. You can choose your own.",
+    "useFleet": "Use fleet neighborhoods",
+    "saved": "Neighborhoods saved."
+  },
   "cashierOpening": {
     "dailyHistory": "Daily count history",
     "sessions": "Back to shifts",

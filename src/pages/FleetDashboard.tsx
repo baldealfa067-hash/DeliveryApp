@@ -1,9 +1,10 @@
+import { DeliveryNeighborhoodCoverage } from "@/components/DeliveryNeighborhoodCoverage";
 import { PasswordInput } from "@/components/ui/password-input";
 import { DeliveryContactImageUpload } from "@/components/DeliveryContactImage";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowLeft, Bike, Plus, Power, Trash2, MapPin, KeyRound, LogOut } from "lucide-react";
+import { ArrowLeft, Bike, Plus, Power, Trash2, KeyRound, LogOut } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,18 +14,15 @@ import { FleetCashClosing } from "@/components/FleetCashClosing";
 import { toast } from "sonner";
 import { formatCFA } from "@/lib/format";
 import { useFleetFinancials, type MovimentoLedger } from "@/hooks/useFleetFinancials";
-import { LOCATION_OPTIONS } from "@/lib/locations";
 import { useAuth } from "@/hooks/useAuth";
 import { FleetDriverDetail } from "@/components/FleetDriverDetail";
 import {
   useFleetMetrics,
   useFleetDrivers,
   useAddDriver,
-  useZonePrices,
   useSetDriverActive,
   useRemoveDriver,
   useResetDriverPin,
-  useUpsertZonePrice,
 } from "@/hooks/useFleet";
 
 /**
@@ -67,7 +65,6 @@ const FleetDashboard = () => {
   const { data: financas } = useFleetFinancials();
   const { data: metrics, isLoading } = useFleetMetrics();
   const { data: drivers = [] } = useFleetDrivers();
-  const { data: prices = [] } = useZonePrices(metrics?.fleet_id ?? null);
 
   const addDriver = useAddDriver();
   const [phone, setPhone] = useState("");
@@ -75,11 +72,8 @@ const FleetDashboard = () => {
   const [driverPin, setDriverPin] = useState("");
   const setActive = useSetDriverActive();
   const removeDriver = useRemoveDriver();
-  const upsertPrice = useUpsertZonePrice();
   const resetPin = useResetDriverPin();
 
-  const [bairro, setBairro] = useState(LOCATION_OPTIONS[0]);
-  const [preco, setPreco] = useState("");
   const [pinNovo, setPinNovo] = useState<{ nome: string; telefone: string; pin: string } | null>(null);
   /** Motorista aberto no painel lateral de detalhe. */
   const [detalheId, setDetalheId] = useState<string | null>(null);
@@ -99,21 +93,6 @@ const FleetDashboard = () => {
           setPhone("");
           setName("");
           setDriverPin("");
-        },
-        onError: fail,
-      },
-    );
-  };
-
-  const onSavePrice = () => {
-    const valor = Number(preco);
-    if (!bairro || !Number.isFinite(valor) || valor < 0) return;
-    upsertPrice.mutate(
-      { bairro, preco: valor },
-      {
-        onSuccess: () => {
-          toast.success(`${bairro}: ${formatCFA(valor)}`);
-          setPreco("");
         },
         onError: fail,
       },
@@ -204,7 +183,7 @@ const FleetDashboard = () => {
       <Tabs defaultValue="motoristas">
         <TabsList className="w-full">
           <TabsTrigger value="motoristas" className="flex-1">{t("fleetDashboard.tabDrivers")}</TabsTrigger>
-          <TabsTrigger value="precos" className="flex-1">{t("fleetDashboard.tabPrices")}</TabsTrigger>
+          <TabsTrigger value="coverage" className="flex-1">{t("deliveryCoverage.tab")}</TabsTrigger>
           <TabsTrigger value="caixa" className="flex-1">{t("fleetDashboard.tabCash")}</TabsTrigger>
           <TabsTrigger value="financeiro" className="flex-1">{t("fleetDashboard.tabFinance")}</TabsTrigger>
         </TabsList>
@@ -343,58 +322,8 @@ const FleetDashboard = () => {
           ))}
         </TabsContent>
 
-        {/* ── Preços por bairro (§13, §14, §15) ────────────────────────── */}
-        <TabsContent value="precos" className="space-y-3 mt-3">
-          <Card>
-            <CardContent className="p-4 space-y-3">
-              <p className="text-sm font-semibold">{t("fleetDashboard.setZonePrice")}</p>
-              <p className="text-xs text-muted-foreground">
-                {t("fleetDashboard.zonePriceHint")}
-              </p>
-              <div className="space-y-2">
-                <Label htmlFor="bairro">{t("fleetDashboard.bairro")}</Label>
-                <select
-                  id="bairro"
-                  className="w-full h-12 rounded-md border bg-background px-3 text-sm"
-                  value={bairro}
-                  onChange={(e) => setBairro(e.target.value)}
-                >
-                  {LOCATION_OPTIONS.map((b) => (
-                    <option key={b} value={b}>{b}</option>
-                  ))}
-                </select>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="preco">{t("fleetDashboard.priceFcfa")}</Label>
-                <Input
-                  id="preco"
-                  inputMode="numeric"
-                  value={preco}
-                  onChange={(e) => setPreco(e.target.value)}
-                  placeholder="1000"
-                />
-              </div>
-              <Button onClick={onSavePrice} disabled={upsertPrice.isPending} className="w-full h-12">
-                {t("fleetDashboard.savePrice")}
-              </Button>
-            </CardContent>
-          </Card>
-
-          {prices.length === 0 && (
-            <p className="text-sm text-muted-foreground text-center py-6">
-              {t("fleetDashboard.noPrices")}
-            </p>
-          )}
-
-          {prices.map((p) => (
-            <Card key={p.id}>
-              <CardContent className="p-4 flex items-center gap-3">
-                <MapPin className="h-5 w-5 text-primary shrink-0" />
-                <p className="flex-1 font-medium truncate">{p.bairro}</p>
-                <p className="font-bold">{formatCFA(p.preco)}</p>
-              </CardContent>
-            </Card>
-          ))}
+        <TabsContent value="coverage" className="space-y-3 mt-3">
+          <DeliveryNeighborhoodCoverage key={metrics.fleet_id} scope={{ kind: "fleet", id: metrics.fleet_id }} />
         </TabsContent>
 
         {/* ── Financeiro (§26, §28, §32, §84) ──────────────────────────── */}

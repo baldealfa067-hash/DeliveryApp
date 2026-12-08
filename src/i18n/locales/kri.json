@@ -1,4 +1,13 @@
 {
+  "deliveryCoverage": {
+    "tab": "Bairus",
+    "title": "Bairus di entrega",
+    "description": "Skodji bairus ku bu ta fazi entrega. Presu ta sai pa distánsia.",
+    "empty": "Bu ka skodji bairu inda. Sin bairu, bu ka ta risibi oferta.",
+    "inherited": "Bu sta usa bairus di frota. Bu pudi skodji di bo.",
+    "useFleet": "Usa bairus di frota",
+    "saved": "Bairus guardadu."
+  },
   "cashierOpening": {
     "dailyHistory": "Istóriku di kontajen di dia",
     "sessions": "Bulta pa turnus",

@@ -1,4 +1,13 @@
 {
+  "deliveryCoverage": {
+    "tab": "Quartiers",
+    "title": "Quartiers desservis",
+    "description": "Sélectionnez les quartiers où vous acceptez les livraisons. Le tarif est calculé selon la distance.",
+    "empty": "Aucun quartier sélectionné. Sans quartier desservi, vous ne recevrez pas de proposition.",
+    "inherited": "Vous utilisez les quartiers de la flotte. Vous pouvez choisir les vôtres.",
+    "useFleet": "Utiliser les quartiers de la flotte",
+    "saved": "Quartiers enregistrés."
+  },
   "cashierOpening": {
     "dailyHistory": "Historique des comptages journaliers",
     "sessions": "Revenir aux services",

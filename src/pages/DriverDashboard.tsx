@@ -1,6 +1,7 @@
+import { DeliveryNeighborhoodCoverage } from "@/components/DeliveryNeighborhoodCoverage";
 import { CustomerContactLinks } from "@/components/CustomerContactLinks";
 import { DeliveryContactImageUpload } from "@/components/DeliveryContactImage";
-import { IndependentDriverFinance, IndependentDriverPrices } from "@/components/IndependentDriverOperations";
+import { IndependentDriverFinance } from "@/components/IndependentDriverOperations";
 import { lazy, Suspense, useEffect, useState, useRef } from "react";
 import { BUCKET_PRIVADO } from "@/lib/armazenamentoPrivado";
 import { AudioPrivado } from "@/components/MediaPrivada";
@@ -619,17 +620,19 @@ const DriverDashboard = () => {
               <Package className="h-3.5 w-3.5" />
               {t("driverDashboard.myDeliveries")}
             </TabsTrigger>
+            <TabsTrigger value="coverage" className="text-xs">{t("deliveryCoverage.tab")}</TabsTrigger>
             {driver.fleet_id === null && (
               <>
-                <TabsTrigger value="prices" className="text-xs">{t("fleetDashboard.tabPrices")}</TabsTrigger>
                 <TabsTrigger value="finance" className="text-xs">{t("fleetDashboard.tabFinance")}</TabsTrigger>
               </>
             )}
           </TabsList>
 
+          <TabsContent value="coverage">
+            <DeliveryNeighborhoodCoverage key={driver.id} scope={{ kind: "driver", id: driver.id, fleetId: driver.fleet_id }} />
+          </TabsContent>
           {driver.fleet_id === null && (
             <>
-              <TabsContent value="prices"><IndependentDriverPrices driverId={driver.id} /></TabsContent>
               <TabsContent value="finance"><IndependentDriverFinance driverId={driver.id} monthEarnings={deliveryStats?.month_earnings} /></TabsContent>
             </>
           )}
