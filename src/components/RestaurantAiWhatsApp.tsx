@@ -2,14 +2,13 @@ import { MessageCircle } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 
 export function RestaurantAiWhatsApp({ businessId }: { businessId: string }) {
   const { t } = useTranslation();
-  const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [code, setCode] = useState<string | null>(null);
   // Public Meta sandbox number. Production can override it with the business number.
@@ -43,7 +42,7 @@ export function RestaurantAiWhatsApp({ businessId }: { businessId: string }) {
         setCode(null);
       }
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: key }),
+    onSuccess: () => status.refetch(),
   });
   if (!configured) return null;
   const pairing = !!status.data?.expires_at && Date.parse(status.data.expires_at) > Date.now();
@@ -54,7 +53,8 @@ export function RestaurantAiWhatsApp({ businessId }: { businessId: string }) {
   const pairingUrl = awaitingSend ? `${chatUrl}?text=${encodeURIComponent(`LIGAR ${code}`)}` : null;
   const description = pending ? t("itudooAi.whatsappConfirm")
     : pairingUrl ? t("itudooAi.whatsappInstructions")
-    : linked && !pairing ? t("itudooAi.whatsappReady")
+    : pairing ? t("itudooAi.whatsappWaiting")
+    : linked ? t("itudooAi.whatsappReady")
     : code || pairing ? t("itudooAi.whatsappRestart") : t("itudooAi.whatsappSetup");
   return <Dialog open={open} onOpenChange={setOpen}>
     <DialogTrigger asChild>
@@ -74,6 +74,9 @@ export function RestaurantAiWhatsApp({ businessId }: { businessId: string }) {
         </div>
         <p className="hidden text-center text-sm text-muted-foreground md:block">{t("itudooAi.whatsappQr")}</p>
       </>}
+      {pairingUrl && <p role="status" className="text-center text-sm text-muted-foreground">
+        {t("itudooAi.whatsappWaiting")}
+      </p>}
       {pending && <p className="text-center text-lg font-semibold">+{pending}</p>}
       {linked && !pairing && <p className="text-center text-lg font-semibold">+{linked}</p>}
       {(action.isError || status.isError) && <div role="alert" className="space-y-2 text-sm">
@@ -93,6 +96,10 @@ export function RestaurantAiWhatsApp({ businessId }: { businessId: string }) {
           </Button>
           : <Button type="button" disabled={action.isPending || status.isPending || status.isError}
             onClick={() => action.mutate("start")}>{t(code || pairing ? "itudooAi.whatsappNewCode" : "itudooAi.whatsappStart")}</Button>}
+        {pairing && !pending && <Button type="button" variant="outline"
+          disabled={status.isFetching || action.isPending} onClick={() => void status.refetch()}>
+          {t("itudooAi.whatsappCheck")}
+        </Button>}
         {(linked || pairing) && <Button type="button" variant="ghost" disabled={action.isPending}
           onClick={() => action.mutate("revoke")}>{t(linked ? "itudooAi.whatsappRevoke" : "common.cancel")}</Button>}
       </div>

@@ -9,6 +9,8 @@
     "viewReport": "Voir le rapport",
     "whatsappConnect": "Connecter WhatsApp",
     "whatsappReady": "Votre numéro a été confirmé.",
+    "whatsappCheck": "Vérifier le message",
+    "whatsappWaiting": "En attente du message WhatsApp. Dès sa réception, votre numéro s’affichera pour confirmation.",
     "whatsappRestart": "Générez un nouveau code pour continuer.",
     "whatsappSetup": "Générez un code pour associer votre numéro à iTudoo.",
     "whatsappQr": "Scannez le QR code avec l’appareil photo de votre téléphone.",

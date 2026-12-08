@@ -38,7 +38,7 @@ it("presents a local QR and mobile link, then lets the owner confirm the verifie
     expect(screen.getByTitle("Aponta a câmara do telemóvel para o QR code.").parentElement?.namespaceURI).toBe("http://www.w3.org/2000/svg");
     expect(screen.queryByRole("button", { name: "Gerar ligação" })).not.toBeInTheDocument();
     status = { ...status, pending_phone: "245955000000" };
-    await client.invalidateQueries({ queryKey: ["itudoo-ai-whatsapp", "venue"] });
+    fireEvent.click(screen.getByRole("button", { name: "Verificar mensagem" }));
     fireEvent.click(await screen.findByRole("button", { name: "Confirmar" }));
     await waitFor(() => expect(rpc).toHaveBeenCalledWith("itudoo_ai_confirm_whatsapp_pairing", {
       p_business_id: "venue", p_expected_phone: "245955000000",
