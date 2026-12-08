@@ -8,7 +8,9 @@ export function RestaurantAiWhatsApp({ businessId }: { businessId: string }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const [code, setCode] = useState<string | null>(null);
-  const number = import.meta.env.VITE_ITUDOO_AI_WHATSAPP_NUMBER;
+  // Public Meta sandbox number. Production can override it with the business number.
+  const pilotNumber = import.meta.env.PROD ? "15551711855" : undefined;
+  const number = import.meta.env.VITE_ITUDOO_AI_WHATSAPP_NUMBER ?? pilotNumber;
   const configured = typeof number === "string" && /^[1-9]\d{6,14}$/.test(number);
   const key = ["itudoo-ai-whatsapp", businessId];
   const status = useQuery({
@@ -44,7 +46,7 @@ export function RestaurantAiWhatsApp({ businessId }: { businessId: string }) {
   const linked = status.data?.linked_phone;
   const pending = pairing && status.data?.pending_phone;
   return <section className="space-y-2 rounded-lg border bg-card p-3">
-    <h3 className="font-semibold">{t("itudooAi.whatsapp")}</h3>
+    <h3 className="font-semibold">{t(number === pilotNumber ? "itudooAi.whatsappPilot" : "itudooAi.whatsapp")}</h3>
     {linked && <p className="text-sm">{t("itudooAi.whatsappLinked")} · +{linked}</p>}
     {pending && <p className="text-sm">{t("itudooAi.whatsappConfirm")} · +{pending}</p>}
     <div className="flex flex-wrap gap-2">
@@ -59,7 +61,7 @@ export function RestaurantAiWhatsApp({ businessId }: { businessId: string }) {
         onClick={() => action.mutate("confirm")}>{t("common.confirm")}</Button>}
       {(linked || pairing) && <Button type="button" variant="outline" size="sm" disabled={action.isPending}
         onClick={() => action.mutate("revoke")}>{t("itudooAi.whatsappRevoke")}</Button>}
-      {linked && <Button asChild variant="outline" size="sm">
+      {linked && !pairing && <Button asChild variant="outline" size="sm">
         <a href={`https://wa.me/${number}`} target="_blank" rel="noopener noreferrer">{t("itudooAi.whatsappOpen")}</a>
       </Button>}
     </div>
