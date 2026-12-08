@@ -93,3 +93,28 @@ it("lets the restaurant owner cancel an individual pending order from the accoun
   }));
   expect(rpc.mock.calls.some(([method]) => method === "charge_restaurant_cashier_orders")).toBe(false);
 });
+
+it("moves the full bill out of operational lists after recording credit", async () => {
+  await i18n.changeLanguage("pt");
+  const onCreditRecorded = vi.fn();
+  const client = new QueryClient();
+  client.setQueryData(["business-orders", "r", undefined], rows);
+  let credited = false;
+  rpc.mockImplementation(async (name) => {
+    if (name === "record_restaurant_customer_credit") credited = true;
+    return { data: name === "get_restaurant_cashier_queue" ? (credited ? rows.slice(3) : rows) : null, error: null };
+  });
+
+  render(<QueryClientProvider client={client}>
+    <RestaurantCashierQueue businessId="r" userId="u" businessName="Loja" onDelivery={vi.fn()} onCreditRecorded={onCreditRecorded} />
+  </QueryClientProvider>);
+  fireEvent.click((await screen.findAllByRole("button", { name: "Registar a crédito" }))[0]);
+  const dialog = within(await screen.findByRole("dialog"));
+  fireEvent.change(dialog.getByLabelText("Nome do cliente"), { target: { value: "Ana" } });
+  fireEvent.change(dialog.getByLabelText("Telefone"), { target: { value: "966804992" } });
+  fireEvent.click(dialog.getByRole("button", { name: "Confirmar" }));
+
+  await waitFor(() => expect(onCreditRecorded).toHaveBeenCalledOnce());
+  expect(client.getQueryData(["business-orders", "r", undefined])).toEqual(rows.slice(3));
+  expect(screen.getAllByRole("button", { name: "Registar a crédito" })).toHaveLength(1);
+});

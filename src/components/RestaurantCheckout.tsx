@@ -28,10 +28,11 @@ type PaidReceipt = {
 export const usesRestaurantCheckout = (order: Order) => order.source === "manual"
   && ["comer_no_local", "para_levar"].includes(order.consumption_option);
 
-export function RestaurantCheckout({ order, orders, onOpenOrder, focusPayment }: {
+export function RestaurantCheckout({ order, orders, onOpenOrder, focusPayment, onCreditRecorded }: {
   order: Order;
   orders: Order[];
   focusPayment?: boolean;
+  onCreditRecorded?: () => void;
   onOpenOrder: (order: Order) => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -197,7 +198,7 @@ export function RestaurantCheckout({ order, orders, onOpenOrder, focusPayment }:
             onClick={() => payment.mutate()}>{t("cashier.confirm")}</Button>
           <RestaurantCreditAction businessId={order.business_id} orderIds={members.map((member) => member.id)}
             total={total} initialName={order.customer_phone ? order.customer_name : ""}
-            initialPhone={order.customer_phone} disabled={payment.isPending || accountChange.isPending} />
+            initialPhone={order.customer_phone} onRecorded={onCreditRecorded} disabled={payment.isPending || accountChange.isPending} />
         </div>
       )}
     </section>

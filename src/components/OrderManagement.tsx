@@ -165,11 +165,12 @@ interface OrderManagementProps {
   canCancel: boolean;
   newOrder?: { id: string; payNow: boolean } | null;
   onNewOrderOpened?: () => void;
+  onCreditRecorded?: () => void;
   showSourceFilter?: boolean;
   historyAction?: ReactNode;
 }
 
-const OrderManagement = ({ businessId, canCancel, newOrder, onNewOrderOpened, showSourceFilter = false, historyAction }: OrderManagementProps) => {
+const OrderManagement = ({ businessId, canCancel, newOrder, onNewOrderOpened, onCreditRecorded, showSourceFilter = false, historyAction }: OrderManagementProps) => {
   const { t } = useTranslation();
   const { data: allOrders = [], isLoading, refetch } = useBusinessOrders(businessId);
   const updateStatus = useUpdateOrderStatus();
@@ -356,7 +357,8 @@ const OrderManagement = ({ businessId, canCancel, newOrder, onNewOrderOpened, sh
         </details>
       </section>
       {usesRestaurantCheckout(selected) && !isFullRestaurantOffer(selected) && (
-        <RestaurantCheckout key={selected.id} order={selected} orders={allOrders} onOpenOrder={openOrder} focusPayment={focusPayment} />
+        <RestaurantCheckout key={selected.id} order={selected} orders={allOrders} onOpenOrder={openOrder} focusPayment={focusPayment}
+          onCreditRecorded={() => { closeDetails(); onCreditRecorded?.(); }} />
       )}
       {selected.source === "manual" && selected.consumption_option === "comer_no_local"
         && ["novo", "confirmado", "em_preparacao", "na_cozinha", "pronto"].includes(selected.status)

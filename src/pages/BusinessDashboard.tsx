@@ -364,7 +364,7 @@ const BusinessDashboard = () => {
 
             {ordersAccess && <TabsContent value="pedidos" className="mt-0 min-w-0 space-y-3">
               <OrderManagement businessId={profile.id} canCancel={owner} newOrder={newOrder}
-                onNewOrderOpened={() => setNewOrder(null)} showSourceFilter
+                onNewOrderOpened={() => setNewOrder(null)} onCreditRecorded={() => setSelectedTab("credito")} showSourceFilter
                 historyAction={user && <RestaurantPosSales businessId={profile.id} userId={user.id}
                   businessDay={businessDay} day={businessDay} all={financeAccess} printOnly />} />
             </TabsContent>}
@@ -381,7 +381,7 @@ const BusinessDashboard = () => {
                 {financeAccess && <TabsContent value="menu-pos" className="space-y-3">{salesMenu}</TabsContent>}
                 <TabsContent value="pending">
                   <RestaurantCashierQueue businessId={profile.id} businessName={profile.name} userId={user.id} canCancel={owner}
-                    onDelivery={() => setSelectedTab("pedidos")} />
+                    onDelivery={() => setSelectedTab("pedidos")} onCreditRecorded={() => setSelectedTab("credito")} />
                 </TabsContent>
                 <TabsContent value="paid">
                   <RestaurantCashier businessId={profile.id} businessName={profile.name} userId={user.id} view="paid" />

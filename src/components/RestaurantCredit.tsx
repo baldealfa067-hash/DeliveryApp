@@ -9,8 +9,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { formatCFA } from "@/lib/format";
 import { searchKey } from "@/lib/searchKey";
 
-export function RestaurantCreditAction({ businessId, orderIds, total, initialName, initialPhone, disabled }: {
-  businessId: string; orderIds: string[]; total: number; initialName?: string | null; initialPhone?: string | null; disabled?: boolean;
+export function RestaurantCreditAction({ businessId, orderIds, total, initialName, initialPhone, disabled, onRecorded }: {
+  businessId: string; orderIds: string[]; total: number; initialName?: string | null; initialPhone?: string | null; disabled?: boolean; onRecorded?: () => void;
 }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
@@ -31,12 +31,20 @@ export function RestaurantCreditAction({ businessId, orderIds, total, initialNam
       const { error } = await supabase.rpc("record_restaurant_customer_credit", { p_id: request.current.id, ...args });
       if (error) throw error;
     },
-    onSuccess: () => {
+    onSuccess: async () => {
+      const operationalLists = ["business-orders", "restaurant-cashier-queue"];
+      await Promise.all(operationalLists.map((key) => qc.cancelQueries({ queryKey: [key, businessId] })));
+      const moved = new Set(orderIds);
+      for (const key of operationalLists) {
+        qc.setQueriesData<{ id: string }[]>({ queryKey: [key, businessId] },
+          (orders) => orders?.filter((order) => !moved.has(order.id)));
+      }
       setOpen(false); request.current = undefined;
       for (const key of ["restaurant-customer-credit", "business-orders", "restaurant-cashier-queue", "restaurant-tables", "restaurant-pos-sales", "business-sales-stats", "business-daily-sales"]) {
         void qc.invalidateQueries({ queryKey: [key, businessId] });
       }
       toast.success(t("restaurantOps.saved"));
+      onRecorded?.();
     },
     onError: (e) => {
       void qc.invalidateQueries({ queryKey: ["business-orders", businessId] });
