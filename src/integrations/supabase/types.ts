@@ -1191,6 +1191,12 @@ export type Database = {
         Update: { spending_category?: string | null; name?: string; unit?: string; kind?: string; track_inventory?: boolean; menu_item_id?: string | null }
         Relationships: []
       }
+      restaurant_order_sound_settings: {
+        Row: { business_id: string; tone: "classic" | "bell" | "pulse" | "siren" }
+        Insert: { business_id: string; tone: "classic" | "bell" | "pulse" | "siren" }
+        Update: { business_id?: string; tone?: "classic" | "bell" | "pulse" | "siren" }
+        Relationships: []
+      }
       restaurant_tables: {
         Row: { business_id: string; table_number: number; qr_token: string }
         Insert: { business_id: string; table_number: number }

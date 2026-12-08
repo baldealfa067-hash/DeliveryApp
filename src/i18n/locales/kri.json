@@ -163,6 +163,14 @@
     "receivable": "Total pa resebe"
   },
   "restaurantOrderAlert": {
+    "soundSettings": "Son di pididu nobu",
+    "tone": "Toki",
+    "tone_classic": "Klásiku",
+    "tone_bell": "Kanpainha forti",
+    "tone_pulse": "Pulsu forti",
+    "tone_siren": "Sireni kurtu",
+    "preview": "Obi toki",
+    "soundSaved": "Toki guardadu.",
     "test": "Testa notifikason",
     "testing": "Na testa…",
     "testTitle": "iTudoo · Notifikason di testi",

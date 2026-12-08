@@ -1,3 +1,4 @@
+import { RestaurantOrderSoundSettings } from "@/components/RestaurantOrderSoundSettings";
 import { RestaurantCashierSettings } from "@/components/RestaurantCashierSettings";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -124,7 +125,7 @@ const BusinessDashboard = ({ menuOnly = false }: { menuOnly?: boolean }) => {
   const [params, setParams] = useSearchParams();
   const selectedSection = params.get("section");
   const standaloneMenu = menuOnly || selectedSection === "menu";
-  const section = standaloneMenu ? "menu" : selectedSection === "menu" || selectedSection === "verification" || selectedSection === "visibility" || selectedSection === "payments" || selectedSection === "cashier-opening"
+  const section = standaloneMenu ? "menu" : selectedSection === "menu" || selectedSection === "verification" || selectedSection === "visibility" || selectedSection === "payments" || selectedSection === "cashier-opening" || selectedSection === "order-sound"
     ? selectedSection : "profile";
   const { user, isBusiness, isAdmin, rolesLoaded, loading, signOut } = useAuth();
   const [profileId, setProfileId] = useState<string | null>(null);
@@ -510,10 +511,10 @@ const BusinessDashboard = ({ menuOnly = false }: { menuOnly?: boolean }) => {
         </p>
 
         {profileId && !standaloneMenu && <nav className="mb-4 flex flex-wrap gap-2" aria-label={t("restaurantProducts.settings")}>
-          {(["profile", "payments", "visibility", "verification", "cashier-opening"] as const).map((entry) => (
+          {(["profile", "payments", "visibility", "verification", "cashier-opening", "order-sound"] as const).map((entry) => (
             <Button key={entry} type="button" variant={entry === section ? "default" : "outline"}
               aria-pressed={entry === section} onClick={() => setParams(entry === "profile" ? {} : { section: entry })}>
-              {t(entry === "cashier-opening" ? "cashierOpening.title" : `restaurantProducts.${entry}`)}
+              {t(entry === "order-sound" ? "restaurantOrderAlert.soundSettings" : entry === "cashier-opening" ? "cashierOpening.title" : `restaurantProducts.${entry}`)}
             </Button>
           ))}
         </nav>}
@@ -940,6 +941,7 @@ const BusinessDashboard = ({ menuOnly = false }: { menuOnly?: boolean }) => {
         {/* Fase 2.5 — horário e galeria. Componentes à parte porque esta página
             já tem 834 linhas e a auditoria da Fase 1 marcou o crescimento
             destes ficheiros como dívida a não aumentar. */}
+        {profileId && section === "order-sound" && <RestaurantOrderSoundSettings key={profileId} businessId={profileId} />}
         {profileId && section === "cashier-opening" && <RestaurantCashierSettings key={profileId} businessId={profileId} />}
         {profileId && section === "visibility" && <div className="space-y-4"><BusinessLocationVoice businessId={profileId} /></div>}
         {profileId && section === "visibility" && <div className="space-y-4"><BusinessHoursEditor businessId={profileId} /></div>}

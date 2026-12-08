@@ -163,6 +163,14 @@
     "receivable": "Total receivable"
   },
   "restaurantOrderAlert": {
+    "soundSettings": "New order sound",
+    "tone": "Ringtone",
+    "tone_classic": "Classic",
+    "tone_bell": "Loud bell",
+    "tone_pulse": "Loud pulse",
+    "tone_siren": "Short siren",
+    "preview": "Preview sound",
+    "soundSaved": "Sound saved.",
     "test": "Test notification",
     "testing": "Testing…",
     "testTitle": "iTudoo · Test notification",

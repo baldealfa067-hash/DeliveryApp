@@ -163,6 +163,14 @@
     "receivable": "Total a receber"
   },
   "restaurantOrderAlert": {
+    "soundSettings": "Som de novos pedidos",
+    "tone": "Toque",
+    "tone_classic": "Clássico",
+    "tone_bell": "Campainha forte",
+    "tone_pulse": "Pulso forte",
+    "tone_siren": "Sirene curta",
+    "preview": "Ouvir toque",
+    "soundSaved": "Toque guardado.",
     "test": "Testar notificação",
     "testing": "A testar…",
     "testTitle": "iTudoo · Notificação de teste",
