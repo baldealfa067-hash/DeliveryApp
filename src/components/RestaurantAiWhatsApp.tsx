@@ -1,3 +1,6 @@
+import { MessageCircle } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -7,6 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 export function RestaurantAiWhatsApp({ businessId }: { businessId: string }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
   const [code, setCode] = useState<string | null>(null);
   // Public Meta sandbox number. Production can override it with the business number.
   const pilotNumber = import.meta.env.PROD ? "15551711855" : undefined;
@@ -42,30 +46,56 @@ export function RestaurantAiWhatsApp({ businessId }: { businessId: string }) {
     onSuccess: () => qc.invalidateQueries({ queryKey: key }),
   });
   if (!configured) return null;
-  const pairing = status.data?.expires_at && Date.parse(status.data.expires_at) > Date.now();
+  const pairing = !!status.data?.expires_at && Date.parse(status.data.expires_at) > Date.now();
   const linked = status.data?.linked_phone;
   const pending = pairing && status.data?.pending_phone;
-  return <section className="space-y-2 rounded-lg border bg-card p-3">
-    <h3 className="font-semibold">{t(number === pilotNumber ? "itudooAi.whatsappPilot" : "itudooAi.whatsapp")}</h3>
-    {linked && <p className="text-sm">{t("itudooAi.whatsappLinked")} · +{linked}</p>}
-    {pending && <p className="text-sm">{t("itudooAi.whatsappConfirm")} · +{pending}</p>}
-    <div className="flex flex-wrap gap-2">
-      {!pending && <Button type="button" size="sm" variant="outline" disabled={action.isPending || status.isPending}
-        onClick={() => action.mutate("start")}>{t("itudooAi.whatsappStart")}</Button>}
-      {pairing && code && !pending && <Button asChild size="sm">
-        <a href={`https://wa.me/${number}?text=${encodeURIComponent(`LIGAR ${code}`)}`} target="_blank" rel="noopener noreferrer">
-          {t("itudooAi.whatsappOpen")}
-        </a>
-      </Button>}
-      {pending && <Button type="button" size="sm" disabled={action.isPending}
-        onClick={() => action.mutate("confirm")}>{t("common.confirm")}</Button>}
-      {(linked || pairing) && <Button type="button" variant="outline" size="sm" disabled={action.isPending}
-        onClick={() => action.mutate("revoke")}>{t("itudooAi.whatsappRevoke")}</Button>}
-      {linked && !pairing && <Button asChild variant="outline" size="sm">
-        <a href={`https://wa.me/${number}`} target="_blank" rel="noopener noreferrer">{t("itudooAi.whatsappOpen")}</a>
-      </Button>}
-    </div>
-    {pairing && !pending && <p className="text-sm text-muted-foreground">{t("itudooAi.whatsappInstructions")}</p>}
-    {(action.isError || status.isError) && <p role="alert" className="text-sm">{t("cashier.loadFailed")}</p>}
-  </section>;
+  const awaitingSend = pairing && code && !pending;
+  const chatUrl = `https://wa.me/${number}`;
+  const pairingUrl = awaitingSend ? `${chatUrl}?text=${encodeURIComponent(`LIGAR ${code}`)}` : null;
+  const description = pending ? t("itudooAi.whatsappConfirm")
+    : pairingUrl ? t("itudooAi.whatsappInstructions")
+    : linked && !pairing ? t("itudooAi.whatsappReady")
+    : code || pairing ? t("itudooAi.whatsappRestart") : t("itudooAi.whatsappSetup");
+  return <Dialog open={open} onOpenChange={setOpen}>
+    <DialogTrigger asChild>
+      <Button type="button" variant="outline" className="gap-2">
+        <MessageCircle className="h-4 w-4" aria-hidden="true" />
+        {t(linked ? "itudooAi.whatsappLinked" : "itudooAi.whatsappConnect")}
+      </Button>
+    </DialogTrigger>
+    <DialogContent className="max-h-[85dvh] overflow-y-auto">
+      <DialogHeader>
+        <DialogTitle>{t(number === pilotNumber ? "itudooAi.whatsappPilot" : "itudooAi.whatsapp")}</DialogTitle>
+        <DialogDescription>{description}</DialogDescription>
+      </DialogHeader>
+      {pairingUrl && <>
+        <div className="mx-auto hidden w-fit rounded-xl border bg-white p-2 md:block">
+          <QRCodeSVG value={pairingUrl} size={176} marginSize={4} level="M" title={t("itudooAi.whatsappQr")} />
+        </div>
+        <p className="hidden text-center text-sm text-muted-foreground md:block">{t("itudooAi.whatsappQr")}</p>
+      </>}
+      {pending && <p className="text-center text-lg font-semibold">+{pending}</p>}
+      {linked && !pairing && <p className="text-center text-lg font-semibold">+{linked}</p>}
+      {(action.isError || status.isError) && <div role="alert" className="space-y-2 text-sm">
+        <p>{t("cashier.loadFailed")}</p>
+        {status.isError && <Button type="button" variant="outline" size="sm" onClick={() => void status.refetch()}>
+          {t("common.tryAgain")}
+        </Button>}
+      </div>}
+      <div className="flex flex-wrap justify-center gap-2">
+        {pending ? <Button type="button" disabled={action.isPending}
+          onClick={() => action.mutate("confirm")}>{t("common.confirm")}</Button>
+          : pairingUrl ? <Button asChild>
+            <a href={pairingUrl} target="_blank" rel="noopener noreferrer">{t("itudooAi.whatsappOpen")}</a>
+          </Button>
+          : linked && !pairing ? <Button asChild>
+            <a href={chatUrl} target="_blank" rel="noopener noreferrer">{t("itudooAi.whatsappOpen")}</a>
+          </Button>
+          : <Button type="button" disabled={action.isPending || status.isPending || status.isError}
+            onClick={() => action.mutate("start")}>{t(code || pairing ? "itudooAi.whatsappNewCode" : "itudooAi.whatsappStart")}</Button>}
+        {(linked || pairing) && <Button type="button" variant="ghost" disabled={action.isPending}
+          onClick={() => action.mutate("revoke")}>{t(linked ? "itudooAi.whatsappRevoke" : "common.cancel")}</Button>}
+      </div>
+    </DialogContent>
+  </Dialog>;
 }

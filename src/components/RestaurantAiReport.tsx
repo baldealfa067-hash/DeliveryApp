@@ -1,5 +1,6 @@
+import { ArrowUp, RotateCcw, SlidersHorizontal, Sparkles } from "lucide-react";
 import { RestaurantAiWhatsApp } from "@/components/RestaurantAiWhatsApp";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
@@ -35,6 +36,8 @@ export function RestaurantAiReport({ businessId }: { businessId: string }) {
   const [answers, setAnswers] = useState<Answer[]>([]);
   const [question, setQuestion] = useState("");
   const [clarify, setClarify] = useState(false);
+  const [reportTopic, setReportTopic] = useState<Topic>("all");
+  const conversation = useRef<HTMLDivElement>(null);
   const formatCount = new Intl.NumberFormat(i18n.language === "kri" ? "pt" : i18n.language);
   const cfaOrUnavailable = (value: Json | undefined) => typeof value === "number" ? formatCFA(value) : t("itudooAi.unavailable");
   const valid = !!from && !!to && from <= to && to <= day && Date.parse(to) - Date.parse(from) <= 30 * dayMs;
@@ -113,34 +116,46 @@ export function RestaurantAiReport({ businessId }: { businessId: string }) {
     </section>;
   };
 
-  return <section className="space-y-4">
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <h2 className="text-2xl font-semibold">iTudoo AI</h2>
-      <Button type="button" variant="outline" disabled={lookup.isPending || !answers.length}
-        onClick={() => { setAnswers([]); setClarify(false); lookup.reset(); }}>{t("itudooAi.newConversation")}</Button>
-    </div>
-    <p className="text-sm text-muted-foreground">{t("itudooAi.readOnly")}</p>
-    <RestaurantAiWhatsApp businessId={businessId} />
-    <div className="flex flex-wrap gap-3">
-      <label className="text-sm">{t("itudooAi.from")}<Input type="date" value={from} max={to || day} onChange={(event) => setFrom(event.target.value)} /></label>
-      <label className="text-sm">{t("itudooAi.to")}<Input type="date" value={to} min={from} max={day} onChange={(event) => setTo(event.target.value)} /></label>
-    </div>
-    {!valid && <p role="alert" className="text-sm">{t("restaurantCompact.rangeError")}</p>}
-    <div className="flex flex-wrap gap-2">
-      {(["all", ...Object.keys(modules)] as Topic[]).map((topic) => <Button key={topic} type="button" variant="outline" size="sm"
-        disabled={!valid || lookup.isPending} onClick={() => { setClarify(false); lookup.mutate({ topic, from, to }); }}>{t(`itudooAi.${topic}`)}</Button>)}
-    </div>
-    <form className="flex gap-2" onSubmit={submitQuestion}>
-      <Input aria-label={t("itudooAi.question")} placeholder={t("itudooAi.question")} maxLength={300}
-        value={question} onChange={(event) => setQuestion(event.target.value)} />
-      <Button disabled={!valid || !question.trim() || lookup.isPending}>{t("itudooAi.ask")}</Button>
-    </form>
-    {clarify && <p role="status" className="text-sm">{t("itudooAi.clarify")}</p>}
-    {lookup.isPending && <p role="status">{t("common.loading")}</p>}
-    {lookup.isError && <p role="alert">{t("cashier.loadFailed")}</p>}
-    <div aria-live="polite" className="space-y-4">
-      {answers.map((answer) => <article key={answer.id} className="space-y-2">
-        {answer.question && <p className="ml-auto max-w-fit rounded-lg bg-primary/10 px-3 py-2 text-sm">{answer.question}</p>}
+  useEffect(() => {
+    const thread = conversation.current;
+    if (thread) thread.scrollTop = thread.scrollHeight;
+  }, [answers, lookup.isPending, lookup.isError, clarify]);
+
+  const suggestions = [
+    { topic: "sales", key: "suggestSales" },
+    { topic: "stock", key: "suggestStock" },
+    { topic: "customer_debt", key: "suggestDebts" },
+  ] as const;
+
+  return <section className="mx-auto max-w-5xl space-y-3">
+    <header className="flex flex-wrap items-center justify-between gap-3 px-1 pb-2">
+      <h2 className="flex items-center gap-2 text-2xl font-semibold">
+        <Sparkles className="h-5 w-5 text-primary" aria-hidden="true" />iTudoo AI
+      </h2>
+      <div className="flex flex-wrap items-center gap-2">
+        <RestaurantAiWhatsApp businessId={businessId} />
+        {!!answers.length && <Button type="button" variant="ghost" className="gap-2" disabled={lookup.isPending}
+          onClick={() => { setAnswers([]); setQuestion(""); setClarify(false); lookup.reset(); }}>
+          <RotateCcw className="h-4 w-4" aria-hidden="true" />{t("itudooAi.newConversation")}
+        </Button>}
+      </div>
+    </header>
+    <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
+      <div ref={conversation} className="max-h-[55dvh] min-h-72 space-y-5 overflow-y-auto px-4 py-6 sm:min-h-96 sm:px-8"
+        aria-live="polite">
+        {!answers.length && <div className="mx-auto flex min-h-56 max-w-lg flex-col items-center justify-center gap-4 text-center sm:min-h-72">
+          <div className="rounded-2xl bg-primary/10 p-3 text-primary"><Sparkles className="h-6 w-6" aria-hidden="true" /></div>
+          <h3 className="text-xl font-semibold sm:text-2xl">{t("itudooAi.greeting")}</h3>
+          <div className="flex flex-wrap justify-center gap-2">
+            {suggestions.map(({ topic, key }) => <Button key={topic} type="button" variant="outline" size="sm"
+              className="h-auto min-h-9 whitespace-normal" disabled={lookup.isPending} onClick={() => {
+                setClarify(false);
+                lookup.mutate({ topic, from: day, to: day, question: t(`itudooAi.${key}`) });
+              }}>{t(`itudooAi.${key}`)}</Button>)}
+          </div>
+        </div>}
+      {[...answers].reverse().map((answer) => <article key={answer.id} className="space-y-2">
+        {answer.question && <p className="ml-auto w-fit max-w-[85%] break-words rounded-2xl rounded-br-sm bg-primary/10 px-4 py-2 text-sm">{answer.question}</p>}
         <h3 className="text-sm font-semibold">{t(`itudooAi.${answer.topic}`)}
           {answer.topic !== "stock" && ` · ${answer.from} — ${answer.to}`}</h3>
         {answer.topic === "all" && <div className="space-y-1 rounded-lg border bg-muted/40 p-3 text-sm">
@@ -150,11 +165,41 @@ export function RestaurantAiReport({ businessId }: { businessId: string }) {
           {Number(record(record(answer.data).alerts).sales_without_cost) > 0 && <p>{t("itudooAi.costAlert")}</p>}
         </div>}
         {answer.topic === "all" && salesBreakdown(answer)}
-        <div className="grid gap-2 md:grid-cols-2">
+        <div className={answer.topic === "all" ? "grid gap-2 md:grid-cols-2" : "max-w-xl"}>
           {answer.topic === "all" ? (Object.keys(modules) as (keyof typeof modules)[]).map((topic) => display(answer, topic))
             : display(answer, answer.topic)}
         </div>
       </article>)}
+        {clarify && <p role="status" className="text-sm">{t("itudooAi.clarify")}</p>}
+        {lookup.isPending && <p role="status" className="text-sm text-muted-foreground">{t("common.loading")}</p>}
+        {lookup.isError && <p role="alert" className="text-sm text-destructive">{t("cashier.loadFailed")}</p>}
+      </div>
+      <form className="flex items-center gap-2 border-t bg-muted/25 p-3 sm:p-4" onSubmit={submitQuestion}>
+        <Input className="h-11 min-w-0 rounded-xl bg-background" aria-label={t("itudooAi.question")}
+          placeholder={t("itudooAi.question")} maxLength={300} value={question} onChange={(event) => setQuestion(event.target.value)} />
+        <Button type="submit" size="icon" className="h-11 w-11 shrink-0 rounded-xl" aria-label={t("itudooAi.ask")}
+          disabled={!valid || !question.trim() || lookup.isPending}><ArrowUp className="h-5 w-5" aria-hidden="true" /></Button>
+      </form>
     </div>
+    <details className="rounded-xl border bg-card px-4 py-3">
+      <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-medium">
+        <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />{t("itudooAi.reportsAndDates")}
+        <span aria-hidden="true" className="ml-auto text-muted-foreground">⌄</span>
+      </summary>
+      <form className="mt-3 grid items-end gap-2 sm:grid-cols-[1fr_1fr_1.5fr_auto]" onSubmit={(event) => {
+        event.preventDefault();
+        if (valid && !lookup.isPending) { setClarify(false); lookup.mutate({ topic: reportTopic, from, to }); }
+      }}>
+        <label className="min-w-0 text-sm">{t("itudooAi.from")}<Input type="date" value={from} max={to || day} onChange={(event) => setFrom(event.target.value)} /></label>
+        <label className="min-w-0 text-sm">{t("itudooAi.to")}<Input type="date" value={to} min={from} max={day} onChange={(event) => setTo(event.target.value)} /></label>
+        <label className="min-w-0 text-sm">{t("itudooAi.reportType")}
+          <select className="block h-10 w-full rounded-md border bg-background px-2" value={reportTopic} onChange={(event) => setReportTopic(event.target.value as Topic)}>
+            {(["all", ...Object.keys(modules)] as Topic[]).map((topic) => <option key={topic} value={topic}>{t(`itudooAi.${topic}`)}</option>)}
+          </select>
+        </label>
+        <Button type="submit" variant="outline" disabled={!valid || lookup.isPending}>{t("itudooAi.viewReport")}</Button>
+      </form>
+      {!valid && <p role="alert" className="mt-2 text-sm">{t("restaurantCompact.rangeError")}</p>}
+    </details>
   </section>;
 }
