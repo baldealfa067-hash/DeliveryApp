@@ -1,5 +1,5 @@
 import { searchKey } from "@/lib/searchKey";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { AlertCircle, MapPin, Phone, BadgeCheck, CheckCircle2, ShieldAlert, Store, UtensilsCrossed, Plus, Minus, ShoppingCart, Loader2, Search, ChevronDown } from "lucide-react";
@@ -64,6 +64,19 @@ type Review = { rating: number; comment: string | null; created_at: string };
 const BusinessDetail = () => {
   const { t } = useTranslation();
   const { id } = useParams<{ id: string }>();
+  const [searchParams] = useSearchParams();
+  const tableQrToken = searchParams.get("mesa");
+  const qrTable = useQuery({
+    queryKey: ["restaurant-qr-table", id, tableQrToken],
+    enabled: !!id && !!tableQrToken,
+    retry: false,
+    queryFn: async () => {
+      if (!id || !tableQrToken || !/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(tableQrToken)) return null;
+      const { data, error } = await supabase.rpc("get_restaurant_qr_table", { p_business_id: id, p_qr_token: tableQrToken });
+      if (error) throw error;
+      return data;
+    },
+  });
   const navigate = useNavigate();
   const { user } = useAuth();
   const { data: bizCats = [] } = useBusinessCategories();
@@ -245,13 +258,13 @@ const BusinessDetail = () => {
   useEffect(() => {
     if (!confirmarAposLogin || !paymentInfoLoaded) return;
     setConfirmarAposLogin(false);
-    if (paymentInfo?.merchant_code || paymentInfo?.payment_number) {
+    if (tableQrToken === null && (paymentInfo?.merchant_code || paymentInfo?.payment_number)) {
       paymentSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
       toast.info(t("businessDetail.choosePaymentNow"));
     } else {
       setOrderConfirmOpen(true);
     }
-  }, [confirmarAposLogin, paymentInfoLoaded, paymentInfo, t]);
+  }, [confirmarAposLogin, paymentInfoLoaded, paymentInfo, tableQrToken, t]);
 
   const detectDeliveryLocation = () => {
     if (!navigator.geolocation) {
@@ -313,7 +326,7 @@ const BusinessDetail = () => {
     (o) => ["comer_no_local", "para_levar", "entrega"].includes(o)
   );
   const avgRating = reviews.length ? Math.round((reviews.reduce((s, r) => s + r.rating, 0) / reviews.length) * 10) / 10 : 0;
-  const activeConsumption = consumptionOption || consumptionOptions[0] || "";
+  const activeConsumption = qrTable.data ? "comer_no_local" : consumptionOption || consumptionOptions[0] || "";
   const cartItems = menuItems.filter((i) => (cart[i.id] ?? 0) > 0);
   const cartTotal = cartItems.reduce((sum, i) => sum + i.price * (cart[i.id] ?? 0), 0);
   const cartCount = cartItems.reduce((sum, i) => sum + (cart[i.id] ?? 0), 0);
@@ -427,6 +440,7 @@ const BusinessDetail = () => {
 
   const sendOrder = async () => {
     if (!id) return;
+    if (tableQrToken !== null && !qrTable.data) return toast.error(t("restaurantTables.qrInvalid"));
     if (!cartItems.length) return toast.error(t("businessDetail.addItems"));
     // O backend recusa na mesma (§46); isto é só para não deixar o cliente
     // preencher tudo para levar com um erro no fim.
@@ -444,6 +458,7 @@ const BusinessDetail = () => {
 
   const confirmOrder = async () => {
     if (!id) return;
+    if (tableQrToken !== null && !qrTable.data) return toast.error(t("restaurantTables.qrInvalid"));
     if (!orderCustomerName.trim()) return toast.error(t("businessDetail.enterName"));
     const phoneForOrder = activeConsumption === "entrega" ? deliveryPhone.trim() : orderCustomerPhone.trim();
     if (!phoneForOrder) return toast.error(t("businessDetail.enterPhone"));
@@ -469,6 +484,7 @@ const BusinessDetail = () => {
 
       const orderId = await createOrder.mutateAsync({
         businessId: id,
+        tableQrToken: tableQrToken ?? undefined,
         customerId: user?.id ?? null,
         customerName: orderCustomerName.trim(),
         customerPhone: phoneForOrder,
@@ -568,6 +584,10 @@ const BusinessDetail = () => {
       {/* Fase 2.5 — dizer que está fechado ANTES de a pessoa escolher a comida.
           Aparece no topo, não junto ao botão: descobrir que está fechado depois
           de encher o carrinho é a pior altura para o saber (§52). */}
+      {tableQrToken !== null && <div role="status" className="mb-4 rounded-lg border bg-primary/10 px-4 py-3 font-semibold">
+        {qrTable.isFetching && !qrTable.data ? t("common.loading")
+          : qrTable.data ? t("manualOrder.table", { number: qrTable.data }) : t("restaurantTables.qrInvalid")}
+      </div>}
       {lojaFechada && <AvisoLojaFechada periodos={horario?.periodos} />}
 
       {/* Foto de destaque. Mesmo padrão do RestaurantCard da lista — incluindo a
@@ -707,7 +727,7 @@ const BusinessDetail = () => {
               </div>
             </div>
 
-            {consumptionOptions.length > 0 && (
+            {tableQrToken === null && consumptionOptions.length > 0 && (
               <div className="mb-3">
                 <Label className="text-xs">{t("businessDetail.consumptionOption")}</Label>
                 {/* Botões a sério (eram Badges com onClick: um <div> fora do

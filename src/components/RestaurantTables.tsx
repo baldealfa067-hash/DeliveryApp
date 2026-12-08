@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { QRCodeCanvas } from "qrcode.react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -18,6 +20,56 @@ export function useRestaurantTables(businessId: string | null) {
       return data;
     },
   });
+}
+
+function TableQr({ businessId, number }: { businessId: string; number: number }) {
+  const { t } = useTranslation();
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [open, setOpen] = useState(false);
+  const token = useQuery({
+    queryKey: ["restaurant-table-qr", businessId, number],
+    enabled: open,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("restaurant_tables").select("qr_token")
+        .eq("business_id", businessId).eq("table_number", number).single();
+      if (error) throw error;
+      return data.qr_token;
+    },
+  });
+  const url = token.data && new URL(`/loja/${businessId}?mesa=${token.data}`, window.location.origin).href;
+  const label = t("manualOrder.table", { number });
+  const download = () => {
+    const qr = canvas.current;
+    if (!qr) return;
+    const printable = document.createElement("canvas");
+    printable.width = qr.width;
+    printable.height = qr.height + 64;
+    const context = printable.getContext("2d");
+    if (!context) return;
+    context.fillStyle = "white";
+    context.fillRect(0, 0, printable.width, printable.height);
+    context.fillStyle = "black";
+    context.font = "bold 28px sans-serif";
+    context.textAlign = "center";
+    context.fillText(label, printable.width / 2, 44);
+    context.drawImage(qr, 0, 64);
+    const link = document.createElement("a");
+    link.href = printable.toDataURL("image/png");
+    link.download = `itudoo-mesa-${number}.png`;
+    link.click();
+  };
+
+  return <Dialog open={open} onOpenChange={setOpen}>
+    <DialogTrigger asChild><Button size="sm" variant="outline">QR code</Button></DialogTrigger>
+    <DialogContent className="text-center" aria-describedby={undefined}>
+      <DialogHeader><DialogTitle>{label}</DialogTitle></DialogHeader>
+      {token.isError ? <Button variant="outline" onClick={() => void token.refetch()}>{t("common.tryAgain")}</Button>
+        : url ? <>
+          <QRCodeCanvas ref={canvas} value={url} size={288} marginSize={4} level="M" className="mx-auto max-w-full" />
+          <Button onClick={download}>{t("restaurantTables.qrDownload")}</Button>
+        </> : <p role="status">{t("common.loading")}</p>}
+    </DialogContent>
+  </Dialog>;
 }
 
 export function RestaurantTables({ businessId }: { businessId: string }) {
@@ -65,6 +117,7 @@ export function RestaurantTables({ businessId }: { businessId: string }) {
               table.occupied ? "bg-primary/10 text-foreground" : "bg-muted text-foreground")}>
               {t(table.occupied ? "restaurantTables.occupied" : "restaurantTables.free")}
             </p>
+            <div><TableQr businessId={businessId} number={table.table_number} /></div>
           </li>
         ))}
       </ul>

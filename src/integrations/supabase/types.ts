@@ -1192,7 +1192,7 @@ export type Database = {
         Relationships: []
       }
       restaurant_tables: {
-        Row: { business_id: string; table_number: number }
+        Row: { business_id: string; table_number: number; qr_token: string }
         Insert: { business_id: string; table_number: number }
         Update: never
         Relationships: []
@@ -2957,6 +2957,11 @@ export type Database = {
       itudoo_ai_stock_summary: { Args: { p_business_id: string }; Returns: Json }
       get_restaurant_finance_period: { Args: { p_business_id: string; p_from: string | null; p_to: string }; Returns: Json }
       get_restaurant_operations_finance: { Args: { p_business_id: string; p_date: string }; Returns: Json }
+      get_restaurant_qr_table: { Args: { p_business_id: string; p_qr_token: string }; Returns: number | null }
+      create_restaurant_qr_order: {
+        Args: { p_business_id: string; p_qr_token: string; p_customer_name: string; p_customer_phone: string; p_items: Json; p_total: number; p_notes: string | null }
+        Returns: string
+      }
       get_restaurant_tables: { Args: { p_business_id: string }; Returns: { table_number: number; occupied: boolean }[] }
       is_business_owner: { Args: { p_business_id: string }; Returns: boolean }
       is_driver_of_fleet: { Args: { p_fleet_id: string }; Returns: boolean }

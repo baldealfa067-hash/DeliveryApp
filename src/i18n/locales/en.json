@@ -278,6 +278,8 @@
     "verification": "Verification"
   },
   "restaurantTables": {
+    "qrDownload": "Download QR code",
+    "qrInvalid": "Invalid table QR code. Ask the staff for the correct code.",
     "title": "Tables",
     "add": "Add table",
     "duplicate": "A table with this number already exists.",

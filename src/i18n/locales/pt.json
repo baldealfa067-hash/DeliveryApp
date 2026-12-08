@@ -278,6 +278,8 @@
     "verification": "Verificação"
   },
   "restaurantTables": {
+    "qrDownload": "Descarregar QR code",
+    "qrInvalid": "QR da mesa inválido. Pede à equipa o código correto.",
     "title": "Mesas",
     "add": "Adicionar mesa",
     "duplicate": "Já existe uma mesa com esse número.",

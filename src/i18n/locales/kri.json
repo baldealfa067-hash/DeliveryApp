@@ -278,6 +278,8 @@
     "verification": "Verifikason"
   },
   "restaurantTables": {
+    "qrDownload": "Diskarrega QR code",
+    "qrInvalid": "QR di mesa ka bali. Pidi ekipa kódigu sertu.",
     "title": "Mesas",
     "add": "Adisiona mesa",
     "duplicate": "Ja ten mesa ku es númeru.",
