@@ -10,7 +10,7 @@ const topics: [Topic, RegExp][] = [
   ["cash", /\b(caixa|caisse|cash|kaixa)\b/],
   ["expenses", /\b(despes\w*|expenses|depenses|spent|spend|gast\w*)\b/],
   ["sales", /\b(vend\w*|sales|sell|sold|vente\w*|benda\w*|bind\w*)\b/],
-  ["all", /\b(relatorio|resumo|summary|negocio|rapport|full report|business)\b/],
+  ["all", /\b(relatorio|resumo|summary|negocio|rapport|full report|business|sugest\w*|suger\w*|melhor\w*|conselh\w*|amelior\w*|conseil\w*|recommand\w*|suggest\w*|improv\w*|recommend\w*|advice)\b/],
 ];
 const dayMs = 86_400_000;
 const toDay = (date: Date) => date.toISOString().slice(0, 10);

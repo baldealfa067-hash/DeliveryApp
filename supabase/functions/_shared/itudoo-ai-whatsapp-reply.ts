@@ -32,12 +32,24 @@ const messages = {
 
 function detectLanguage(question: string): Language {
   const text = question.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-  if (/\b(bonjour|salut|bonsoir|combien|hier|aujourd|cette|ce mois|depenses|ventes|vendu|quel\w*|fournisseurs|salaires|caisse|marge brute|rupture|rapport)\b/.test(text)) return "fr";
-  if (/\b(hello|hi|hey|how|what|which|yesterday|today|last|this|sales|sell|sold|spent|spend|expenses|suppliers|employees|cash|profit|summary|report|out of stock)\b/.test(text)) return "en";
+  if (/\b(bonjour|salut|bonsoir|combien|hier|aujourd|cette|ce mois|depenses|ventes|vendu|quel\w*|fournisseurs|salaires|caisse|marge brute|rupture|rapport|amelior\w*|conseil\w*|recommand\w*)\b/.test(text)) return "fr";
+  if (/\b(hello|hi|hey|how|what|which|yesterday|today|last|this|sales|sell|sold|spent|spend|expenses|suppliers|employees|cash|profit|summary|report|out of stock|suggest\w*|improv\w*|recommend\w*|advice)\b/.test(text)) return "en";
   return "pt";
 }
 
 type Metrics = Record<string, unknown>;
+
+const stockAdvice = {
+  pt: "Sugestão: revê os produtos em ruptura e prioriza a reposição dos mais vendidos.",
+  fr: "Suggestion : vérifiez les produits en rupture et réapprovisionnez en priorité les meilleures ventes.",
+  en: "Suggestion: review out-of-stock products and restock bestsellers first.",
+};
+
+function fallbackAdvice(data: Metrics, language: Language) {
+  const stock = data.stock as Metrics | undefined;
+  return typeof stock?.out_of_stock_products === "number" && stock.out_of_stock_products > 0
+    ? stockAdvice[language] : undefined;
+}
 type Dependencies = {
   report: (phone: string, id: string, topic: Topic | "help" | null, from: string, to: string) => Promise<Metrics | null>;
   send: (phone: string, reply: string) => Promise<void>;
@@ -85,6 +97,6 @@ export async function answerWhatsAppQuestion(
     : [formatMetric(topic, data, language)];
   const period = from === to ? from : `${from} ${copy.range} ${to}`;
   const explanation = await dependencies.explain?.(phone, topic === "all" ? data : { [topic]: data }, language)
-    .catch(() => undefined);
+    .catch(() => undefined) ?? (topic === "all" ? fallbackAdvice(data, language) : undefined);
   await dependencies.send(phone, ["iTudoo AI", `${copy.period}: ${period}`, ...lines, ...(explanation ? ["", explanation] : [])].join("\n"));
 }

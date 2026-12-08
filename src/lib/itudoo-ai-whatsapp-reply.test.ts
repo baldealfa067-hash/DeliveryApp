@@ -48,3 +48,19 @@ it.each([["Oi", "Olá"], ["Bonjour", "Bonjour"], ["Hello", "Hello"]])("answers t
   });
   expect(send).toHaveBeenCalledExactlyOnceWith("245955000000", expect.stringContaining(greeting));
 });
+
+it.each([
+  ["Poderia sugerir melhorias?", "Sugestão"],
+  ["Des conseils pour améliorer ?", "Suggestion"],
+  ["Can you suggest improvements?", "Suggestion"],
+])("answers an improvement request with a grounded suggestion when Groq fails", async (question, label) => {
+  const report = vi.fn()
+    .mockResolvedValueOnce({})
+    .mockResolvedValueOnce({ stock: { out_of_stock_products: 3 } });
+  const explain = vi.fn().mockRejectedValue(new Error("provider unavailable"));
+  const send = vi.fn();
+  await answerWhatsAppQuestion("message", "245955000000", question, { report, send, explain, now });
+  expect(report).toHaveBeenLastCalledWith("245955000000", "message", "all", "2026-12-08", "2026-12-08");
+  expect(explain).toHaveBeenCalledOnce();
+  expect(send).toHaveBeenCalledExactlyOnceWith("245955000000", expect.stringContaining(label));
+});
