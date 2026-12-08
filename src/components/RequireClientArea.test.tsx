@@ -18,7 +18,7 @@ import { resolve } from "node:path";
  */
 
 let authMock = {
-  user: { id: "u1" } as { id: string } | null,
+  user: { id: "u1" } as { id: string; email?: string } | null,
   roles: [] as string[],
   isBusiness: false,
   isAdmin: false,
@@ -68,6 +68,12 @@ describe("RequireClientArea", () => {
   it("encaminha o cliente para a área pública", async () => {
     montar(<RequireClientArea><div>AREA CLIENTE</div></RequireClientArea>);
     expect(await screen.findByText("NAVEGACAO ABERTA")).toBeTruthy();
+  });
+
+  it("reabre o painel de restaurante com a sessão do caixa", async () => {
+    authMock = { ...authMock, user: { id: "staff", email: "r966000001@deliveryapp.gw" } };
+    montar(<RequireClientArea><div>AREA CLIENTE</div></RequireClientArea>);
+    expect(await screen.findByText("PAINEL LOJA")).toBeTruthy();
   });
 
   it("manda um restaurante para o seu painel", async () => {

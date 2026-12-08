@@ -1,4 +1,21 @@
 {
+  "cashierOpening": {
+    "dailyHistory": "Daily count history",
+    "sessions": "Back to shifts",
+    "title": "Cash register opening mode",
+    "schedule": "Fixed hours",
+    "opening": "By opening",
+    "scheduleHelp": "Use the same hours every day in Bissau time. Hours can span midnight.",
+    "openingHelp": "The shift starts with the first payment and remains open until you confirm closing.",
+    "opens": "Opening time",
+    "closes": "Closing time",
+    "session": "Shift",
+    "closed": "Shift closed",
+    "pending": "Awaiting closing",
+    "noSession": "The shift appears after the first payment.",
+    "confirmClose": "Confirm cash register closing",
+    "saved": "Settings saved."
+  },
   "itudooAi": {
     "personalAssistant": "Personal assistant",
     "greeting": "How can I help with your business?",

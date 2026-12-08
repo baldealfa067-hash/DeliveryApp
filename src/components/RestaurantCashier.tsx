@@ -1,3 +1,5 @@
+import { useRestaurantCashierSettings } from "@/components/RestaurantCashierSettings";
+import { RestaurantCashierSessions } from "@/components/RestaurantCashierSessions";
 import { useState } from "react";
 import { useRestaurantBusinessDay } from "@/hooks/useRestaurantBusinessDay";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -18,9 +20,11 @@ export function RestaurantCashier({ businessId, userId, businessName, view = "cl
   const businessDay = useRestaurantBusinessDay();
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const day = selectedDay ?? businessDay;
+  const [showLegacy, setShowLegacy] = useState(false);
+  const settings = useRestaurantCashierSettings(businessId, view === "closing");
   const report = useQuery({
     queryKey: ["restaurant-cashier", businessId, userId, day],
-    enabled: view === "closing" && !!day,
+    enabled: view === "closing" && settings.isSuccess && (!settings.data || showLegacy) && !!day,
     refetchInterval: 15000,
     queryFn: async () => {
       const { data, error } = await supabase.rpc("get_restaurant_cashier_day", {
@@ -30,6 +34,13 @@ export function RestaurantCashier({ businessId, userId, businessName, view = "cl
       return data;
     },
   });
+
+  if (view === "closing" && settings.isError) return <Button variant="outline" onClick={() => void settings.refetch()}>{t("common.tryAgain")}</Button>;
+  if (view === "closing" && settings.isPending) return <p role="status">{t("common.loading")}</p>;
+  if (view === "closing" && settings.data && !showLegacy) return <div className="space-y-3">
+    <RestaurantCashierSessions businessId={businessId} userId={userId} mode={settings.data.mode} />
+    <Button type="button" variant="outline" onClick={() => setShowLegacy(true)}>{t("cashierOpening.dailyHistory")}</Button>
+  </div>;
 
   return (
     <div className="space-y-4">
@@ -43,7 +54,10 @@ export function RestaurantCashier({ businessId, userId, businessName, view = "cl
         </>
       ) : (
         <section className="space-y-3 rounded-lg border bg-card p-4">
-          <h2 className="font-semibold">{t("restaurantPos.closing")}</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-semibold">{t(showLegacy ? "cashierOpening.dailyHistory" : "restaurantPos.closing")}</h2>
+            {showLegacy && <Button type="button" variant="outline" onClick={() => setShowLegacy(false)}>{t("cashierOpening.sessions")}</Button>}
+          </div>
           <p className="text-sm text-muted-foreground">{t("cashier.myPayments")}</p>
           <p className="text-xs text-muted-foreground">{t("cashier.businessDay")}</p>
           <label className="block space-y-1 text-sm">
@@ -54,7 +68,7 @@ export function RestaurantCashier({ businessId, userId, businessName, view = "cl
             }} />
           </label>
           {report.isError && <p role="alert" className="text-sm">{t("cashier.loadFailed")}</p>}
-          {report.data && <CountForm key={`${userId}-${day}`} businessId={businessId} day={day} summary={report.data} />}
+          {report.data && <CountForm key={`${userId}-${day}`} businessId={businessId} day={day} summary={report.data} readOnly={showLegacy} />}
         </section>
       )}
 
@@ -62,7 +76,7 @@ export function RestaurantCashier({ businessId, userId, businessName, view = "cl
   );
 }
 
-function CountForm({ businessId, day, summary }: { businessId: string; day: string; summary: CashierDay }) {
+function CountForm({ businessId, day, summary, readOnly }: { businessId: string; day: string; summary: CashierDay; readOnly: boolean }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const [cash, setCash] = useState(summary.counted_cash?.toString() ?? "");
@@ -99,7 +113,7 @@ function CountForm({ businessId, day, summary }: { businessId: string; day: stri
               <p className="font-medium">{t(`cashier.${method}`)} · {formatCFA(expected)}</p>
               <label className="block space-y-1">
                 <span>{t("cashier.counted", { method: t(`cashier.${method}`) })}</span>
-                <Input inputMode="numeric" maxLength={9} value={value} disabled={save.isPending}
+                <Input inputMode="numeric" maxLength={9} value={value} disabled={readOnly || save.isPending}
                   onChange={(event) => setValue(event.target.value.replace(/\D/g, ""))} />
               </label>
               {value !== "" && <p aria-live="polite">
@@ -111,9 +125,9 @@ function CountForm({ businessId, day, summary }: { businessId: string; day: stri
         })}
       </div>
       {countsMatch && <p>{t("cashier.countSaved")}</p>}
-      <Button type="button" disabled={countsMatch || !cash || !orange || save.isPending} onClick={() => save.mutate()}>
+      {!readOnly && <Button type="button" disabled={countsMatch || !cash || !orange || save.isPending} onClick={() => save.mutate()}>
         {t("cashier.saveCount")}
-      </Button>
+      </Button>}
     </div>
   );
 }

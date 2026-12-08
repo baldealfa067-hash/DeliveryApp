@@ -2356,6 +2356,22 @@ export type Database = {
         Args: { p_order_id: string; p_order_ids: string[]; p_expected_total: number; p_method: string; p_received: number }
         Returns: undefined
       }
+      get_restaurant_cashier_settings: {
+        Args: { p_business_id: string }
+        Returns: { mode: "schedule" | "opening"; opens_at: string; closes_at: string }[]
+      }
+      set_restaurant_cashier_settings: {
+        Args: { p_business_id: string; p_mode: "schedule" | "opening"; p_opens_at: string; p_closes_at: string }
+        Returns: undefined
+      }
+      get_restaurant_cashier_sessions: {
+        Args: { p_business_id: string }
+        Returns: { id: string; mode: "schedule" | "opening"; opened_at: string; scheduled_end: string | null; closed_at: string | null; sale_count: number; cash: number; orange: number; counted_cash: number | null; counted_orange: number | null }[]
+      }
+      close_restaurant_cashier_session: {
+        Args: { p_business_id: string; p_session_id: string; p_cash: number; p_orange: number; p_expected_cash: number; p_expected_orange: number; p_expected_sales: number }
+        Returns: undefined
+      }
       get_restaurant_cashier_day: {
         Args: { p_business_id: string; p_day: string }
         Returns: {

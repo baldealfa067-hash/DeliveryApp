@@ -1,4 +1,21 @@
 {
+  "cashierOpening": {
+    "dailyHistory": "Istóriku di kontajen di dia",
+    "sessions": "Bulta pa turnus",
+    "title": "Modu di abri kaixa",
+    "schedule": "Ku oráriu fixu",
+    "opening": "Pa abertura",
+    "scheduleHelp": "Usa mesmu oráriu tudu dia, na ora di Bissau. I pudi pasa meia-noiti.",
+    "openingHelp": "Turnu ta abri na purmeru pagamentu i ta fika abertu te bu konfirma fitxu.",
+    "opens": "Ora di abri",
+    "closes": "Ora di fitxa",
+    "session": "Turnu",
+    "closed": "Turnu fitxadu",
+    "pending": "Pa fitxa",
+    "noSession": "Turnu ta parse dipus di purmeru pagamentu.",
+    "confirmClose": "Konfirma fitxu di kaixa",
+    "saved": "Konfigurason guardadu."
+  },
   "itudooAi": {
     "personalAssistant": "Asistenti pesoal",
     "greeting": "Kuma ki N pudi djuda bu negósiu?",

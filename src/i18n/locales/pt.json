@@ -1,4 +1,21 @@
 {
+  "cashierOpening": {
+    "dailyHistory": "Histórico de contagens diárias",
+    "sessions": "Voltar aos turnos",
+    "title": "Modo de abertura de caixa",
+    "schedule": "Por horário fixo",
+    "opening": "Por abertura",
+    "scheduleHelp": "Usa o mesmo horário todos os dias, em hora de Bissau. Pode atravessar a meia-noite.",
+    "openingHelp": "O turno abre no primeiro recebimento e mantém-se aberto até confirmares o fecho.",
+    "opens": "Hora de abertura",
+    "closes": "Hora de fecho",
+    "session": "Turno",
+    "closed": "Turno fechado",
+    "pending": "Por fechar",
+    "noSession": "O turno aparece após o primeiro recebimento.",
+    "confirmClose": "Confirmar fecho de caixa",
+    "saved": "Configuração guardada."
+  },
   "itudooAi": {
     "personalAssistant": "Assistente pessoal",
     "greeting": "Como posso ajudar com o teu negócio?",

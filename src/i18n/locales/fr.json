@@ -1,4 +1,21 @@
 {
+  "cashierOpening": {
+    "dailyHistory": "Historique des comptages journaliers",
+    "sessions": "Revenir aux services",
+    "title": "Mode d’ouverture de caisse",
+    "schedule": "Horaires fixes",
+    "opening": "Par ouverture",
+    "scheduleHelp": "Les mêmes horaires s’appliquent chaque jour, à l’heure de Bissau. Ils peuvent dépasser minuit.",
+    "openingHelp": "Le service commence au premier encaissement et reste ouvert jusqu’à la confirmation de la clôture.",
+    "opens": "Heure d’ouverture",
+    "closes": "Heure de fermeture",
+    "session": "Service",
+    "closed": "Service clôturé",
+    "pending": "À clôturer",
+    "noSession": "Le service apparaît après le premier encaissement.",
+    "confirmClose": "Confirmer la clôture de caisse",
+    "saved": "Configuration enregistrée."
+  },
   "itudooAi": {
     "personalAssistant": "Assistant personnel",
     "greeting": "Comment puis-je vous aider avec votre activité ?",

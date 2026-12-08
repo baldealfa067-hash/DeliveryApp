@@ -113,7 +113,7 @@ const BusinessDashboard = () => {
     ] },
   ] as const;
   const allowedTabs = sections.flatMap(({ tabs }) => [...tabs]).filter(([, , , allowed]) => allowed);
-  const [selectedTab, setSelectedTab] = useState("menu-pos");
+  const [selectedTab, setSelectedTab] = useState(() => restaurantStaffPhone(user?.email ?? "") ? "caixa" : "menu-pos");
   const [newOrder, setNewOrder] = useState<{ id: string; payNow: boolean } | null>(null);
   const [fetching, setFetching] = useState(true);
   const [resetOpen, setResetOpen] = useState(false);
@@ -300,8 +300,8 @@ const BusinessDashboard = () => {
 
   return (
     <div className="min-h-screen bg-background">
-      <PanelHeader restaurant
-        onLogout={() => signOut().then(() => navigate("/"))}
+      <PanelHeader restaurant showSite={!restaurantStaffPhone(user?.email ?? "")}
+        onLogout={() => signOut().then(() => navigate(restaurantStaffPhone(user?.email ?? "") ? "/login?mode=equipa" : "/", { replace: true }))}
         extra={isAdmin && (
           <Link to="/admin"><Button variant="outline" size="sm" className="min-h-11 px-2 sm:px-3">{t("common.admin")}</Button></Link>
         )}
