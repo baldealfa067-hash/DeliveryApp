@@ -2958,6 +2958,10 @@ export type Database = {
       get_restaurant_finance_period: { Args: { p_business_id: string; p_from: string | null; p_to: string }; Returns: Json }
       get_restaurant_operations_finance: { Args: { p_business_id: string; p_date: string }; Returns: Json }
       get_restaurant_qr_table: { Args: { p_business_id: string; p_qr_token: string }; Returns: number | null }
+      create_restaurant_guest_table_order: {
+        Args: { p_business_id: string; p_qr_token: string; p_request_id: string; p_customer_name: string; p_items: Json; p_total: number }
+        Returns: number
+      }
       create_restaurant_qr_order: {
         Args: { p_business_id: string; p_qr_token: string; p_customer_name: string; p_customer_phone: string; p_items: Json; p_total: number; p_notes: string | null }
         Returns: string

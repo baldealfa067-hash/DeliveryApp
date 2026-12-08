@@ -80,12 +80,25 @@ export const useCreateOrder = () => {
       bairro?: string;
       deliveryQuoteId?: string;
       tableQrToken?: string;
+      guestRequestId?: string;
       customerLat?: number;
       customerLng?: number;
       voiceNoteUrl?: string;
       paymentMethod?: string;
       paymentProofUrl?: string;
     }) => {
+      if (params.tableQrToken && params.guestRequestId) {
+        const { data, error } = await supabase.rpc("create_restaurant_guest_table_order", {
+          p_business_id: params.businessId,
+          p_qr_token: params.tableQrToken,
+          p_request_id: params.guestRequestId,
+          p_customer_name: params.customerName,
+          p_items: params.items,
+          p_total: params.total,
+        });
+        if (error) throw error;
+        return data;
+      }
       if (params.tableQrToken) {
         const { data, error } = await supabase.rpc("create_restaurant_qr_order", {
           p_business_id: params.businessId,

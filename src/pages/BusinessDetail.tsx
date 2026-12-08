@@ -160,6 +160,9 @@ const BusinessDetail = () => {
   const paymentSectionRef = useRef<HTMLDivElement | null>(null);
   const paymentProofRef = useRef<HTMLInputElement>(null);
   const [orderConfirmOpen, setOrderConfirmOpen] = useState(false);
+  const [guestOrder, setGuestOrder] = useState<{ number: number; table: number } | null>(null);
+  const guestRequest = useRef<{ fingerprint: string; id: string } | null>(null);
+  const submittingOrder = useRef(false);
   const [orderCustomerName, setOrderCustomerName] = useState("");
   const [orderCustomerPhone, setOrderCustomerPhone] = useState("");
   const [orderNotes, setOrderNotes] = useState("");
@@ -452,21 +455,22 @@ const BusinessDetail = () => {
     }
     if (!hasDeliveryPoints()) return;
     if (user && (!ensureDeliveryQuote() || travarSemComprovativo())) return;
-    if (user) setOrderConfirmOpen(true);
+    if (user || qrTable.data) setOrderConfirmOpen(true);
     else requireAuth(() => setConfirmarAposLogin(true));
   };
 
   const confirmOrder = async () => {
-    if (!id) return;
+    if (!id || submittingOrder.current) return;
     if (tableQrToken !== null && !qrTable.data) return toast.error(t("restaurantTables.qrInvalid"));
     if (!orderCustomerName.trim()) return toast.error(t("businessDetail.enterName"));
     const phoneForOrder = activeConsumption === "entrega" ? deliveryPhone.trim() : orderCustomerPhone.trim();
-    if (!phoneForOrder) return toast.error(t("businessDetail.enterPhone"));
+    if (!tableQrToken && !phoneForOrder) return toast.error(t("businessDetail.enterPhone"));
     if (!ensureDeliveryQuote()) return;
     if (!hasDeliveryPoints() || travarSemComprovativo()) {
       setOrderConfirmOpen(false);
       return;
     }
+    submittingOrder.current = true;
     setSending(true);
     try {
       if (activeConsumption === "entrega") {
@@ -482,13 +486,26 @@ const BusinessDetail = () => {
       // (§72): aqui so segue o nome do ficheiro.
       const uploadedVoiceUrl = voiceNoteUrl;
 
+      const items = cartItems.map((item) => ({
+        menu_item_id: item.id, name: item.name, price: item.price, qty: cart[item.id] ?? 0,
+      }));
+      let guestRequestId: string | undefined;
+      if (tableQrToken) {
+        const fingerprint = JSON.stringify([id, tableQrToken, orderCustomerName.trim(), items]);
+        if (guestRequest.current?.fingerprint !== fingerprint) {
+          guestRequest.current = { fingerprint, id: crypto.randomUUID() };
+        }
+        guestRequestId = guestRequest.current.id;
+      }
+
       const orderId = await createOrder.mutateAsync({
         businessId: id,
         tableQrToken: tableQrToken ?? undefined,
+        guestRequestId,
         customerId: user?.id ?? null,
         customerName: orderCustomerName.trim(),
         customerPhone: phoneForOrder,
-        items: cartItems.map((i) => ({ menu_item_id: i.id, name: i.name, price: i.price, qty: cart[i.id] ?? 0 })),
+        items,
         total: cartTotal,
         consumptionOption: activeConsumption,
         address: activeConsumption === "entrega" ? [bairro.trim(), referencePoint.trim()].filter(Boolean).join(" - ") : undefined,
@@ -518,7 +535,12 @@ const BusinessDetail = () => {
       setVoiceFieldKey((k) => k + 1);
       // O sinal de que resultou é o ecrã do pedido, com a confirmação por cima
       // (OrderPlacedDialog). Um toast em cima da loja passava despercebido.
-      navigate(`/pedido/${orderId}`, { state: { criado: true } satisfies AcabadoDeCriar });
+      if (typeof orderId === "number" && qrTable.data) {
+        guestRequest.current = null;
+        setGuestOrder({ number: orderId, table: qrTable.data });
+      } else if (typeof orderId === "string") {
+        navigate(`/pedido/${orderId}`, { state: { criado: true } satisfies AcabadoDeCriar });
+      }
     } catch (err) {
       console.error("[order] error:", err);
       const response = err && typeof err === "object" ? err as { code?: string; message?: string } : null;
@@ -531,6 +553,7 @@ const BusinessDetail = () => {
         toast.error(response?.message || (typeof err === "string" && err) || t("businessDetail.orderError"));
       }
     } finally {
+      submittingOrder.current = false;
       setSending(false);
     }
   };
@@ -1198,6 +1221,7 @@ const BusinessDetail = () => {
               <Label htmlFor="order-name">{t("businessDetail.customerName")}</Label>
               <Input
                 id="order-name"
+                maxLength={tableQrToken ? 120 : undefined}
                 placeholder={t("businessDetail.recipientNamePlaceholder")}
                 value={orderCustomerName}
                 onChange={(e) => setOrderCustomerName(e.target.value)}
@@ -1205,6 +1229,7 @@ const BusinessDetail = () => {
             </div>
             {/* Na entrega é o mesmo campo da página: mudá-lo aqui muda o
                 telefone que o motorista vai usar. */}
+            {tableQrToken === null && <>
             <div className="grid gap-2">
               <Label htmlFor="order-phone">{t("businessDetail.customerPhone")}</Label>
               <Input type="tel" autoComplete="tel"
@@ -1227,6 +1252,7 @@ const BusinessDetail = () => {
                 rows={2}
               />
             </div>
+            </>}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setOrderConfirmOpen(false)}>
@@ -1234,12 +1260,26 @@ const BusinessDetail = () => {
             </Button>
             <Button
               onClick={confirmOrder}
-              disabled={sending || (activeConsumption === "entrega" && !pricedDelivery) || faltaComprovativo || !orderCustomerName.trim() || !(activeConsumption === "entrega" ? deliveryPhone : orderCustomerPhone).trim()}
+              disabled={sending || (activeConsumption === "entrega" && !pricedDelivery) || faltaComprovativo || !orderCustomerName.trim() || (!tableQrToken && !(activeConsumption === "entrega" ? deliveryPhone : orderCustomerPhone).trim())}
               className="gap-2 min-h-12"
             >
               {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
               {sending ? t("businessDetail.registering") : t("businessDetail.confirmOrder")}
             </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={guestOrder !== null} onOpenChange={(open) => { if (!open) setGuestOrder(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("orderPlaced.title")}</DialogTitle>
+            <DialogDescription>
+              {guestOrder && `${t("orderPlaced.number", { number: guestOrder.number })} · ${t("manualOrder.table", { number: guestOrder.table })}`}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button onClick={() => setGuestOrder(null)}>{t("common.close")}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
