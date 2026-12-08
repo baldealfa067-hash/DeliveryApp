@@ -1,4 +1,4 @@
-import { RestaurantAiReport } from "@/components/RestaurantAiReport";
+import { RestaurantAiAssistant } from "@/components/RestaurantAiAssistant";
 import { RestaurantPrintContext } from "@/components/RestaurantPrintContext";
 import { RestaurantPayroll } from "@/components/RestaurantPayroll";
 import { RestaurantOrderAlerts } from "@/components/RestaurantOrderAlerts";
@@ -102,7 +102,6 @@ const BusinessDashboard = () => {
       ["stock", Package, "restaurantOps.inventory", owner],
       ["despesas", DollarSign, "restaurantOps.expenses", owner],
       ["financeiro", TrendingUp, "restaurantOps.finance", owner],
-      ["itudoo-ai", TrendingUp, "itudooAi.title", owner],
       ["vendas", TrendingUp, "businessDashboard.salesTab", financeAccess],
       ["conta", DollarSign, "businessDashboard.accountTab", financeAccess],
       ["comissoes", DollarSign, "restaurantTeam.commission", commissionAccess],
@@ -308,8 +307,10 @@ const BusinessDashboard = () => {
         )}
       />
 
+      {owner && profile && <RestaurantAiAssistant key={profile.id} businessId={profile.id} />}
+
       <RestaurantPrintContext.Provider value={{ name: profile?.name, phone: profile?.phone, id: profile?.id }}>
-      <main className="w-full px-3 pt-3 sm:px-5 2xl:px-8 pb-[calc(env(safe-area-inset-bottom))]">
+      <main className="w-full px-3 pt-3 sm:px-5 2xl:px-8 pb-[calc(5rem+env(safe-area-inset-bottom))]">
         {!profile || !allowedTabs.length ? (
           <Card>
             <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
@@ -618,7 +619,6 @@ const BusinessDashboard = () => {
             {owner && <TabsContent value="compras" className="mt-0 min-w-0"><RestaurantPurchases businessId={profile.id} /></TabsContent>}
             {owner && <TabsContent value="fornecedores" className="mt-0 min-w-0"><RestaurantSuppliers businessId={profile.id} /></TabsContent>}
             {owner && <TabsContent value="stock" className="mt-0 min-w-0"><RestaurantInventory businessId={profile.id} /></TabsContent>}
-            {owner && <TabsContent value="itudoo-ai" className="mt-0 min-w-0"><RestaurantAiReport key={profile.id} businessId={profile.id} /></TabsContent>}
             {owner && <TabsContent value="financeiro" className="mt-0 min-w-0"><RestaurantFinance businessId={profile.id} /></TabsContent>}
             {owner && <TabsContent value="despesas" className="mt-0 min-w-0"><RestaurantExpenses businessId={profile.id} /></TabsContent>}
             {owner && <TabsContent value="produtos" className="mt-0 min-w-0">

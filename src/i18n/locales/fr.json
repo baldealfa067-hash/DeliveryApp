@@ -1,5 +1,6 @@
 {
   "itudooAi": {
+    "personalAssistant": "Assistant personnel",
     "greeting": "Comment puis-je vous aider avec votre activité ?",
     "suggestSales": "Combien ai-je vendu aujourd’hui ?",
     "suggestStock": "Quels articles sont en rupture ?",

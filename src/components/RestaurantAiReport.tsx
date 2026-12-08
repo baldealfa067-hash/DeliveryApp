@@ -28,7 +28,7 @@ function record(value: Json | undefined) {
 }
 const dayMs = 86_400_000;
 
-export function RestaurantAiReport({ businessId }: { businessId: string }) {
+export function RestaurantAiReport({ businessId, embedded = false }: { businessId: string; embedded?: boolean }) {
   const { t, i18n } = useTranslation();
   const day = useRestaurantBusinessDay();
   const [from, setFrom] = useState(day);
@@ -146,9 +146,9 @@ export function RestaurantAiReport({ businessId }: { businessId: string }) {
 
   return <section className="mx-auto max-w-5xl space-y-3">
     <header className="flex flex-wrap items-center justify-between gap-3 px-1 pb-2">
-      <h2 className="flex items-center gap-2 text-2xl font-semibold">
+      {!embedded && <h2 className="flex items-center gap-2 text-2xl font-semibold">
         <Sparkles className="h-5 w-5 text-primary" aria-hidden="true" />iTudoo AI
-      </h2>
+      </h2>}
       <div className="flex flex-wrap items-center gap-2">
         <RestaurantAiWhatsApp businessId={businessId} />
         {!!answers.length && <Button type="button" variant="ghost" className="gap-2" disabled={lookup.isPending}

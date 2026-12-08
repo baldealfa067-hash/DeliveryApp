@@ -1,5 +1,6 @@
 {
   "itudooAi": {
+    "personalAssistant": "Personal assistant",
     "greeting": "How can I help with your business?",
     "suggestSales": "How much did I sell today?",
     "suggestStock": "Which products are out of stock?",
