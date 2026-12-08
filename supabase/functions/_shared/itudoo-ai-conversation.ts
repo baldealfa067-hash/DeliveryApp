@@ -4,13 +4,13 @@ export type QuestionIntent = { topic: Topic; from: string; to: string };
 const topics: [Topic, RegExp][] = [
   ["suppliers", /\b(forneced\w*|supplier\w*|fourniss\w*|fornised\w*|compras)\b/],
   ["customer_debt", /\b(divid\w*|credit\w*|dette\w*|debt\w*|devem)\b/],
-  ["employees", /\b(salari\w*|funcion\w*|employ\w*)\b/],
+  ["employees", /\b(salari\w*|salair\w*|wages|funcion\w*|employ\w*)\b/],
   ["profit", /\b(lucr\w*|marg\w*|profit\w*|rentabil\w*)\b/],
   ["stock", /\b(stock|invent\w*|esgotad\w*)\b/],
   ["cash", /\b(caixa|caisse|cash|kaixa)\b/],
-  ["expenses", /\b(despes\w*|expenses|depenses|gast\w*)\b/],
-  ["sales", /\b(vend\w*|sales|vente\w*|benda\w*|bind\w*)\b/],
-  ["all", /\b(relatorio|resumo geral|negocio|rapport|full report|business)\b/],
+  ["expenses", /\b(despes\w*|expenses|depenses|spent|spend|gast\w*)\b/],
+  ["sales", /\b(vend\w*|sales|sell|sold|vente\w*|benda\w*|bind\w*)\b/],
+  ["all", /\b(relatorio|resumo|summary|negocio|rapport|full report|business)\b/],
 ];
 const dayMs = 86_400_000;
 const toDay = (date: Date) => date.toISOString().slice(0, 10);
@@ -33,8 +33,8 @@ export function resolveQuestion(text: string, today: string, selected: QuestionI
   } else if (/\b(mes passado|last month|mois dernier)\b/.test(question)) {
     const end = toDay(new Date(Date.parse(currentMonth) - dayMs));
     period = { from: `${end.slice(0, 7)}-01`, to: end };
-  } else if (/\b(este mes|neste mes|this month|ce mois)\b/.test(question)) period = { from: currentMonth, to: today };
-  else if (/\b(hoje|today|aujourd'hui|oji)\b/.test(question)) period = { from: today, to: today };
+  } else if (/\b(este mes|neste mes|this month|ce mois(?:-ci)?)\b/.test(question)) period = { from: currentMonth, to: today };
+  else if (/\b(hoje|today|aujourd['’]hui|oji)\b/.test(question)) period = { from: today, to: today };
 
   const topic = topics.find(([, match]) => match.test(question))?.[0] ?? (period ? previous?.topic : undefined);
   return topic ? { ...(period ?? selected), topic } : null;

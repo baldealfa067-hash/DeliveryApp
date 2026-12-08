@@ -4,6 +4,7 @@ type Options = {
   verifyToken: string;
   appSecret: string;
   phoneNumberId: string;
+  replyToQuestion?: (messageId: string, phone: string, question: string) => Promise<void>;
   verifyPairing: (messageId: string, phone: string, code: string) => Promise<void>;
 };
 
@@ -49,6 +50,7 @@ export async function handleWhatsAppWebhook(request: Request, options: Options):
     for (const message of messages) {
       const pairing = /^LIGAR ([0-9a-f]{32})$/i.exec(message.text);
       if (pairing) await options.verifyPairing(message.messageId, message.from, pairing[1].toLowerCase());
+      else await options.replyToQuestion?.(message.messageId, message.from, message.text);
     }
     return new Response(null, { status: 200 });
   } catch {

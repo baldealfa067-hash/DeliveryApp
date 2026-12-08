@@ -22,7 +22,7 @@ const modules = {
   cash: { cash_receipts: "money", orange_money_receipts: "money", closed_days: "count", cash_difference: "money" },
   profit: { gross_profit: "money", estimated_operating_result: "money", sales_without_cost: "count" },
 } as const;
-type Answer = { id: string; from: string; to: string; topic: Topic; data: Json; question?: string };
+type Answer = { id: string; from: string; to: string; topic: Topic; data: Json; question?: string; explanation?: string };
 function record(value: Json | undefined) {
   return value && typeof value === "object" && !Array.isArray(value) ? value : {};
 }
@@ -64,7 +64,10 @@ export function RestaurantAiReport({ businessId }: { businessId: string }) {
       if (result.error) throw result.error;
       return { id: crypto.randomUUID(), topic, from, to, question, data: result.data };
     },
-    onSuccess: (answer) => setAnswers((previous) => [answer, ...previous].slice(0, 25)),
+    onSuccess: (answer) => {
+      setAnswers((previous) => [answer, ...previous].slice(0, 25));
+      if (answer.question) explain.mutate(answer);
+    },
   });
 
   const submitQuestion = (event: React.FormEvent<HTMLFormElement>) => {
@@ -76,6 +79,20 @@ export function RestaurantAiReport({ businessId }: { businessId: string }) {
     lookup.mutate({ ...intent, question: question.trim() });
     setQuestion("");
   };
+
+  const explain = useMutation({
+    mutationFn: async (answer: Answer) => {
+      const { topic, from, to } = answer;
+      const { data, error } = await supabase.functions.invoke<{ text?: string }>("itudoo-ai-explain", {
+        body: { businessId, topic, from, to, locale: i18n.resolvedLanguage ?? i18n.language },
+      });
+      if (error) throw error;
+      return { id: answer.id, text: data?.text };
+    },
+    onSuccess: ({ id, text }) => {
+      if (text) setAnswers((previous) => previous.map((answer) => answer.id === id ? { ...answer, explanation: text } : answer));
+    },
+  });
 
   const salesBreakdown = (answer: Answer) => {
     const rows = record(record(answer.data).sales_breakdown).daily;
@@ -165,6 +182,7 @@ export function RestaurantAiReport({ businessId }: { businessId: string }) {
           {Number(record(record(answer.data).alerts).sales_without_cost) > 0 && <p>{t("itudooAi.costAlert")}</p>}
         </div>}
         {answer.topic === "all" && salesBreakdown(answer)}
+        {answer.explanation && <p className="whitespace-pre-line rounded-lg border bg-muted/40 p-3 text-sm">{answer.explanation}</p>}
         <div className={answer.topic === "all" ? "grid gap-2 md:grid-cols-2" : "max-w-xl"}>
           {answer.topic === "all" ? (Object.keys(modules) as (keyof typeof modules)[]).map((topic) => display(answer, topic))
             : display(answer, answer.topic)}
