@@ -2359,6 +2359,10 @@ export type Database = {
         Args: { p_order_id: string; p_expected_items: Json; p_item_index?: number | null; p_quantity?: number | null; p_reason?: string }
         Returns: undefined
       }
+      mark_restaurant_order_offers: {
+        Args: { p_order_id: string; p_expected_items: Json; p_offers: Json; p_reason: string }
+        Returns: Json
+      }
       get_restaurant_cashier_queue: {
         Args: { p_business_id: string }
         Returns: Json

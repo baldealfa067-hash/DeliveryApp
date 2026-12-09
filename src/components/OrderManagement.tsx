@@ -3,7 +3,7 @@ import { useRestaurantTables } from "@/components/RestaurantTables";
 import { searchKey } from "@/lib/searchKey";
 import { CancelReadyOrder } from "@/components/CancelReadyOrder";
 import { RestaurantCheckout, usesRestaurantCheckout } from "@/components/RestaurantCheckout";
-import { RestaurantOrderOffers } from "@/components/RestaurantOrderOffers";
+import { RestaurantOrderOffers, canMarkRestaurantOffers, type RestaurantOfferDraft } from "@/components/RestaurantOrderOffers";
 import { ManualOrderDialog } from "@/components/ManualOrderDialog";
 import { supabase } from "@/integrations/supabase/client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -21,6 +21,7 @@ import {
   MapPin,
   Volume2,
   Inbox,
+  Gift,
   Minus,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -174,7 +175,7 @@ interface OrderManagementProps {
 
 const OrderManagement = ({ businessId, canCancel, newOrder, onNewOrderOpened, onCreditRecorded, showSourceFilter = false, showPreparation = false, historyAction }: OrderManagementProps) => {
   const { t } = useTranslation();
-  const { data: allOrders = [], isLoading, refetch } = useBusinessOrders(businessId);
+  const { data: allOrders = [], isLoading } = useBusinessOrders(businessId);
   const updateStatus = useUpdateOrderStatus();
   const validatePayment = useValidateOrderPayment();
   const reoffer = useReofferDelivery();
@@ -191,15 +192,12 @@ const OrderManagement = ({ businessId, canCancel, newOrder, onNewOrderOpened, on
   const [origin, setOrigin] = useState("all");
   const [activeTab, setActiveTab] = useState("active");
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+  const [offerDraft, setOfferDraft] = useState<RestaurantOfferDraft | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
   const [proofPreviewUrl, setProofPreviewUrl] = useState<string | null>(null);
   const [editingPrepTime, setEditingPrepTime] = useState(false);
   const [prepTimeInput, setPrepTimeInput] = useState("");
 
-  useEffect(() => {
-    const interval = setInterval(() => refetch(), 10000);
-    return () => clearInterval(interval);
-  }, [refetch]);
 
   const ordersFor = (view: string) => allOrders.filter((order) =>
     (origin === "all" || (order.source === "manual" ? "manual" : "online") === origin)
@@ -279,6 +277,7 @@ const OrderManagement = ({ businessId, canCancel, newOrder, onNewOrderOpened, on
       onPreviewProof={setProofPreviewUrl}
       onValidatePayment={(status) => validatePayment.mutate({ orderId: order.id, status })}
       validating={validatePayment.isPending}
+      onOffer={(itemIndex, trigger) => setOfferDraft({ order, itemIndex, trigger })}
     />
   );
 
@@ -337,7 +336,7 @@ const OrderManagement = ({ businessId, canCancel, newOrder, onNewOrderOpened, on
       {selected.source === "manual" && selected.consumption_option === "comer_no_local" &&
         !selected.table_number && selected.payment_status === "pendente" &&
         <p className="text-sm font-medium text-primary">{t("restaurantTables.waiting")}</p>}
-      <section key={selected.id} className="min-w-0 space-y-2 rounded-lg border p-3">
+      <section key={`details-${selected.id}`} className="min-w-0 space-y-2 rounded-lg border p-3">
         {detailFor(selected)}
         {showPreparation && detailOpen &&
           <RestaurantOrderPreparation businessId={businessId} orderId={selected.id} />}
@@ -346,7 +345,16 @@ const OrderManagement = ({ businessId, canCancel, newOrder, onNewOrderOpened, on
             <CancelReadyOrder orderId={selected.id} orderNumber={selected.order_number} ownerCancellation
               mayBePaid={selected.total > 0 && (selected.payment_status === "validado" || ["concluido", "entregue"].includes(selected.status))} />
           )}
-          <RestaurantOrderOffers order={selected} wholeOrder />
+          {canMarkRestaurantOffers(selected) && <>
+            <Button type="button" variant="outline" size="sm" className="gap-2"
+              onClick={(event) => setOfferDraft({ order: selected, trigger: event.currentTarget })}>
+              <Gift className="h-4 w-4" aria-hidden="true" />{t("restaurantGroup.selectOffers")}
+            </Button>
+            <Button type="button" variant="ghost" size="sm"
+              onClick={(event) => setOfferDraft({ order: selected, wholeOrder: true, trigger: event.currentTarget })}>
+              {t("restaurantGroup.wholeOrder")}
+            </Button>
+          </>}
         </div>
         {selected.source === "manual" && selected.consumption_option === "comer_no_local" &&
           selected.payment_status === "pendente" && ["novo", "confirmado", "em_preparacao", "na_cozinha", "pronto"].includes(selected.status) && (
@@ -361,7 +369,7 @@ const OrderManagement = ({ businessId, canCancel, newOrder, onNewOrderOpened, on
         </details>
       </section>
       {usesRestaurantCheckout(selected) && !isFullRestaurantOffer(selected) && (
-        <RestaurantCheckout key={selected.id} order={selected} orders={allOrders} onOpenOrder={openOrder} focusPayment={focusPayment}
+        <RestaurantCheckout key={`checkout-${selected.id}`} order={selected} orders={allOrders} onOpenOrder={openOrder} focusPayment={focusPayment}
           onCreditRecorded={() => { closeDetails(); onCreditRecorded?.(); }} />
       )}
       {selected.source === "manual" && selected.consumption_option === "comer_no_local"
@@ -486,6 +494,9 @@ const OrderManagement = ({ businessId, canCancel, newOrder, onNewOrderOpened, on
           </DialogContent>
         </Dialog>}
       </div>
+
+      <RestaurantOrderOffers draft={offerDraft}
+        onClose={(opened) => setOfferDraft((current) => current === opened ? null : current)} />
 
       {/* Payment proof preview */}
       <Dialog open={!!proofPreviewUrl} onOpenChange={(o) => { if (!o) setProofPreviewUrl(null); }}>
@@ -662,16 +673,19 @@ const OrderDetail = ({
   onPreviewProof,
   onValidatePayment,
   validating,
+  onOffer,
 }: {
   order: Order;
   onPreviewProof: (url: string) => void;
   onValidatePayment: (status: "validado" | "rejeitado") => void;
   validating: boolean;
+  onOffer: (index: number, trigger: HTMLButtonElement) => void;
 }) => {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const [adjustment, setAdjustment] = useState<{ index: number; items: Order["items"] } | null>(null);
   const [reason, setReason] = useState("");
+  const canOffer = canMarkRestaurantOffers(order);
   const canReduce = usesRestaurantCheckout(order)
     && ["novo", "confirmado", "em_preparacao", "na_cozinha", "pronto"].includes(order.status)
     && order.payment_status === "pendente" && !order.payment_proof_url && order.payment_method !== "online";
@@ -775,7 +789,11 @@ const OrderDetail = ({
               <div className="flex items-center justify-between gap-3 text-body">
                 <span className="min-w-0 flex-1">{item.name} x{item.qty}{item.complimentary ? ` · ${t("orderPrint.complimentary")}` : ""}</span>
                 <span className="shrink-0 font-medium">{formatCFA(item.price * item.qty)}</span>
-                <RestaurantOrderOffers order={order} index={idx} />
+                {canOffer && !item.complimentary && <Button type="button" variant="ghost" size="icon" className="shrink-0"
+                  aria-label={t("restaurantGroup.offerItem", { name: item.name })} title={t("restaurantGroup.markOffer")}
+                  onClick={(event) => onOffer(idx, event.currentTarget)}>
+                  <Gift className="h-4 w-4" aria-hidden="true" />
+                </Button>}
                 {canReduce && (item.qty > 1 || order.items.length > 1) && (
                   <Button type="button" variant="outline" size="icon" className="h-9 w-9 shrink-0"
                     aria-label={t("orderReduction.decrease", { name: item.name })}

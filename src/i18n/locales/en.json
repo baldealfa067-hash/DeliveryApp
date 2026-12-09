@@ -2437,6 +2437,9 @@
     "confirmed": "Payment confirmed"
   },
   "restaurantGroup": {
+    "selectOffers": "Select complimentary items",
+    "offerItem": "Mark {{name}} as complimentary",
+    "quantityForItem": "Complimentary quantity of {{name}}",
     "markOffer": "Mark as complimentary",
     "offerTarget": "Choose an item or the entire order",
     "wholeOrder": "Entire order",

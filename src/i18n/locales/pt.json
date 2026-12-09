@@ -2437,6 +2437,9 @@
     "confirmed": "Pagamento confirmado"
   },
   "restaurantGroup": {
+    "selectOffers": "Selecionar ofertas",
+    "offerItem": "Marcar {{name}} como oferta",
+    "quantityForItem": "Quantidade de oferta de {{name}}",
     "markOffer": "Marcar como oferta",
     "offerTarget": "Escolhe um artigo ou o pedido inteiro",
     "wholeOrder": "Pedido inteiro",

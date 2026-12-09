@@ -2123,6 +2123,9 @@
     "confirmed": "Pagamentu konfirmadu"
   },
   "restaurantGroup": {
+    "selectOffers": "Skudji ofertas",
+    "offerItem": "Marka {{name}} suma oferta",
+    "quantityForItem": "Kuantidadi di oferta di {{name}}",
     "markOffer": "Marka suma oferta",
     "offerTarget": "Skodji un artigu o pedido interu",
     "wholeOrder": "Pedido interu",
