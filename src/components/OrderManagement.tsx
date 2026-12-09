@@ -7,6 +7,7 @@ import { RestaurantOrderOffers } from "@/components/RestaurantOrderOffers";
 import { ManualOrderDialog } from "@/components/ManualOrderDialog";
 import { supabase } from "@/integrations/supabase/client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { RestaurantOrderPreparation } from "@/components/RestaurantPreparation";
 import { OrderPrintActions } from "@/components/OrderPrintActions";
 import { CustomerContactLinks } from "@/components/CustomerContactLinks";
 import { DeliveryConfirmationCode } from "@/components/DeliveryConfirmationCode";
@@ -167,10 +168,11 @@ interface OrderManagementProps {
   onNewOrderOpened?: () => void;
   onCreditRecorded?: () => void;
   showSourceFilter?: boolean;
+  showPreparation?: boolean;
   historyAction?: ReactNode;
 }
 
-const OrderManagement = ({ businessId, canCancel, newOrder, onNewOrderOpened, onCreditRecorded, showSourceFilter = false, historyAction }: OrderManagementProps) => {
+const OrderManagement = ({ businessId, canCancel, newOrder, onNewOrderOpened, onCreditRecorded, showSourceFilter = false, showPreparation = false, historyAction }: OrderManagementProps) => {
   const { t } = useTranslation();
   const { data: allOrders = [], isLoading, refetch } = useBusinessOrders(businessId);
   const updateStatus = useUpdateOrderStatus();
@@ -337,6 +339,8 @@ const OrderManagement = ({ businessId, canCancel, newOrder, onNewOrderOpened, on
         <p className="text-sm font-medium text-primary">{t("restaurantTables.waiting")}</p>}
       <section key={selected.id} className="min-w-0 space-y-2 rounded-lg border p-3">
         {detailFor(selected)}
+        {showPreparation && detailOpen &&
+          <RestaurantOrderPreparation businessId={businessId} orderId={selected.id} />}
         <div className="flex flex-wrap items-start gap-2">
           {canCancel && !HISTORY_STATUSES.includes(selected.status) && (
             <CancelReadyOrder orderId={selected.id} orderNumber={selected.order_number} ownerCancellation

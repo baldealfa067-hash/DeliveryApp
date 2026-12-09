@@ -1243,6 +1243,7 @@ export type Database = {
           name: string
           photo_url: string | null
           price: number
+          preparation_station: "kitchen" | "bar"
           stock_qty: number | null
           track_stock: boolean
         }
@@ -1256,6 +1257,7 @@ export type Database = {
           name: string
           photo_url?: string | null
           price: number
+          preparation_station?: "kitchen" | "bar"
           stock_qty?: number | null
           track_stock?: boolean
         }
@@ -1269,6 +1271,7 @@ export type Database = {
           name?: string
           photo_url?: string | null
           price?: number
+          preparation_station?: "kitchen" | "bar"
           stock_qty?: number | null
           track_stock?: boolean
         }
@@ -2999,6 +3002,36 @@ export type Database = {
       create_restaurant_qr_order: {
         Args: { p_business_id: string; p_qr_token: string; p_customer_name: string; p_customer_phone: string; p_items: Json; p_total: number; p_notes: string | null }
         Returns: string
+      }
+      get_restaurant_preparation_settings: {
+        Args: { p_business_id: string }
+        Returns: { kitchen: boolean; bar: boolean }[]
+      }
+      set_restaurant_preparation_station: {
+        Args: { p_business_id: string; p_station: "kitchen" | "bar"; p_enabled: boolean }
+        Returns: undefined
+      }
+      get_restaurant_preparation_items: {
+        Args: { p_business_id: string; p_station?: "kitchen" | "bar"; p_order_id?: string }
+        Returns: {
+          order_id: string; order_number: string; table_number: number | null; created_at: string;
+          station: "kitchen" | "bar"; line_key: string; item_name: string; quantity: number; ready: boolean; unit_price: number | null;
+        }[]
+      }
+      get_restaurant_preparation_history: {
+        Args: { p_business_id: string; p_station: "kitchen" | "bar"; p_day: string; p_offset?: number }
+        Returns: {
+          ticket_count: number; sold_orders: number; sold_units: number; total_sold: number; missing_prices: number
+          orders: {
+            order_id: string; order_number: string; table_number: number | null
+            status: "concluido" | "entregue" | "cancelado"; finished_at: string; order_value: number
+            items: { line_key: string; item_name: string; quantity: number; unit_price: number | null }[]
+          }[]
+        }
+      }
+      set_restaurant_preparation_item_ready: {
+        Args: { p_business_id: string; p_station: "kitchen" | "bar"; p_order_id: string; p_line_key: string; p_ready: boolean }
+        Returns: undefined
       }
       get_restaurant_tables: { Args: { p_business_id: string }; Returns: { table_number: number; occupied: boolean }[] }
       is_business_owner: { Args: { p_business_id: string }; Returns: boolean }

@@ -4,6 +4,7 @@ import { RestaurantPayroll } from "@/components/RestaurantPayroll";
 import { RestaurantOrderAlerts } from "@/components/RestaurantOrderAlerts";
 import { RestaurantCredit } from "@/components/RestaurantCredit";
 import { RestaurantExpenses, RestaurantFinance, RestaurantInventory, RestaurantPurchases, RestaurantSuppliers } from "@/components/RestaurantOperations";
+import { RestaurantPreparationBoard, RestaurantPreparationSettings } from "@/components/RestaurantPreparation";
 import { RestaurantProducts } from "@/components/RestaurantProducts";
 import { RestaurantTables } from "@/components/RestaurantTables";
 import { RestaurantOfferHistory } from "@/components/RestaurantOfferHistory";
@@ -12,6 +13,7 @@ import { RestaurantPosSales } from "@/components/RestaurantPosSales";
 import { useRestaurantBusinessDay } from "@/hooks/useRestaurantBusinessDay";
 import { RestaurantSalesDay } from "@/components/RestaurantSalesDay";
 import { RestaurantCashier } from "@/components/RestaurantCashier";
+import { useRestaurantPreparationSettings } from "@/hooks/useRestaurantPreparationSettings";
 import { useRestaurantTeamAccess } from "@/hooks/useRestaurantTeamAccess";
 import { restaurantStaffPhone } from "@/lib/restaurantStaffAuth";
 import { RestaurantTeam } from "@/components/RestaurantTeam";
@@ -34,6 +36,8 @@ import {
   ShieldCheck,
   ShieldAlert,
   ShieldX,
+  ChefHat,
+  Wine,
   DollarSign,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -87,10 +91,18 @@ const BusinessDashboard = () => {
   const ordersAccess = owner || staffPermissions.includes("orders");
   const financeAccess = owner || staffPermissions.includes("finance");
   const commissionAccess = owner || staffPermissions.includes("commission");
+  const kitchenAccess = owner || staffPermissions.includes("kitchen");
+  const barAccess = owner || staffPermissions.includes("bar");
+  const preparation = useRestaurantPreparationSettings(profile?.id, ordersAccess || kitchenAccess || barAccess);
+  const showKitchen = !!preparation.data?.kitchen && kitchenAccess;
+  const showBar = !!preparation.data?.bar && barAccess;
+  const showPreparationStatus = !!(preparation.data?.kitchen || preparation.data?.bar);
   const sections = [
     { label: "operation", tabs: [
       ["menu-pos", Utensils, "restaurantPos.menu", ordersAccess && !financeAccess],
       ["pedidos", ShoppingCart, "businessDashboard.ordersManagement", ordersAccess],
+      ["cozinha", ChefHat, "restaurantPreparation.kitchen", showKitchen],
+      ["bar", Wine, "restaurantPreparation.bar", showBar],
       ["mesas", Grid2X2, "restaurantTables.title", owner],
       ["caixa", DollarSign, "cashier.tab", ordersAccess],
       ["credito", DollarSign, "restaurantOps.credit", ordersAccess],
@@ -363,7 +375,7 @@ const BusinessDashboard = () => {
             </TabsContent>}
 
             {ordersAccess && <TabsContent value="pedidos" className="mt-0 min-w-0 space-y-3">
-              <OrderManagement businessId={profile.id} canCancel={owner} newOrder={newOrder}
+              <OrderManagement businessId={profile.id} canCancel={owner} newOrder={newOrder} showPreparation={showPreparationStatus}
                 onNewOrderOpened={() => setNewOrder(null)} onCreditRecorded={() => setSelectedTab("credito")} showSourceFilter
                 historyAction={user && <RestaurantPosSales businessId={profile.id} userId={user.id}
                   businessDay={businessDay} day={businessDay} all={financeAccess} printOnly />} />
@@ -613,6 +625,13 @@ const BusinessDashboard = () => {
               <BusinessCashSettlements businessId={profile.id} />
             </TabsContent>}
 
+            {showKitchen && <TabsContent value="cozinha" className="mt-0 min-w-0">
+              <RestaurantPreparationBoard businessId={profile.id} station="kitchen" />
+            </TabsContent>}
+            {showBar && <TabsContent value="bar" className="mt-0 min-w-0">
+              <RestaurantPreparationBoard businessId={profile.id} station="bar" />
+            </TabsContent>}
+
             {ordersAccess && user && <TabsContent value="credito" className="mt-0 min-w-0">
               <RestaurantCredit businessId={profile.id} userId={user.id} />
             </TabsContent>}
@@ -630,6 +649,7 @@ const BusinessDashboard = () => {
 
 
             {owner && <TabsContent value="equipa" className="mt-0 min-w-0 space-y-4">
+              <RestaurantPreparationSettings businessId={profile.id} />
               <RestaurantTeam businessId={profile.id} />
             </TabsContent>}
 

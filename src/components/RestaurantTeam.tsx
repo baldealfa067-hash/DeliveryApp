@@ -13,7 +13,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 
-const permissions = ["orders", "finance", "commission"] as const;
+const permissions = ["orders", "finance", "commission", "kitchen", "bar"] as const;
 
 export function RestaurantTeam({ businessId }: { businessId: string }) {
   const { t } = useTranslation();
@@ -121,7 +121,7 @@ export function RestaurantTeam({ businessId }: { businessId: string }) {
                   <input type="checkbox" checked={selected.includes(permission)}
                     onChange={(event) => setSelected((current) => event.target.checked
                       ? [...current, permission] : current.filter((value) => value !== permission))} />
-                  {t(`restaurantTeam.${permission}`)}
+                  {t(permission === "kitchen" || permission === "bar" ? `restaurantPreparation.${permission}` : `restaurantTeam.${permission}`)}
                 </label>
               ))}
             </div>
@@ -137,7 +137,7 @@ export function RestaurantTeam({ businessId }: { businessId: string }) {
           <div className="min-w-0 break-all">
             <p className="text-sm font-medium">{member.display_name || restaurantStaffPhone(member.email) || member.email}</p>
             {member.display_name && <p className="text-xs text-muted-foreground">{restaurantStaffPhone(member.email) ?? member.email}</p>}
-            <p className="text-xs text-muted-foreground">{member.permissions.length ? member.permissions.map((permission) => t(`restaurantTeam.${permission}`)).join(" · ") : t("restaurantTeam.inactive")}</p>
+            <p className="text-xs text-muted-foreground">{member.permissions.length ? member.permissions.map((permission) => t(permission === "kitchen" || permission === "bar" ? `restaurantPreparation.${permission}` : `restaurantTeam.${permission}`)).join(" · ") : t("restaurantTeam.inactive")}</p>
           </div>
           <div className="flex gap-2">
             <Button variant="outline" size="sm" onClick={() => {

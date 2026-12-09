@@ -9,6 +9,7 @@ const cors = {
 const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), {
   status, headers: { ...cors, "Content-Type": "application/json" },
 });
+const staffPermissions = ["orders", "finance", "commission", "kitchen", "bar"];
 const serviceHeaders = { Authorization: `Bearer ${serviceKey}`, apikey: serviceKey, "Content-Type": "application/json" };
 
 Deno.serve(async (request) => {
@@ -23,8 +24,8 @@ Deno.serve(async (request) => {
       || typeof phone !== "string" || !/^[1-9][0-9]{6,8}$/.test(phone)
       || typeof pin !== "string" || !/^\d{6}$/.test(pin)
       || (name != null && (typeof name !== "string" || !name.trim() || name.trim().length > 100))
-      || !Array.isArray(permissions) || !permissions.length || permissions.length > 3
-      || permissions.some((permission) => !["orders", "finance", "commission"].includes(permission))) {
+      || !Array.isArray(permissions) || !permissions.length || permissions.length > staffPermissions.length
+      || permissions.some((permission) => !staffPermissions.includes(permission))) {
       return json({ error: "invalid_staff" }, 400);
     }
 
