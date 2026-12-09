@@ -336,7 +336,7 @@
     "enableKitchen": "Ativa kuzinha",
     "enableBar": "Ativa bar",
     "routing": "Destinu di produtus",
-    "routingHint": "Produtus nobus ta bai pa kuzinha. Bu pudi manda bebidas pa bar.",
+    "routingHint": "Skodji stason di kada artigu di menu. Es skodja ta bali pa pididus nobus.",
     "empty": "Ka ten pididu pa prepara.",
     "prepared": "Preparadus",
     "markReady": "Marka prontu",
@@ -353,7 +353,12 @@
     "soldOrders": "Pididus bindidus",
     "soldUnits": "Unidadis bindidu",
     "missingPrices": "Na istoriku ten artigus ku presu ka sta dispunível.",
-    "noHistory": "Ka ten pididu fitxadu es dia."
+    "noHistory": "Ka ten pididu fitxadu es dia.",
+    "routingMoved": "Skodji destinus di artigus na Produtus → Kuzinha ku bar.",
+    "catalogTab": "Katálogu",
+    "routingTab": "Kuzinha ku bar",
+    "stationFilter": "Stason",
+    "destinationFor": "Destinu di {{name}}"
   },
   "restaurantPos": {
     "applyOffer": "Aplica oferta",

@@ -31,18 +31,7 @@ function usePreparationItems(businessId: string, station?: Station, orderId?: st
 export function RestaurantPreparationSettings({ businessId }: { businessId: string }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
-  const [routingOpen, setRoutingOpen] = useState(false);
   const settings = useRestaurantPreparationSettings(businessId, true);
-  const menu = useQuery({
-    queryKey: ["restaurant-preparation-routing", businessId],
-    enabled: routingOpen,
-    queryFn: async () => {
-      const { data, error } = await supabase.from("menu_items").select("id,name,preparation_station")
-        .eq("business_id", businessId).order("name").order("id");
-      if (error) throw error;
-      return data;
-    },
-  });
   const saveStation = useMutation({
     mutationFn: async ({ station, enabled }: { station: Station; enabled: boolean }) => {
       const { error } = await supabase.rpc("set_restaurant_preparation_station", {
@@ -57,19 +46,6 @@ export function RestaurantPreparationSettings({ businessId }: { businessId: stri
     },
     onError: (error) => toast.error(error.message),
   });
-  const saveRoute = useMutation({
-    mutationFn: async ({ itemId, station }: { itemId: string; station: Station }) => {
-      const { error } = await supabase.from("menu_items").update({ preparation_station: station })
-        .eq("business_id", businessId).eq("id", itemId).select("id").single();
-      if (error) throw error;
-    },
-    onSuccess: async () => {
-      await qc.invalidateQueries({ queryKey: ["restaurant-preparation-routing", businessId] });
-      await qc.invalidateQueries({ queryKey: [itemsKey, businessId] });
-    },
-    onError: (error) => toast.error(error.message),
-  });
-
   return <section className="max-w-3xl space-y-3 rounded-xl border bg-card p-4">
     <h2 className="text-xl font-semibold">{t("restaurantPreparation.settings")}</h2>
     {settings.isPending && <p role="status">{t("admin.loading")}</p>}
@@ -81,21 +57,7 @@ export function RestaurantPreparationSettings({ businessId }: { businessId: stri
         {t(station === "kitchen" ? "restaurantPreparation.enableKitchen" : "restaurantPreparation.enableBar")}
       </label>)}
     </div>}
-    <details onToggle={(event) => setRoutingOpen(event.currentTarget.open)}>
-      <summary className="cursor-pointer text-sm font-medium">{t("restaurantPreparation.routing")}</summary>
-      <p className="mt-2 text-xs text-muted-foreground">{t("restaurantPreparation.routingHint")}</p>
-      {routingOpen && menu.isPending && <p role="status">{t("admin.loading")}</p>}
-      {menu.isError && <Button variant="outline" onClick={() => void menu.refetch()}>{t("common.tryAgain")}</Button>}
-      <div className="mt-2 max-h-80 divide-y overflow-y-auto">
-        {menu.data?.map((item) => <label key={item.id} className="flex items-center justify-between gap-3 py-2 text-sm">
-          <span className="break-words">{item.name}</span>
-          <select className="h-10 rounded-md border bg-background px-2" value={item.preparation_station} disabled={saveRoute.isPending}
-            onChange={(event) => saveRoute.mutate({ itemId: item.id, station: event.target.value as Station })}>
-            {stations.map((station) => <option key={station} value={station}>{t(`restaurantPreparation.${station}`)}</option>)}
-          </select>
-        </label>)}
-      </div>
-    </details>
+    <p className="text-sm text-muted-foreground">{t("restaurantPreparation.routingMoved")}</p>
   </section>;
 }
 

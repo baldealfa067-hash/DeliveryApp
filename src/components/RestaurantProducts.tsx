@@ -1,3 +1,5 @@
+import { RestaurantProductPreparation } from "@/components/RestaurantProductPreparation";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SpendingCategory } from "@/components/SpendingCategory";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -18,6 +20,21 @@ const kinds = ["resale", "ingredient", "consumable"] as const;
 const emptyProduct: Omit<Product, "id" | "business_id" | "track_inventory" | "inventory_qty"> = { name: "", unit: "un", kind: "resale", menu_item_id: null, spending_category: null };
 
 export function RestaurantProducts({ businessId }: { businessId: string }) {
+  const { t } = useTranslation();
+  return <section className="min-w-0 space-y-4">
+    <h2 className="text-2xl font-semibold">{t("restaurantProducts.title")}</h2>
+    <Tabs defaultValue="catalog">
+      <TabsList className="h-auto flex-wrap justify-start">
+        <TabsTrigger value="catalog">{t("restaurantPreparation.catalogTab")}</TabsTrigger>
+        <TabsTrigger value="preparation">{t("restaurantPreparation.routingTab")}</TabsTrigger>
+      </TabsList>
+      <TabsContent value="catalog"><RestaurantProductCatalog businessId={businessId} /></TabsContent>
+      <TabsContent value="preparation"><RestaurantProductPreparation businessId={businessId} /></TabsContent>
+    </Tabs>
+  </section>;
+}
+
+function RestaurantProductCatalog({ businessId }: { businessId: string }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
@@ -63,10 +80,9 @@ export function RestaurantProducts({ businessId }: { businessId: string }) {
   const matched = rows.filter((item) => searchKey(item.name).includes(searchKey(search)));
 
   return (
-    <section className="min-w-0 space-y-4">
+    <div className="min-w-0 space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-semibold">{t("restaurantProducts.title")}</h2>
           <p className="text-sm text-muted-foreground">{t("restaurantProducts.description")}</p>
         </div>
         <Button onClick={() => { setCustomUnit(false); setEditing(emptyProduct); }}><Plus className="mr-2 h-4 w-4" />{t("restaurantProducts.add")}</Button>
@@ -148,7 +164,7 @@ export function RestaurantProducts({ businessId }: { businessId: string }) {
           </>}
         </DialogContent>
       </Dialog>
-    </section>
+    </div>
   );
 }
 

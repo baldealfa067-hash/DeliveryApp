@@ -336,7 +336,7 @@
     "enableKitchen": "Ativar cozinha",
     "enableBar": "Ativar bar",
     "routing": "Destino dos produtos",
-    "routingHint": "Os novos produtos vão para a cozinha. Podes enviar as bebidas para o bar.",
+    "routingHint": "Escolhe a estação de preparação de cada artigo do menu. A escolha aplica-se aos pedidos novos.",
     "empty": "Nenhum pedido por preparar.",
     "prepared": "Preparados",
     "markReady": "Marcar pronto",
@@ -353,7 +353,12 @@
     "soldOrders": "Pedidos vendidos",
     "soldUnits": "Unidades vendidas",
     "missingPrices": "Há artigos com preço indisponível no histórico.",
-    "noHistory": "Nenhum pedido fechado neste dia."
+    "noHistory": "Nenhum pedido fechado neste dia.",
+    "routingMoved": "Escolhe os destinos dos artigos em Produtos → Cozinha e bar.",
+    "catalogTab": "Catálogo",
+    "routingTab": "Cozinha e bar",
+    "stationFilter": "Estação",
+    "destinationFor": "Destino de {{name}}"
   },
   "restaurantPos": {
     "applyOffer": "Aplicar oferta",

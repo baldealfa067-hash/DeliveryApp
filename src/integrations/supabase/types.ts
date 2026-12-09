@@ -3011,6 +3011,10 @@ export type Database = {
         Args: { p_business_id: string; p_station: "kitchen" | "bar"; p_enabled: boolean }
         Returns: undefined
       }
+      set_restaurant_menu_preparation_station: {
+        Args: { p_business_id: string; p_menu_item_id: string; p_station: "kitchen" | "bar" }
+        Returns: undefined
+      }
       get_restaurant_preparation_items: {
         Args: { p_business_id: string; p_station?: "kitchen" | "bar"; p_order_id?: string }
         Returns: {

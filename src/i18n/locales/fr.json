@@ -336,7 +336,7 @@
     "enableKitchen": "Activer la cuisine",
     "enableBar": "Activer le bar",
     "routing": "Affectation des produits",
-    "routingHint": "Les nouveaux produits vont en cuisine. Vous pouvez envoyer les boissons au bar.",
+    "routingHint": "Choisissez la station de préparation de chaque article du menu. Le choix s’applique aux nouvelles commandes.",
     "empty": "Aucune commande à préparer.",
     "prepared": "Préparées",
     "markReady": "Marquer comme prêt",
@@ -353,7 +353,12 @@
     "soldOrders": "Commandes vendues",
     "soldUnits": "Unités vendues",
     "missingPrices": "Certains articles de l’historique n’ont pas de prix enregistré.",
-    "noHistory": "Aucune commande clôturée ce jour-là."
+    "noHistory": "Aucune commande clôturée ce jour-là.",
+    "routingMoved": "Affectez les articles dans Produits → Cuisine et bar.",
+    "catalogTab": "Catalogue",
+    "routingTab": "Cuisine et bar",
+    "stationFilter": "Station",
+    "destinationFor": "Destination de {{name}}"
   },
   "restaurantPos": {
     "applyOffer": "Offrir cet article",

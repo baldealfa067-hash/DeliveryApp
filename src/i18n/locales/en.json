@@ -336,7 +336,7 @@
     "enableKitchen": "Enable kitchen",
     "enableBar": "Enable bar",
     "routing": "Product routing",
-    "routingHint": "New products go to the kitchen. You can send drinks to the bar.",
+    "routingHint": "Choose a preparation station for each menu item. The choice applies to new orders.",
     "empty": "No orders to prepare.",
     "prepared": "Prepared",
     "markReady": "Mark ready",
@@ -353,7 +353,12 @@
     "soldOrders": "Orders sold",
     "soldUnits": "Units sold",
     "missingPrices": "Some items in the history have no recorded price.",
-    "noHistory": "No closed orders on this day."
+    "noHistory": "No closed orders on this day.",
+    "routingMoved": "Set item destinations in Products → Kitchen and bar.",
+    "catalogTab": "Catalogue",
+    "routingTab": "Kitchen and bar",
+    "stationFilter": "Station",
+    "destinationFor": "Destination for {{name}}"
   },
   "restaurantPos": {
     "applyOffer": "Apply complimentary item",
