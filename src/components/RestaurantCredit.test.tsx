@@ -106,3 +106,34 @@ it("reserva o botão de dívidas anteriores ao administrador", async () => {
   expect(await screen.findByRole("heading", { name: "A crédito" })).toBeVisible();
   expect(screen.queryByRole("button", { name: "Registar dívida anterior" })).not.toBeInTheDocument();
 });
+
+it("mostra as datas de cada pedido no detalhe e comprovativo da mesma dívida", async () => {
+  const rows = [{
+    id: "historical", business_id: "restaurant", customer_name: "Ana", customer_phone: null,
+    due_on: null, total: 9000, paid_amount: 0, is_historical: true, historical_on: null,
+    historical_items: [
+      { name: "Sopa", quantity: 1, unit_price: 5000, subtotal: 5000, source_order_number: 1, source_order_at: "2026-05-24T04:41:09" },
+      { name: "Água", quantity: 2, unit_price: 500, subtotal: 1000, source_order_number: 1, source_order_at: "2026-05-24T04:41:09" },
+      { name: "Sandes", quantity: 1, unit_price: 3000, subtotal: 3000, source_order_number: 2, source_order_at: null },
+    ],
+    historical_note: null, recorded_at: "2026-12-09T00:00:00Z", recorded_by: "owner",
+  }];
+  from.mockReturnValue({ select: () => ({ eq: () => ({ order: async () => ({ data: rows, error: null }) }) }) });
+  render(<QueryClientProvider client={new QueryClient()}>
+    <RestaurantCredit businessId="restaurant" userId="owner" canRecordHistorical />
+  </QueryClientProvider>);
+
+  fireEvent.click(await screen.findByText(/^Ana · 9000 CFA$/));
+  fireEvent.click(await screen.findByText("Pedidos anteriores"));
+  const knownDate = screen.getByText(/^Pedido 1 · .*24\/05\/2026.*04:41$/);
+  expect(knownDate).toBeVisible();
+  expect(screen.getByText("Pedido 2 · Data não visível")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Descarregar comprovativo" }));
+  expect(downloadReceiptPdf).toHaveBeenCalledWith("Detalhe da dívida", expect.objectContaining({
+    rows: expect.arrayContaining([
+      { label: knownDate.textContent, value: "6000\u00a0CFA" },
+      { label: "Pedido 2 · Data não visível", value: "3000\u00a0CFA" },
+    ]),
+    total: { label: "Saldo em dívida (CFA)", value: "9000\u00a0CFA" },
+  }), expect.any(String));
+});

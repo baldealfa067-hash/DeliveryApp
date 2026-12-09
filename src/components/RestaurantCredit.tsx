@@ -284,7 +284,15 @@ function historicalItems(value: Json) {
     if (!line || typeof line !== "object" || Array.isArray(line)
       || typeof line.name !== "string" || typeof line.quantity !== "number"
       || typeof line.unit_price !== "number" || typeof line.subtotal !== "number") return [];
-    return [{ name: line.name, quantity: line.quantity, unitPrice: line.unit_price, subtotal: line.subtotal }];
+    const orderNumber = typeof line.source_order_number === "number"
+      && Number.isSafeInteger(line.source_order_number) && line.source_order_number > 0
+      ? line.source_order_number : null;
+    const orderTime = typeof line.source_order_at === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(line.source_order_at)
+      ? Date.parse(`${line.source_order_at}Z`) : NaN;
+    return [{
+      name: line.name, quantity: line.quantity, unitPrice: line.unit_price, subtotal: line.subtotal,
+      orderNumber, orderTime: Number.isFinite(orderTime) ? orderTime : null,
+    }];
   });
 }
 
@@ -302,6 +310,24 @@ function HistoricalCreditItems({ entry }: { entry: CreditEntry }) {
   ];
   const balance = formatCFA(entry.total - entry.paid_amount);
   const title = t("restaurantCreditHistory.proofTitle");
+  const groupedItems = new Map<number | null, typeof items>();
+  for (const item of items) {
+    const group = groupedItems.get(item.orderNumber);
+    if (group) group.push(item);
+    else groupedItems.set(item.orderNumber, [item]);
+  }
+  const orderDate = new Intl.DateTimeFormat(i18n.language, {
+    year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "UTC",
+  });
+  const groups = Array.from(groupedItems, ([number, lines]) => {
+    const time = lines[0].orderTime;
+    const date = time === null ? t("restaurantCreditHistory.dateUnavailable") : orderDate.format(time);
+    return {
+      number, lines,
+      label: number === null ? null : `${t("restaurantCreditHistory.orderLine", { number })} · ${date}`,
+      subtotal: formatCFA(lines.reduce((sum, line) => sum + line.subtotal, 0)),
+    };
+  });
 
   async function download() {
     const details = [entry.customer_name, entry.customer_phone, entry.historical_note].filter((text): text is string => !!text);
@@ -313,9 +339,12 @@ function HistoricalCreditItems({ entry }: { entry: CreditEntry }) {
       await downloadReceiptPdf(title, {
         business, meta: details,
         rows: [
-          ...items.map((item) => ({
-            label: item.name, detail: `${item.quantity} × ${formatCFA(item.unitPrice)}`, value: formatCFA(item.subtotal),
-          })),
+          ...groups.flatMap(({ label, lines, subtotal }) => [
+            ...(label ? [{ label, value: subtotal }] : []),
+            ...lines.map((item) => ({
+              label: item.name, detail: `${item.quantity} × ${formatCFA(item.unitPrice)}`, value: formatCFA(item.subtotal),
+            })),
+          ]),
           ...amounts,
         ],
         total: { label: t("restaurantCreditHistory.outstandingAmount"), value: balance },
@@ -326,13 +355,22 @@ function HistoricalCreditItems({ entry }: { entry: CreditEntry }) {
   }
 
   return <details className="rounded-lg border px-3 py-2">
-    <summary className="cursor-pointer font-medium">{t("restaurantCreditHistory.items")}</summary>
-    <ul className="mt-2 divide-y text-sm">
-      {items.map((item, index) => <li key={index} className="flex justify-between gap-2 py-2">
-        <span className="min-w-0 break-words">{item.name} · {item.quantity} × {formatCFA(item.unitPrice)}</span>
-        <strong className="shrink-0">{formatCFA(item.subtotal)}</strong>
-      </li>)}
-    </ul>
+    <summary className="cursor-pointer font-medium">
+      {t(groupedItems.has(null) && groupedItems.size === 1 ? "restaurantCreditHistory.items" : "restaurantCreditHistory.orders")}
+    </summary>
+    <div className="mt-2 space-y-2">
+      {groups.map(({ number, label, lines, subtotal }) => <div key={number ?? "unassigned"}>
+        {label && <div className="flex justify-between gap-2 rounded-md bg-muted px-2 py-1.5 text-sm font-semibold">
+          <span>{label}</span><span className="shrink-0">{subtotal}</span>
+        </div>}
+        <ul className="divide-y text-sm">
+          {lines.map((item, index) => <li key={index} className="flex justify-between gap-2 py-2">
+            <span className="min-w-0 break-words">{item.name} · {item.quantity} × {formatCFA(item.unitPrice)}</span>
+            <strong className="shrink-0">{formatCFA(item.subtotal)}</strong>
+          </li>)}
+        </ul>
+      </div>)}
+    </div>
     <dl className="space-y-1 border-t py-2 text-sm">
       {amounts.map((row) => <div key={row.label} className="flex justify-between gap-2"><dt>{row.label}</dt><dd>{row.value}</dd></div>)}
       <div className="flex justify-between gap-2 font-semibold">
