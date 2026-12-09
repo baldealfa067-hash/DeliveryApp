@@ -19,6 +19,17 @@ export function parseTableOrderLink(value: string): string | null {
   }
 }
 
+export function androidTableOrderIntent(path: string): string | null {
+  const tablePath = parseTableOrderLink(path);
+  if (!tablePath) return null;
+  const url = new URL(tablePath, window.location.origin);
+  url.searchParams.set("abrir", "app");
+  const scheme = url.protocol.slice(0, -1);
+  const target = `${url.host}${url.pathname}${url.search}`;
+  const fallback = encodeURIComponent(url.href);
+  return `intent://${target}#Intent;scheme=${scheme};action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;S.browser_fallback_url=${fallback};end`;
+}
+
 export function savePendingTableOrder(path: string) {
   try {
     localStorage.setItem(pendingKey, JSON.stringify({ path, expires: Date.now() + pendingDuration }));

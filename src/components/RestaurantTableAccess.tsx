@@ -1,13 +1,13 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Download, QrCode } from "lucide-react";
+import { Download, QrCode, Smartphone } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useInstallApp } from "@/hooks/useInstallApp";
 import { supabase } from "@/integrations/supabase/client";
 import { isStandalone } from "@/lib/push";
-import { clearPendingTableOrder, savePendingTableOrder, tableOrderPath } from "@/lib/tableOrderLink";
+import { androidTableOrderIntent, clearPendingTableOrder, savePendingTableOrder, tableOrderPath } from "@/lib/tableOrderLink";
 
 function TableAccessCard({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -28,14 +28,23 @@ function InstallForTableOrder({ path }: { path: string }) {
   const { podeInstalar, instalar, ios } = useInstallApp();
   const [installState, setInstallState] = useState<"idle" | "prompting" | "accepted">("idle");
   const [copyState, setCopyState] = useState<"idle" | "copied" | "manual">("idle");
+  const [openAttempted, setOpenAttempted] = useState(() => new URLSearchParams(window.location.search).get("abrir") === "app");
   const url = new URL(path, window.location.origin).href;
+  const openApp = /android/i.test(navigator.userAgent) ? androidTableOrderIntent(path) : null;
+  const canInstall = podeInstalar && installState === "idle";
 
-  useEffect(() => savePendingTableOrder(path), [path]);
+  useEffect(() => {
+    savePendingTableOrder(path);
+    const accepted = () => setInstallState("accepted");
+    window.addEventListener("appinstalled", accepted);
+    return () => window.removeEventListener("appinstalled", accepted);
+  }, [path]);
 
   async function install() {
     savePendingTableOrder(path);
     setInstallState("prompting");
-    setInstallState(await instalar() === "accepted" ? "accepted" : "idle");
+    const outcome = await instalar();
+    setInstallState((state) => state === "accepted" || outcome === "accepted" ? "accepted" : "idle");
   }
 
   async function copyLink() {
@@ -49,9 +58,11 @@ function InstallForTableOrder({ path }: { path: string }) {
   }
 
   return (
-    <TableAccessCard title={t("tableOrder.installTitle")}>
-      <p className="text-sm text-muted-foreground">{t("tableOrder.installRequired")}</p>
-      {podeInstalar && installState === "idle" && (
+    <TableAccessCard title={t(installState === "accepted" || openAttempted ? "tableOrder.openTitle" : "tableOrder.installTitle")}>
+      {installState !== "accepted" && !openAttempted && (
+        <p className="text-sm text-muted-foreground">{t("tableOrder.installRequired")}</p>
+      )}
+      {canInstall && (
         <Button onClick={() => void install()} className="w-full gap-2">
           <Download className="h-4 w-4" aria-hidden="true" />{t("installPrompt.install")}
         </Button>
@@ -60,7 +71,18 @@ function InstallForTableOrder({ path }: { path: string }) {
       {!podeInstalar && installState === "idle" && (
         <p className="text-sm">{t(ios ? "tableOrder.installIOS" : "tableOrder.installBrowser")}</p>
       )}
-      <p className="text-sm font-medium">{t("tableOrder.openInstalled")}</p>
+      {openApp && installState !== "prompting" && (
+        <Button asChild variant={canInstall ? "outline" : "default"} className="w-full gap-2">
+          <a href={openApp} onClick={() => { savePendingTableOrder(path); setOpenAttempted(true); }}>
+            <Smartphone className="h-4 w-4" aria-hidden="true" />{t("tableOrder.openApp")}
+          </a>
+        </Button>
+      )}
+      {(!openApp || openAttempted) && (
+        <p className="text-sm font-medium" role={openAttempted ? "status" : undefined}>
+          {t(openAttempted ? "tableOrder.openAppFallback" : "tableOrder.openInstalled")}
+        </p>
+      )}
       <div className="space-y-2 border-t pt-4">
         <p className="text-sm text-muted-foreground">{t("tableOrder.resumeInstructions")}</p>
         <Button variant="outline" onClick={() => void copyLink()}>{t("tableOrder.copyLink")}</Button>
