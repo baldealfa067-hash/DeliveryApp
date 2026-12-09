@@ -2,9 +2,10 @@ import { useId, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { Download, Plus, Trash2 } from "lucide-react";
+import { Download, Plus, Search, Trash2 } from "lucide-react";
 import { todayInBissau } from "@/hooks/useRestaurantBusinessDay";
 import { Button } from "@/components/ui/button";
+import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
@@ -101,10 +102,10 @@ function HistoricalCreditAction({ businessId, onRecorded }: { businessId: string
   const [form, setForm] = useState(emptyHistoricalCredit);
   const [items, setItems] = useState([firstCreditItem]);
   const request = useRef<{ key: string; id: string }>();
-  const menuListId = useId();
   const menu = useQuery({
     queryKey: ["restaurant-product-menu", businessId],
     enabled: open,
+    select: (products) => [...new Set(products.map(({ name }) => name.trim()).filter(Boolean))],
     queryFn: async () => {
       const { data, error } = await supabase.from("menu_items").select("id,name")
         .eq("business_id", businessId).order("name");
@@ -183,8 +184,7 @@ function HistoricalCreditAction({ businessId, onRecorded }: { businessId: string
           </label>
           <section className="space-y-2 border-t pt-3">
             <h3 className="font-semibold">{t("restaurantCreditHistory.items")}</h3>
-            <datalist id={menuListId}>{menu.data?.map((product) => <option key={product.id} value={product.name} />)}</datalist>
-            {items.map((item, index) => <CreditItemFields key={item.id} item={item} menuListId={menuListId}
+            {items.map((item, index) => <CreditItemFields key={item.id} item={item} menuNames={menu.data ?? []}
               index={index} update={updateItem}
               onRemove={items.length > 1 ? () => setItems((current) => current.filter((entry) => entry.id !== item.id)) : undefined} />)}
             <Button type="button" variant="outline" disabled={items.length >= 100} className="gap-2"
@@ -223,18 +223,48 @@ function HistoricalCreditAction({ businessId, onRecorded }: { businessId: string
   </Dialog>;
 }
 
-function CreditItemFields({ item, index, menuListId, update, onRemove }: {
-  item: CreditItemDraft; index: number; menuListId: string;
+function CreditItemFields({ item, index, menuNames, update, onRemove }: {
+  item: CreditItemDraft; index: number; menuNames: string[];
   update: (id: string, field: "name" | "quantity" | "unitPrice", value: string) => void;
   onRemove?: () => void;
 }) {
   const { t } = useTranslation();
+  const [catalogOpen, setCatalogOpen] = useState(false);
+  const nameInput = useRef<HTMLInputElement>(null);
+  const nameId = useId();
+  const catalogId = useId();
   return <div role="group" aria-label={t("restaurantCreditHistory.itemLine", { number: index + 1 })}
-    className="grid grid-cols-[1fr_1fr_auto] items-end gap-2 rounded-lg border p-2">
-    <label className="col-span-full text-sm">{t("restaurantCreditHistory.item")}
-      <Input list={menuListId} required maxLength={120} value={item.name}
-        onChange={(event) => update(item.id, "name", event.target.value)} />
-    </label>
+    className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-2 rounded-lg border p-2">
+    <div className="col-span-full space-y-1">
+      <label className="block text-sm" htmlFor={nameId}>{t("restaurantCreditHistory.item")}</label>
+      <div className="flex gap-2">
+        <Input id={nameId} ref={nameInput} className="min-w-0" required maxLength={120} value={item.name}
+          onChange={(event) => update(item.id, "name", event.target.value)} />
+        <Button type="button" variant="outline" className="shrink-0 gap-2" aria-expanded={catalogOpen}
+          aria-controls={catalogId} aria-label={t("restaurantOps.selectProduct")}
+          onClick={() => setCatalogOpen((current) => !current)}>
+          <Search aria-hidden className="h-4 w-4" />
+          <span className="hidden sm:inline">{t("restaurantOps.selectProduct")}</span>
+        </Button>
+      </div>
+      <div id={catalogId} hidden={!catalogOpen} onKeyDown={(event) => {
+        if (event.key === "Enter") event.preventDefault();
+      }}>
+        {catalogOpen && <Command className="border" label={t("manualOrder.searchProducts")}
+          filter={(name, query) => Number(searchKey(name).includes(searchKey(query)))}>
+          <CommandInput autoFocus aria-label={t("manualOrder.searchProducts")} placeholder={t("manualOrder.searchProducts")} />
+          <CommandList className="max-h-44 overscroll-contain">
+            <CommandEmpty>{t("restaurantProducts.empty")}</CommandEmpty>
+            {menuNames.map((name) => <CommandItem key={name} value={name} className="break-words [overflow-wrap:anywhere]"
+              onSelect={() => {
+                update(item.id, "name", name);
+                setCatalogOpen(false);
+                nameInput.current?.focus();
+              }}>{name}</CommandItem>)}
+          </CommandList>
+        </Command>}
+      </div>
+    </div>
     <label className="text-sm">{t("restaurantOps.quantity")}
       <Input type="number" required min="1" max={maxItemQuantity} step="1" value={item.quantity}
         onChange={(event) => update(item.id, "quantity", event.target.value)} />
