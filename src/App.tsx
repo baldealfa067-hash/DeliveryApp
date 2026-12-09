@@ -15,6 +15,8 @@ import RequireClientArea from "./components/RequireClientArea";
 import HomeRoute from "./components/HomeRoute";
 import RequireSession from "./components/RequireSession";
 import { Loader2 } from "lucide-react";
+import { isStandalone } from "@/lib/push";
+import { readPendingTableOrder } from "@/lib/tableOrderLink";
 
 const Landing = lazy(() => import("./pages/Landing"));
 const Explore = lazy(() => import("./pages/Explore"));
@@ -48,6 +50,12 @@ const Loading = () => (
   </div>
 );
 
+function AppHome() {
+  const pending = isStandalone() ? readPendingTableOrder() : null;
+  if (pending) return <Navigate to={pending} replace />;
+  return <RequireClientArea><HomeRoute><Landing /></HomeRoute></RequireClientArea>;
+}
+
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
@@ -66,7 +74,7 @@ const App = () => (
                   ecrã de entrada. Se quiser navegar como cliente, /inicio, /explorar
                   e /loja/:id estão abertos e alcançáveis a partir do painel.
                   Visitante sem sessão vê o ecrã de entrada (Entrar / Criar conta). */}
-              <Route path="/" element={<RequireClientArea><HomeRoute><Landing /></HomeRoute></RequireClientArea>} />
+              <Route path="/" element={<AppHome />} />
               <Route path="/landing" element={<RequireClientArea><HomeRoute><Landing /></HomeRoute></RequireClientArea>} />
               <Route path="/sobre" element={<About />} />
               <Route path="/termos" element={<Terms />} />

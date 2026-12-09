@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { LanguageSelector } from "@/components/LanguageSelector";
+import { TableOrderResume } from "@/components/TableOrderResume";
 import logo from "@/assets/itudoo-logo-preto.png";
 
 /**
@@ -9,8 +10,7 @@ import logo from "@/assets/itudoo-logo-preto.png";
  * app INSTALADA (modo standalone) — já sabe o que o iTudoo é, e não tem de
  * atravessar a landing de marketing de cada vez que toca no ícone.
  *
- * O selector de idioma fica, e é o único extra: é o primeiro ecrã, e quem não
- * lê português tem de conseguir mudar antes de carregar num botão.
+ * O selector de idioma fica no primeiro ecrã para poder mudar antes de entrar.
  */
 const EntryScreen = () => {
   const { t } = useTranslation();
@@ -37,6 +37,7 @@ const EntryScreen = () => {
           <Button asChild size="lg" variant="outline" className="h-14 w-full text-base font-semibold">
             <Link to="/login?tab=registar">{t("landing.createAccount")}</Link>
           </Button>
+          <TableOrderResume />
         </div>
 
         {/* Navegar sem conta é permitido (§9) e tem de ser uma porta à vista.

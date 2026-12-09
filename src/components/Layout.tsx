@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { BottomNav } from "./BottomNav";
 import { NotificationBell } from "./NotificationBell";
 import { LanguageSelector } from "./LanguageSelector";
+import { TableOrderResume } from "./TableOrderResume";
 import logo from "@/assets/itudoo-logo-preto.png";
 import { useAuth } from "@/hooks/useAuth";
 import { restaurantStaffPhone } from "@/lib/restaurantStaffAuth";
@@ -25,6 +26,7 @@ export const Layout = () => {
             <img src={logo} alt="iTudoo" className="h-8 w-auto" />
           </Link>
           <div className="flex items-center gap-1">
+            {isCatalog && <TableOrderResume compact />}
             <LanguageSelector />
             <NotificationBell />
             <Link to="/contacto" aria-label={t("bottomNav.contact")} title={t("bottomNav.contact")}
