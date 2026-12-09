@@ -272,6 +272,12 @@
     "estimatedResult": "Résultat des opérations enregistrées",
     "commissions": "Commissions"
   },
+  "restaurantStationFinance": {
+    "title": "Ventes et dépenses par zone",
+    "mixedOrders": "Une commande avec des articles du bar et de la cuisine compte une fois dans chaque zone.",
+    "unassigned": "Sans zone attribuée",
+    "totalSpending": "Total des dépenses"
+  },
   "restaurantProducts": {
     "otherUnit": "Autre unité",
     "customUnit": "Nom de l’unité",

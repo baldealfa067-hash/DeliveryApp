@@ -94,8 +94,8 @@ const BusinessDashboard = () => {
   const ordersAccess = owner || staffPermissions.includes("orders");
   const financeAccess = owner || staffPermissions.includes("finance");
   const commissionAccess = owner || staffPermissions.includes("commission");
-  const kitchenAccess = owner || staffPermissions.includes("kitchen");
-  const barAccess = owner || staffPermissions.includes("bar");
+  const kitchenAccess = !owner && staffPermissions.includes("kitchen");
+  const barAccess = !owner && staffPermissions.includes("bar");
   const preparation = useRestaurantPreparationSettings(profile?.id, ordersAccess || kitchenAccess || barAccess);
   const showKitchen = !!preparation.data?.kitchen && kitchenAccess;
   const showBar = !!preparation.data?.bar && barAccess;

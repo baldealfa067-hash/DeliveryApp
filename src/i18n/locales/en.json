@@ -272,6 +272,12 @@
     "estimatedResult": "Result of recorded operations",
     "commissions": "Commissions"
   },
+  "restaurantStationFinance": {
+    "title": "Sales and spending by area",
+    "mixedOrders": "An order with bar and kitchen items counts once in each area.",
+    "unassigned": "No area assigned",
+    "totalSpending": "Total spending"
+  },
   "restaurantProducts": {
     "otherUnit": "Other unit",
     "customUnit": "Unit name",

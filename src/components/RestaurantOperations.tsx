@@ -348,7 +348,8 @@ export function RestaurantPurchases({ businessId }: { businessId: string }) {
     onSuccess: () => {
       request.current = undefined;
       setLines([]);
-      for (const key of ["restaurant-purchases", "restaurant-products", "restaurant-inventory", "menu-para-manual", "business", "restaurant-monthly-spending", "restaurant-recipe"]) {
+      for (const key of ["restaurant-purchases", "restaurant-products", "restaurant-inventory", "menu-para-manual", "business",
+        "restaurant-monthly-spending", "restaurant-recipe", "restaurant-operations-finance", "restaurant-station-finance"]) {
         void qc.invalidateQueries({ queryKey: [key, businessId] });
       }
       toast.success(t("restaurantOps.saved"));
@@ -461,6 +462,7 @@ export function RestaurantExpenses({ businessId }: { businessId: string }) {
   const businessDay = todayInBissau();
   const [date, setDate] = useState(businessDay);
   const [kind, setKind] = useState("operational");
+  const [category, setCategory] = useState("");
   const [month, setMonth] = useState(businessDay.slice(0, 7));
   const spending = useQuery({
     queryKey: ["restaurant-monthly-spending", businessId, month],
@@ -490,14 +492,16 @@ export function RestaurantExpenses({ businessId }: { businessId: string }) {
   const save = useMutation({
     mutationFn: async () => {
       const { error } = await supabase.from("restaurant_expenses").insert({
-        business_id: businessId, spent_on: date, kind, description: description.trim(), amount: Number(amount), payment_method: method,
+        business_id: businessId, spent_on: date, kind, description: description.trim(), amount: Number(amount),
+        payment_method: method, category: kind === "operational" && category ? category : null,
       });
       if (error) throw error;
     },
     onSuccess: () => {
       setAmount(""); setDescription("");
-      void qc.invalidateQueries({ queryKey: ["restaurant-expenses", businessId] });
-      void qc.invalidateQueries({ queryKey: ["restaurant-monthly-spending", businessId] });
+      for (const key of ["restaurant-expenses", "restaurant-monthly-spending", "restaurant-operations-finance", "restaurant-station-finance"]) {
+        void qc.invalidateQueries({ queryKey: [key, businessId] });
+      }
       toast.success(t("restaurantOps.saved"));
     },
     onError: (e) => toast.error(e.message),
@@ -541,12 +545,19 @@ export function RestaurantExpenses({ businessId }: { businessId: string }) {
     }}>
       <label className="space-y-1 text-sm">{t("cashier.day")}<Input type="date" required max={businessDay} value={date} onChange={(e) => setDate(e.target.value)} /></label>
       <label className="space-y-1 text-sm">{t("restaurantProducts.kind")}
-        <select className={selectClass} value={kind} onChange={(e) => setKind(e.target.value)}>
+        <select className={selectClass} value={kind} onChange={(e) => { setKind(e.target.value); setCategory(""); }}>
           <option value="operational">{t("restaurantOps.operational")}</option>
           <option value="personal">{t("restaurantOps.personal")}</option>
           <option value="withdrawal">{t("restaurantOps.withdrawal")}</option>
         </select>
       </label>
+      {kind === "operational" && <label className="space-y-1 text-sm">{t("restaurantOps.spendingCategory")}
+        <select className={selectClass} value={category} onChange={(e) => setCategory(e.target.value)}>
+          <option value="">{t("restaurantOps.uncategorized")}</option>
+          <option value="bar">{t("restaurantPreparation.bar")}</option>
+          <option value="kitchen">{t("restaurantPreparation.kitchen")}</option>
+        </select>
+      </label>}
       <label className="space-y-1 text-sm sm:col-span-2">{t("restaurantOps.description")}<Input required maxLength={300} value={description} onChange={(e) => setDescription(e.target.value)} /></label>
       <label className="space-y-1 text-sm">{t("restaurantOps.amount")}<Input required type="number" min="1" max="9999999999999" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
       <PaymentMethod value={method} onChange={(value) => setMethod(value || "cash")} />
@@ -557,7 +568,8 @@ export function RestaurantExpenses({ businessId }: { businessId: string }) {
     <div className="divide-y rounded-lg border bg-card px-4">
       {expenses.data?.map((expense) => (
         <div className="flex flex-wrap justify-between gap-2 py-3 text-sm" key={expense.id}>
-          <span>{expense.description} · {t(`restaurantOps.${expense.kind}`)} · {t(`cashier.${expense.payment_method}`)}</span>
+          <span>{expense.description} · {t(`restaurantOps.${expense.kind}`)}
+            {expense.category && ` · ${t(`restaurantOps.${expense.category}`)}`} · {t(`cashier.${expense.payment_method}`)}</span>
           <strong>{formatCFA(expense.amount)}</strong>
         </div>
       ))}
@@ -686,7 +698,7 @@ type FinancePeriod = {
 };
 
 export function RestaurantFinance({ businessId }: { businessId: string }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const businessDay = todayInBissau();
   const [period, setPeriod] = useState("all");
   const [start, setStart] = useState(businessDay);
@@ -711,6 +723,18 @@ export function RestaurantFinance({ businessId }: { businessId: string }) {
     enabled: valid,
     queryFn: async () => {
       const { data, error } = await supabase.rpc("get_restaurant_product_sales", {
+        p_business_id: businessId, p_from: from, p_to: to,
+      });
+      if (error) throw error;
+      return data;
+    },
+  });
+  const stationReport = useQuery({
+    queryKey: ["restaurant-station-finance", businessId, from, to],
+    enabled: valid,
+    refetchInterval: 15000,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("get_restaurant_station_finance", {
         p_business_id: businessId, p_from: from, p_to: to,
       });
       if (error) throw error;
@@ -748,6 +772,34 @@ export function RestaurantFinance({ businessId }: { businessId: string }) {
     </div>}
     {valid ? <QueryStatus failed={report.isError} pending={report.isPending} />
       : <p role="alert" className="text-sm">{t("restaurantOps.invalidDates")}</p>}
+    {valid && <section className="space-y-2">
+      <h3 className="font-semibold">{t("restaurantStationFinance.title")}</h3>
+      <QueryStatus failed={stationReport.isError} pending={stationReport.isPending} />
+      {!!stationReport.data?.length && <>
+        <p className="text-sm text-muted-foreground">{t("restaurantStationFinance.mixedOrders")}</p>
+        <div className="grid gap-2 lg:grid-cols-3">
+          {stationReport.data.filter((row) => row.station !== "unassigned" || row.revenue > 0
+            || row.purchases > 0 || row.expenses > 0).map((row) => (
+            <article key={row.station} className="space-y-2 rounded-lg border bg-card p-3">
+              <h4 className="font-semibold">{t(row.station === "unassigned"
+                ? "restaurantStationFinance.unassigned" : `restaurantPreparation.${row.station}`)}</h4>
+              <dl className="space-y-1 text-sm">
+                <div className="flex justify-between gap-2"><dt>{t("restaurantPreparation.soldOrders")}</dt><dd>{row.sold_orders.toLocaleString(i18n.language)}</dd></div>
+                <div className="flex justify-between gap-2"><dt>{t("restaurantPreparation.soldUnits")}</dt><dd>{row.sold_units.toLocaleString(i18n.language)}</dd></div>
+                <div className="flex justify-between gap-2 font-semibold"><dt>{t("restaurantPreparation.totalSold")}</dt><dd>{formatCFA(row.revenue)}</dd></div>
+                <div className="flex justify-between gap-2 border-t pt-1">
+                  <dt>{t("restaurantOps.purchases")} ({row.purchase_count.toLocaleString(i18n.language)})</dt><dd>{formatCFA(row.purchases)}</dd>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <dt>{t("restaurantOps.expenses")} ({row.expense_count.toLocaleString(i18n.language)})</dt><dd>{formatCFA(row.expenses)}</dd>
+                </div>
+                <div className="flex justify-between gap-2 font-semibold"><dt>{t("restaurantStationFinance.totalSpending")}</dt><dd>{formatCFA(row.purchases + row.expenses)}</dd></div>
+              </dl>
+            </article>
+          ))}
+        </div>
+      </>}
+    </section>}
     {valid && data && <>
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {totals?.map(([key, amount]) => <div key={key} className="rounded-lg border bg-card p-3">

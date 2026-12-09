@@ -272,6 +272,12 @@
     "estimatedResult": "Resultadu di operasons registadu",
     "commissions": "Komisons"
   },
+  "restaurantStationFinance": {
+    "title": "Bendas i gastus pa área",
+    "mixedOrders": "Un pedidu ku produtus di bar i kuzina ta konta un bias na kada área.",
+    "unassigned": "Sin área",
+    "totalSpending": "Total di gastus"
+  },
   "restaurantProducts": {
     "otherUnit": "Utru unidadi",
     "customUnit": "Nomi di unidadi",

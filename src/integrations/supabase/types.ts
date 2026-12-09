@@ -3072,6 +3072,13 @@ export type Database = {
         Args: { p_business_id: string; p_from: string | null; p_to: string }
         Returns: { product_key: string; name: string; sold_units: number; revenue: number }[]
       }
+      get_restaurant_station_finance: {
+        Args: { p_business_id: string; p_from: string | null; p_to: string }
+        Returns: {
+          station: "bar" | "kitchen" | "unassigned"; sold_orders: number; sold_units: number; revenue: number
+          purchase_count: number; purchases: number; expense_count: number; expenses: number
+        }[]
+      }
       get_restaurant_tables: { Args: { p_business_id: string }; Returns: { table_number: number; occupied: boolean }[] }
       is_business_owner: { Args: { p_business_id: string }; Returns: boolean }
       is_driver_of_fleet: { Args: { p_fleet_id: string }; Returns: boolean }

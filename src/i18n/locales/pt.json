@@ -272,6 +272,12 @@
     "estimatedResult": "Resultado das operações registadas",
     "commissions": "Comissões"
   },
+  "restaurantStationFinance": {
+    "title": "Vendas e gastos por área",
+    "mixedOrders": "Um pedido com artigos do Bar e da Cozinha conta uma vez em cada área.",
+    "unassigned": "Sem área atribuída",
+    "totalSpending": "Total de gastos"
+  },
   "restaurantProducts": {
     "otherUnit": "Outra unidade",
     "customUnit": "Nome da unidade",
