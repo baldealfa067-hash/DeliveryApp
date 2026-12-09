@@ -669,6 +669,12 @@
   "explore": {
     "emptyTitle": "Ka kuskutra nada",
     "emptyHint": "Tenta buska otu kusa, muda di bairo ou skolhe otu kategoria.",
+    "restaurantNeighborhood": "Bairu di restoranti",
+    "categories": "Kategorias di restorantis",
+    "viewMenu": "Odja menu",
+    "viewRestaurantMenu": "Odja menu di {{name}}",
+    "preparationEstimate": "{{minutes}} min di preparason",
+    "ratingLabel": "{{rating}} na 5, {{count}} avaliasons",
     "clearFilters": "Limpa filtrus",
     "errorTitle": "Ka pudi karrega",
     "errorHint": "Kunfiri bu ligason di internet i tenta di nobu.",

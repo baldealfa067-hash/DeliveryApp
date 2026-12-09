@@ -674,6 +674,12 @@
   "explore": {
     "emptyTitle": "Nothing found",
     "emptyHint": "Try another search, change neighbourhood or pick another category.",
+    "restaurantNeighborhood": "Restaurant neighbourhood",
+    "categories": "Restaurant categories",
+    "viewMenu": "View menu",
+    "viewRestaurantMenu": "View menu for {{name}}",
+    "preparationEstimate": "{{minutes}} min preparation",
+    "ratingLabel": "{{rating}} out of 5, {{count}} ratings",
     "clearFilters": "Clear filters",
     "errorTitle": "Couldn't load",
     "errorHint": "Check your internet connection and try again.",

@@ -674,6 +674,12 @@
   "explore": {
     "emptyTitle": "Aucun résultat",
     "emptyHint": "Essaie une autre recherche, change de quartier ou choisis une autre catégorie.",
+    "restaurantNeighborhood": "Quartier du restaurant",
+    "categories": "Catégories de restaurants",
+    "viewMenu": "Voir le menu",
+    "viewRestaurantMenu": "Voir le menu de {{name}}",
+    "preparationEstimate": "{{minutes}} min de préparation",
+    "ratingLabel": "{{rating}} sur 5, {{count}} avis",
     "clearFilters": "Effacer les filtres",
     "errorTitle": "Chargement impossible",
     "errorHint": "Vérifie ta connexion internet et réessaie.",
