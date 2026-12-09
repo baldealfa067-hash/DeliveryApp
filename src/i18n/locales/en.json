@@ -1050,6 +1050,7 @@
     "mapClearPoint": "Remove pin",
     "mapGpsError": "Could not detect your location. You can place a pin on the map.",
     "searchMenu": "Search dishes",
+    "aboutRestaurant": "About the restaurant",
     "viewCart": "View cart",
     "loading": "Loading...",
     "notFound": "Business not found.",

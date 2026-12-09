@@ -2,13 +2,13 @@ import { searchKey } from "@/lib/searchKey";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { AlertCircle, MapPin, Phone, BadgeCheck, CheckCircle2, ShieldAlert, Store, UtensilsCrossed, Plus, Minus, ShoppingCart, Loader2, Search, ChevronDown } from "lucide-react";
+import { AlertCircle, MapPin, Phone, BadgeCheck, CheckCircle2, ShieldAlert, Star, UtensilsCrossed, Plus, Minus, ShoppingCart, Loader2, Search, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { StarRating } from "@/components/StarRating";
 import { AvisoLojaFechada } from "@/components/AvisoLojaFechada";
 import { ImagePreviewModal } from "@/components/ImagePreviewModal";
-import { formatCFA, formatCustomerPrice } from "@/lib/format";
+import { formatApproximateEuro, formatCFA, formatCustomerPrice } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
@@ -613,118 +613,63 @@ const BusinessDetail = () => {
       </div>}
       {lojaFechada && <AvisoLojaFechada periodos={horario?.periodos} />}
 
-      {/* Foto de destaque. Mesmo padrão do RestaurantCard da lista — incluindo a
-          máscara verde quando não há foto — para os dois ecrãs se reconhecerem
-          um ao outro. É aqui e no item de menu que a fotografia se justifica (§9). */}
-      {photoUrl ? (
-        <div className="relative mb-4 h-36 w-full overflow-hidden sm:h-48 rounded-lg bg-muted">
-          <img
-            src={photoUrl}
-            alt=""
-            aria-hidden="true"
-            decoding="async"
-            className="h-full w-full object-cover"
-          />
-          {/* A máscara envolve o nome em vez de ter altura fixa: um nome longo
-              quebra em duas ou três linhas e assim continua sempre sobre gradiente. */}
-          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/45 to-transparent pt-16">
-            <h1 className="flex items-end gap-1.5 p-4 text-display text-white drop-shadow-sm">
+      <header className="mb-4 overflow-hidden rounded-2xl border bg-card shadow-soft">
+        {photoUrl && <img src={photoUrl} alt="" decoding="async"
+          className="h-24 w-full object-cover sm:h-32" />}
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 sm:px-5">
+          <div className="min-w-0">
+            <h1 className="flex items-center gap-1.5 text-2xl font-bold tracking-tight sm:text-3xl">
               <span className="min-w-0 break-words">{name}</span>
-              {isVerified && (
-                <BadgeCheck className="mb-1 h-6 w-6 shrink-0" aria-label={t("businessDetailExtra.verifiedLabel")} />
-              )}
+              {isVerified && <BadgeCheck className="h-5 w-5 shrink-0 text-primary"
+                aria-label={t("businessDetailExtra.verifiedLabel")} />}
             </h1>
+            <p className="mt-0.5 text-sm text-muted-foreground">
+              {translateCategoryName(category, bizCats, i18n.language)}
+            </p>
           </div>
+          {reviews.length > 0 && <span className="inline-flex items-center gap-1.5 text-sm"
+            aria-label={t("explore.ratingLabel", { rating: avgRating, count: reviews.length })}>
+            <Star className="h-4 w-4 fill-yellow-300 text-yellow-700" aria-hidden="true" />
+            <strong>{avgRating.toLocaleString(i18n.language, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</strong>
+            <span className="text-muted-foreground">({reviews.length})</span>
+          </span>}
         </div>
-      ) : (
-        // Sem foto: a inicial e o nome em FLUXO, um por baixo do outro. Numa
-        // caixa 16:9 de altura fixa, com a inicial centrada e o nome por cima,
-        // um nome de quatro linhas ("Restaurante Sabores Tradicionais da
-        // Guiné-Bissau", a 360px) escrevia por cima da letra. Assim a caixa tem
-        // a altura habitual para nomes curtos e cresce para os compridos.
-        <div className="mb-4 flex min-h-[11.5rem] w-full flex-col justify-between gap-1 overflow-hidden rounded-lg bg-gradient-to-t from-primary via-primary/60 to-primary-light">
-          <span aria-hidden="true" className="self-center pt-5 text-5xl font-bold text-primary">
-            {name.charAt(0).toUpperCase()}
-          </span>
-          {/* Sem foto o fundo é laranja, e o texto é preto: branco dava 2.61:1. */}
-          <h1 className="flex items-end gap-1.5 p-4 text-display text-primary-foreground">
-            <span className="min-w-0 break-words">{name}</span>
-            {isVerified && (
-              <BadgeCheck className="mb-1 h-6 w-6 shrink-0" aria-label={t("businessDetailExtra.verifiedLabel")} />
-            )}
-          </h1>
-        </div>
-      )}
 
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        {/* Chip neutro. Antes era um badge âmbar, cor que o sistema (§3) reserva
-            para "pendente/à espera" — numa categoria estática parecia um aviso. */}
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-light px-3 py-1.5 text-caption text-primary">
-          <Store className="h-4 w-4" aria-hidden="true" />
-          {translateCategoryName(category, bizCats as { id: string; name: string; name_en: string | null; name_fr: string | null }[], i18n.language)}
-        </span>
-        {reviews.length > 0 && (
-          <div className="flex items-center gap-2">
-            <StarRating rating={Math.round(avgRating)} size="md" />
-            <span className="text-caption text-muted-foreground">
-              {avgRating.toFixed(1)} ({reviews.length})
-            </span>
-          </div>
-        )}
-      </div>
-
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <Button asChild variant="outline" className="h-11 bg-card">
-          <a href={`tel:${phone.replace(/\s/g, "")}`} onClick={trackCall}>
-            <Phone aria-hidden="true" />
-            {t("common.call")}
-          </a>
-        </Button>
-        {!isOwnProfile && (
-          <Button type="button" variant="destructive" className="h-11" onClick={openReport}>
-            <AlertCircle aria-hidden="true" />
-            {t("businessDetail.report")}
-          </Button>
-        )}
-      </div>
-
-      <details className="group mb-5 rounded-xl border bg-card">
-        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">
-          {t("businessDetail.about")}
-          <ChevronDown aria-hidden="true" className="h-4 w-4 transition-transform group-open:rotate-180" />
-        </summary>
-        <div className="rounded-lg bg-muted p-3 space-y-3">
-          <div className="flex items-center gap-3 text-body">
-            <MapPin className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-            <span className="min-w-0 break-words">{location}</span>
-          </div>
-          <div className="flex items-center gap-3 text-body">
-            <Phone className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-            <a href={`tel:${phone.replace(/\s/g, "")}`} className="min-w-0 break-words" onClick={() => trackCall()}>
-              {phone}
-            </a>
-          </div>
-          {consumptionOptions.length > 0 && (
-            <div className="flex items-start gap-3">
-              <UtensilsCrossed className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-              <div className="flex flex-wrap gap-1.5">
-                {consumptionOptions.map((o) => (
-                  <span key={o} className="rounded-full bg-card px-2.5 py-1 text-caption text-foreground">
-                    {t(CONSUMPTION_LABEL_KEYS[o] ?? o)}
-                  </span>
-                ))}
-              </div>
+        <details className="group border-t">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 text-sm font-semibold hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-5 [&::-webkit-details-marker]:hidden">
+            {t("businessDetail.aboutRestaurant")}
+            <ChevronDown aria-hidden="true" className="h-4 w-4 transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="space-y-3 px-4 pb-4 sm:px-5">
+            {location && <p className="flex items-start gap-2 text-sm">
+              <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <span className="min-w-0 break-words">{location}</span>
+            </p>}
+            {description && <p className="text-sm text-muted-foreground">{description}</p>}
+            {consumptionOptions.length > 0 && <div className="flex flex-wrap gap-1.5">
+              {consumptionOptions.map((option) => (
+                <span key={option} className="rounded-full bg-muted px-2.5 py-1 text-xs">
+                  {t(CONSUMPTION_LABEL_KEYS[option] ?? option)}
+                </span>
+              ))}
+            </div>}
+            <div className="flex flex-wrap items-center gap-2">
+              {phone && <Button asChild variant="outline" className="h-11 bg-card">
+                <a href={`tel:${phone.replace(/\s/g, "")}`} onClick={trackCall}>
+                  <Phone aria-hidden="true" />
+                  {t("common.call")}
+                  <span>{phone}</span>
+                </a>
+              </Button>}
+              {!isOwnProfile && <Button type="button" variant="outline"
+                className="h-11 text-destructive hover:text-destructive" onClick={openReport}>
+                <AlertCircle aria-hidden="true" />
+                {t("businessDetail.report")}
+              </Button>}
             </div>
-          )}
-        </div>
-
-        {description && (
-          <div className="p-3">
-            <p className="text-sm text-muted-foreground">{description}</p>
           </div>
-        )}
-
-      </details>
+        </details>
+      </header>
 
       {menuItems.length > 0 && (
         <RestaurantMenu key={id} items={menuItems} categories={menuCategories} cart={cart}
@@ -1298,7 +1243,7 @@ const BusinessDetail = () => {
           <button
             type="button"
             onClick={() => cartRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
-            className="mx-auto flex h-14 w-full max-w-lg items-center justify-between gap-3 rounded-lg bg-primary px-4 text-primary-foreground shadow-elevated transition-transform active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            className="mx-auto flex h-14 w-full max-w-lg items-center gap-3 rounded-xl bg-primary px-4 text-primary-foreground shadow-elevated transition-transform active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
             <span className="relative flex shrink-0 items-center">
               <ShoppingCart className="h-6 w-6" aria-hidden="true" />
@@ -1306,8 +1251,8 @@ const BusinessDetail = () => {
                 {cartCount}
               </span>
             </span>
-            <span className="min-w-0 truncate text-body font-semibold">{t("businessDetail.viewCart")}</span>
-            <span className="shrink-0 text-price">{formatCustomerPrice(cartTotal)}</span>
+            <span className="min-w-0 flex-1 text-left text-sm font-semibold sm:text-base">{t("businessDetail.viewCart")}</span>
+            <span className="shrink-0 text-sm font-bold tabular-nums sm:text-base">{formatCFA(cartTotal)}</span>
           </button>
         </div>
       )}
@@ -1326,6 +1271,7 @@ const RestaurantMenu = ({ items, categories, cart, onAdd, onRemove }: {
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("all");
+  const menuRef = useRef<HTMLElement | null>(null);
   const groups = new Map<string, MenuItem[]>(categories.map(({ id }) => [id, []]));
   const others: MenuItem[] = [];
   for (const item of items) {
@@ -1345,28 +1291,36 @@ const RestaurantMenu = ({ items, categories, cart, onAdd, onRemove }: {
     }))
     .filter(section => section.items.length > 0);
 
+  function chooseCategory(id: string) {
+    setCategory(id);
+    const menu = menuRef.current;
+    if (menu && menu.getBoundingClientRect().top < 56) {
+      menu.scrollIntoView({ block: "start" });
+    }
+  }
+
   return (
-    <section className="mb-6" aria-labelledby="restaurant-menu">
-      <h2 id="restaurant-menu" className="mb-3 flex items-center gap-2 text-lg font-bold">
-        <UtensilsCrossed className="h-5 w-5 text-primary" aria-hidden="true" />
+    <section ref={menuRef} className="mb-6 scroll-mt-14" aria-labelledby="restaurant-menu">
+      <h2 id="restaurant-menu" className="mb-1 text-xl font-bold tracking-tight">
         {t("businessDetail.menu")}
       </h2>
-      <div className="sticky top-14 z-20 -mx-1 mb-4 grid gap-2 rounded-b-xl bg-background/95 px-1 py-2 backdrop-blur sm:grid-cols-[1fr_14rem]">
-        <div className="relative min-w-0">
+      <div className="sticky top-14 z-20 -mx-1 mb-3 space-y-2 bg-background/95 px-1 py-2 backdrop-blur">
+        <div className="relative min-w-0 sm:max-w-lg">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <Input type="search" value={query} onChange={event => setQuery(event.target.value)}
             placeholder={t("businessDetail.searchMenu")} aria-label={t("businessDetail.searchMenu")}
             className="h-11 bg-card pl-9 text-base" />
         </div>
-        <Select value={category} onValueChange={setCategory}>
-          <SelectTrigger className="h-11 bg-card" aria-label={t("common.allCategories")}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">{t("common.allCategories")}</SelectItem>
-            {sections.map(section => <SelectItem key={section.id} value={section.id}>{section.name}</SelectItem>)}
-          </SelectContent>
-        </Select>
+        <div role="group" aria-label={t("common.allCategories")}
+          className="flex min-w-0 flex-nowrap gap-2 overflow-x-auto overscroll-x-contain px-1 pb-1 pt-1">
+          {[{ id: "all", name: t("common.allCategories") }, ...sections].map((option) => (
+            <button key={option.id} type="button" aria-pressed={category === option.id}
+              onClick={() => chooseCategory(option.id)}
+              className="min-h-11 shrink-0 whitespace-nowrap rounded-full border bg-card px-3 text-sm font-medium hover:bg-muted aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground">
+              {option.name}
+            </button>
+          ))}
+        </div>
       </div>
       {results.length === 0 && (
         <p role="status" className="rounded-xl border bg-card p-5 text-center text-sm text-muted-foreground">
@@ -1376,7 +1330,7 @@ const RestaurantMenu = ({ items, categories, cart, onAdd, onRemove }: {
       <div className="space-y-5">
         {results.map(section => (
           <section key={section.id} aria-labelledby={`menu-category-${section.id}`}>
-            <h3 id={`menu-category-${section.id}`} className="mb-2 text-sm font-semibold">{section.name}</h3>
+            <h3 id={`menu-category-${section.id}`} className="mb-2 font-semibold">{section.name}</h3>
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
               {section.items.map(item => (
                 <MenuItemCard key={item.id} item={item} qty={cart[item.id] ?? 0}
@@ -1405,9 +1359,12 @@ const MenuItemCard = ({ item, qty, onAdd, onRemove }: {
           <UtensilsCrossed className="h-6 w-6" />
         </div>
       )}
-      <div className="flex flex-1 flex-col gap-1 p-2 sm:p-3">
+      <div className="flex flex-1 flex-col gap-1.5 p-2 sm:p-3">
         <h4 className="break-words text-sm font-semibold leading-tight sm:text-base">{item.name}</h4>
-        <p className="text-sm font-bold">{formatCustomerPrice(item.price)}</p>
+        <div className="space-y-0.5 tabular-nums">
+          <p className="text-base font-bold leading-tight">{formatCFA(item.price)}</p>
+          <p className="text-xs text-muted-foreground">{formatApproximateEuro(item.price)}</p>
+        </div>
         {soldOut ? (
           <p className="mt-auto pt-1 text-xs font-medium text-destructive">{t("businessDetail.soldOut")}</p>
         ) : (
@@ -1415,14 +1372,14 @@ const MenuItemCard = ({ item, qty, onAdd, onRemove }: {
             {stock !== null && stock <= 5 && (
               <p className="text-xs text-muted-foreground">{t("businessDetail.stockLeft", { count: stock })}</p>
             )}
-            <div className="mt-auto flex items-center justify-end gap-0.5 pt-1">
+            <div className="mt-auto flex items-center justify-end gap-1 pt-1">
               {qty > 0 && (
                 <>
                   <Button size="icon" variant="outline" className="h-11 w-11 shrink-0 rounded-full"
                     onClick={onRemove} aria-label={`${t("common.remove")} ${item.name}`}>
                     <Minus className="h-4 w-4" aria-hidden="true" />
                   </Button>
-                  <span className="min-w-4 flex-1 text-center text-sm font-semibold tabular-nums">{qty}</span>
+                  <span className="min-w-4 text-center text-sm font-semibold tabular-nums">{qty}</span>
                 </>
               )}
               <Button size="icon" className="h-11 w-11 shrink-0 rounded-full" onClick={onAdd}
