@@ -1,9 +1,9 @@
 import { useRestaurantTables } from "@/components/RestaurantTables";
 import { DeliveryQuoteStatus } from "@/components/DeliveryQuoteStatus";
 import { deliveryQuoteExpired } from "@/hooks/useDeliveryTariff";
-import { lazy, Suspense, useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient, onlineManager } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Loader2, Minus, Plus, Search, ShoppingBag, Utensils } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -22,6 +22,7 @@ import { searchKey } from "@/lib/searchKey";
 import { formatCFA } from "@/lib/format";
 import { useBusinessOrders, type Order } from "@/hooks/useOrders";
 import { openTableAccounts } from "@/lib/restaurantTableAccounts";
+import { savePosOrder, submitPosOrder, type QueuedPosOrder } from "@/lib/restaurantPosQueue";
 import type { GeoPosition } from "@/hooks/useGeolocation";
 
 const DeliveryLocationMap = lazy(() => import("@/components/DeliveryLocationMap"));
@@ -58,16 +59,18 @@ const rpc = supabase.rpc.bind(supabase) as unknown as (
   fn: string, args?: Record<string, unknown>,
 ) => Promise<{ data: unknown; error: { message: string } | null }>;
 
-export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePickup, previousOrder, embedded = false, onCreated }: {
+export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePickup, previousOrder, embedded = false, offlineOperatorId, onCreated }: {
   businessId: string;
   pickupConfigured: boolean;
   embedded?: boolean;
+  offlineOperatorId?: string;
   onCreated?: (order: { id: string; payNow: boolean }) => void;
   onConfigurePickup?: () => void;
   previousOrder?: Pick<Order, "id" | "order_number" | "customer_name" | "customer_phone" | "table_number">;
 }) => {
   const { t } = useTranslation();
   const qc = useQueryClient();
+  const online = useSyncExternalStore(onlineManager.subscribe, () => onlineManager.isOnline());
   const [aberto, setAberto] = useState(false);
   const visible = embedded || aberto;
   const [draftOpen, setDraftOpen] = useState(false);
@@ -84,7 +87,9 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
   const numeroMesa = Number(mesa);
   const waiting = mesa === "waiting";
   const pickedTable = tables.data?.find((entry) => entry.table_number === numeroMesa);
-  const { data: pedidos = [] } = useBusinessOrders(visible && !previousOrder && modo === "comer_no_local" && !!pickedTable?.occupied ? businessId : null);
+  const needsTableAccounts = modo === "comer_no_local" &&
+    (pickedTable?.occupied || (offlineOperatorId && tables.data?.some((entry) => entry.occupied)));
+  const { data: pedidos = [] } = useBusinessOrders(visible && !previousOrder && needsTableAccounts ? businessId : null);
   const contas = openTableAccounts(pedidos, numeroMesa);
   const mesaInvalida = modo === "comer_no_local"
     && (previousOrder ? !previousOrder.table_number : !waiting && !pickedTable);
@@ -105,6 +110,7 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
   const { data: menu = [], isPending, isError, refetch } = useQuery({
     queryKey: ["menu-para-manual", businessId],
     enabled: visible,
+    gcTime: offlineOperatorId ? 12 * 60 * 60 * 1000 : undefined,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("menu_items")
@@ -127,8 +133,11 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
     },
   });
   const disponiveis = useMemo(() => menu.filter((m) => m.is_orderable), [menu]);
+  const catalog = useMemo(() => disponiveis.map((item) => ({ item, searchName: searchKey(item.name) })), [disponiveis]);
   const termo = searchKey(pesquisa);
-  const resultados = disponiveis.filter((item) => searchKey(item.name).includes(termo) && (!category || item.category_id === category));
+  const resultados = useMemo(() => catalog
+    .filter(({ item, searchName }) => searchName.includes(termo) && (!category || item.category_id === category))
+    .map(({ item }) => item), [catalog, category, termo]);
   const totalPrevisto = useMemo(
     () => disponiveis.reduce((s, m) => s + m.price * ((quantidades[m.id] ?? 0) - (ofertas[m.id]?.qty ?? 0)), 0),
     [disponiveis, quantidades, ofertas],
@@ -147,6 +156,7 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
   };
 
   const criar = useMutation({
+    networkMode: offlineOperatorId ? "always" : "online",
     mutationFn: async (_payNow: boolean) => {
       if (contaIndisponivel) throw new Error(t("tableAccount.unavailable"));
       if (mesaInvalida) throw new Error(t("manualOrder.tableRequired"));
@@ -159,6 +169,31 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
         ].filter((item) => item.qty > 0);
       });
       if (itens.length === 0) throw new Error(t("manualOrder.pickAtLeastOne"));
+      if (offlineOperatorId && modo !== "entrega") {
+        const order: QueuedPosOrder = {
+          args: {
+            p_business_id: businessId,
+            p_operator_id: offlineOperatorId,
+            p_request_id: crypto.randomUUID(),
+            p_items: itens,
+            p_consumption_option: modo,
+            p_customer_name: nome || undefined,
+            p_customer_phone: telefone || undefined,
+            p_table_number: modo === "comer_no_local" && !waiting ? numeroMesa : undefined,
+            p_account_order_id: modo === "comer_no_local" ? previousOrder?.id || conta || undefined : undefined,
+          },
+          itemsLabel: disponiveis.filter((item) => quantidades[item.id])
+            .map((item) => `${quantidades[item.id]} × ${item.name}`).join(", "),
+          createdAt: Date.now(),
+        };
+        try {
+          savePosOrder(order);
+        } catch {
+          throw new Error(t("posQueue.storageError"));
+        }
+        return submitPosOrder(order);
+      }
+      if (offlineOperatorId && !online) throw new Error(t("posQueue.onlineRequired"));
       if (modo === "entrega" && deliveryQuoteExpired(precoEntrega)) {
         void pricing.refetch();
         throw new Error(t("deliveryTariff.checkPrice"));
@@ -179,19 +214,28 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
         p_customer_lng: modo === "entrega" ? destino?.lng ?? null : null,
       });
       if (error) throw new Error(error.message);
-      return data as string;
+      return { status: "sent" as const, orderId: data as string };
     },
-    onSuccess: (id, payNow) => {
+    onSuccess: (result, payNow) => {
       setDraftOpen(false);
-      onCreated?.({ id, payNow });
+      limpar();
+      setAberto(false);
+      if (result.status !== "sent") {
+        if (result.status === "pending") toast.info(t("posQueue.saved"));
+        else toast.error(t("posQueue.review"));
+        return;
+      }
+      onCreated?.({ id: result.orderId, payNow });
       void qc.invalidateQueries({ queryKey: ["delivery-price"] });
       void qc.invalidateQueries({ queryKey: ["business-orders", businessId] });
       void qc.invalidateQueries({ queryKey: ["restaurant-tables", businessId] });
       qc.invalidateQueries({ queryKey: ["orders"] });
       qc.invalidateQueries({ queryKey: ["business"] });
+      if (offlineOperatorId) {
+        void qc.invalidateQueries({ queryKey: ["restaurant-cashier-queue", businessId] });
+        void qc.invalidateQueries({ queryKey: ["menu-para-manual", businessId] });
+      }
       toast.success(t("manualOrder.created"));
-      limpar();
-      setAberto(false);
     },
     onError: (e: Error) => {
       void qc.invalidateQueries({ queryKey: ["restaurant-tables", businessId] });
@@ -202,9 +246,6 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
   const mudar = (id: string, delta: number) => {
     const qty = Math.max(0, (quantidades[id] ?? 0) + delta);
     setQuantidades({ ...quantidades, [id]: qty });
-    if (embedded && nArtigos === 0 && qty > 0 && window.matchMedia?.("(max-width: 1023px)").matches) {
-      setDraftOpen(true);
-    }
     if ((ofertas[id]?.qty ?? 0) > qty) {
       setOfertas((current) => {
         const next = { ...current };
@@ -228,7 +269,7 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
   const renderItem = (m: ItemMenu) => (
     <div key={m.id} className={embedded ? "flex h-full flex-col gap-3 rounded-xl border bg-card p-3 shadow-sm" : "space-y-1"}>
       {embedded && (m.photo_url
-        ? <img src={m.photo_url} alt="" loading="lazy" className="aspect-[4/3] w-full rounded-lg object-cover" />
+        ? <img src={m.photo_url} alt="" loading="lazy" decoding="async" className="aspect-[4/3] w-full rounded-lg object-cover" />
         : <div className="grid aspect-[4/3] place-items-center rounded-lg bg-muted"><Utensils aria-hidden className="h-7 w-7 text-muted-foreground" /></div>)}
       <div className={embedded ? "flex flex-wrap items-center gap-2" : "flex items-center gap-2"}>
         <div className={embedded ? "w-full min-w-0 font-medium" : "min-w-0 flex-1"}>
@@ -306,7 +347,7 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
               <label className="block space-y-1 text-sm">
                 <span>{t("manualOrder.tableNumber")}</span>
                 <select className="h-11 w-full rounded-lg border bg-background px-2" value={mesa}
-                  disabled={tables.isPending || tables.isError}
+                  disabled={tables.isPending || (tables.isError && !tables.data)}
                   onChange={(event) => { setMesa(event.target.value); setConta(""); }}>
                   <option value="">{t("restaurantTables.choose")}</option>
                   {tables.data?.map((entry) => <option key={entry.table_number} value={entry.table_number}>
@@ -395,14 +436,18 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
         </p>
 
         <div className="space-y-2">
+          {offlineOperatorId && !online && <p className="text-sm text-muted-foreground">
+            {t(modo === "entrega" ? "posQueue.onlineRequired" : "posQueue.offlineHint")}
+          </p>}
           <Button variant={embedded || modo === "entrega" ? "default" : "outline"}
-            className="w-full h-12" disabled={criar.isPending || nArtigos === 0 || entregaIncompleta || mesaInvalida || contaIndisponivel}
+            className="w-full h-12" disabled={criar.isPending || nArtigos === 0 || entregaIncompleta || mesaInvalida || contaIndisponivel || (!!offlineOperatorId && !online && modo === "entrega")}
             onClick={() => criar.mutate(false)}>
             {criar.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-            {modo === "entrega" ? t("manualOrder.createAndDispatch") : t("restaurantPos.placeOrder")}
+            {modo === "entrega" ? t("manualOrder.createAndDispatch")
+              : t(offlineOperatorId && !online ? "posQueue.save" : "restaurantPos.placeOrder")}
           </Button>
           {onCreated && modo !== "entrega" && <Button variant="outline" className="h-12 w-full"
-            disabled={criar.isPending || nArtigos === 0 || mesaInvalida || contaIndisponivel || (modo === "comer_no_local" && waiting)}
+            disabled={criar.isPending || nArtigos === 0 || mesaInvalida || contaIndisponivel || (modo === "comer_no_local" && waiting) || (!!offlineOperatorId && !online)}
             onClick={() => criar.mutate(true)}>{t("restaurantPos.placeAndPay")}</Button>}
         </div>
         <p className="text-xs text-muted-foreground">
@@ -432,7 +477,7 @@ export const ManualOrderDialog = ({ businessId, pickupConfigured, onConfigurePic
             </Button>
           ))}
         </div>}
-        {isPending ? <Loader2 className="h-5 w-5 animate-spin" /> : isError ? (
+        {isPending ? <Loader2 className="h-5 w-5 animate-spin" /> : isError && menu.length === 0 ? (
           <Button variant="outline" onClick={() => void refetch()}>{t("common.tryAgain")}</Button>
         ) : resultados.length === 0 ? (
           <p className="text-sm text-muted-foreground">

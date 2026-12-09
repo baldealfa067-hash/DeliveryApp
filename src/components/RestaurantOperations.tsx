@@ -328,11 +328,15 @@ export function RestaurantPurchases({ businessId }: { businessId: string }) {
   const [supplier, setSupplier] = useState("");
   const [method, setMethod] = useState<Method | "">("");
   const [productPickerOpen, setProductPickerOpen] = useState(false);
-  const [lines, setLines] = useState<{ product_id: string; quantity: string; line_total: string; category: string }[]>([]);
+  const [lines, setLines] = useState<{ product_id: string; quantity: string; purchase_weight_kg: string; line_total: string; category: string }[]>([]);
   const request = useRef<{ key: string; id: string }>();
   const save = useMutation({
     mutationFn: async () => {
-      const items = lines.map((line) => ({ product_id: line.product_id, quantity: Number(line.quantity), line_total: Number(line.line_total), category: line.category || null }));
+      const items = lines.map((line) => ({
+        product_id: line.product_id, quantity: Number(line.quantity), line_total: Number(line.line_total),
+        category: line.category || null,
+        ...(line.purchase_weight_kg ? { purchase_weight_kg: Number(line.purchase_weight_kg) } : {}),
+      }));
       const key = JSON.stringify([supplier, date, method, items]);
       if (request.current?.key !== key) request.current = { key, id: crypto.randomUUID() };
       const { error } = await supabase.rpc("record_restaurant_purchase", {
@@ -344,14 +348,14 @@ export function RestaurantPurchases({ businessId }: { businessId: string }) {
     onSuccess: () => {
       request.current = undefined;
       setLines([]);
-      for (const key of ["restaurant-purchases", "restaurant-products", "restaurant-inventory", "menu-para-manual", "business", "restaurant-monthly-spending"]) {
+      for (const key of ["restaurant-purchases", "restaurant-products", "restaurant-inventory", "menu-para-manual", "business", "restaurant-monthly-spending", "restaurant-recipe"]) {
         void qc.invalidateQueries({ queryKey: [key, businessId] });
       }
       toast.success(t("restaurantOps.saved"));
     },
     onError: (e) => toast.error(e.message),
   });
-  const updateLine = (id: string, field: "quantity" | "line_total", value: string) =>
+  const updateLine = (id: string, field: "quantity" | "line_total" | "purchase_weight_kg", value: string) =>
     setLines((current) => current.map((line) => line.product_id === id ? { ...line, [field]: value } : line));
   const catalog = products.data ?? [];
   const available = catalog.filter((item) => !lines.some((line) => line.product_id === item.id));
@@ -391,7 +395,7 @@ export function RestaurantPurchases({ businessId }: { businessId: string }) {
                 <CommandItem key={product.id} value={product.id} keywords={[product.name, product.unit]}
                   onSelect={() => {
                     setLines((current) => current.some((line) => line.product_id === product.id) ? current : [...current, {
-                      product_id: product.id, quantity: "1", line_total: "", category: product.spending_category ?? "",
+                      product_id: product.id, quantity: product.purchase_by_weight ? "" : "1", purchase_weight_kg: "", line_total: "", category: product.spending_category ?? "",
                     }]);
                     setProductPickerOpen(false);
                   }}>
@@ -407,8 +411,15 @@ export function RestaurantPurchases({ businessId }: { businessId: string }) {
         const product = catalog.find((item) => item.id === line.product_id);
         return <div key={line.product_id} className="grid items-end gap-2 border-t pt-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <span className="text-sm font-medium">{product?.name} · {product?.unit}</span>
-          <label className="text-xs">{t("restaurantOps.quantity")}<Input type="number" required min=".001" max="999999" step=".001" value={line.quantity}
-            onChange={(e) => updateLine(line.product_id, "quantity", e.target.value)} /></label>
+          {product?.purchase_by_weight && <label className="text-xs">{t("restaurantStock.purchasedWeight")}
+            <Input type="number" required min=".001" max="999999" step=".001" value={line.purchase_weight_kg}
+              onChange={(e) => updateLine(line.product_id, "purchase_weight_kg", e.target.value)} />
+          </label>}
+          <label className="text-xs">{t(product?.purchase_by_weight ? "restaurantStock.receivedUnits" : "restaurantOps.quantity")}
+            <Input type="number" required min={product?.purchase_by_weight ? "1" : ".001"} max="999999"
+              step={product?.purchase_by_weight ? "1" : ".001"} value={line.quantity}
+              onChange={(e) => updateLine(line.product_id, "quantity", e.target.value)} />
+          </label>
           <label className="text-xs">{t("restaurantOps.purchaseTotal")}
             <Input type="number" required min="0" max="99999999" step="1" value={line.line_total}
               onChange={(e) => updateLine(line.product_id, "line_total", e.target.value)} />
@@ -433,7 +444,9 @@ export function RestaurantPurchases({ businessId }: { businessId: string }) {
           {Array.isArray(purchase.lines) && <ul className="mt-2 space-y-1">
             {purchase.lines.map((line, index) => {
               if (!line || typeof line !== "object" || Array.isArray(line)) return null;
-              return <li key={index}>{String(line.name)} · {String(line.quantity)} {String(line.unit)} · {formatCFA(Number(line.subtotal))}</li>;
+              return <li key={index}>{String(line.name)} · {typeof line.purchase_weight_kg === "number"
+                ? t("restaurantStock.purchaseEntry", { weight: line.purchase_weight_kg, quantity: line.quantity })
+                : `${String(line.quantity)} ${String(line.unit)}`} · {formatCFA(Number(line.subtotal))}</li>;
             })}
           </ul>}
         </details>
@@ -557,7 +570,8 @@ export function RestaurantInventory({ businessId }: { businessId: string }) {
   const qc = useQueryClient();
   const catalog = useCatalog(businessId);
   const [search, setSearch] = useState("");
-  const [selected, setSelected] = useState<string | null>(null);
+  const [movement, setMovement] = useState<{ productId: string; outflow: boolean } | null>(null);
+  const movementRequest = useRef<{ key: string; id: string }>();
   const [delta, setDelta] = useState("");
   const [reason, setReason] = useState("");
   const menu = useQuery({
@@ -570,19 +584,37 @@ export function RestaurantInventory({ businessId }: { businessId: string }) {
   });
   const update = useMutation({
     mutationFn: async ({ id, track }: { id: string; track?: boolean }) => {
-      const response = track === undefined
-        ? await supabase.rpc("adjust_restaurant_inventory", { p_product_id: id, p_delta: Number(delta), p_reason: reason.trim() })
-        : await supabase.from("restaurant_products").update({ track_inventory: track }).eq("business_id", businessId).eq("id", id).select("id").single();
-      if (response.error) throw response.error;
+      if (track !== undefined) {
+        const { error } = await supabase.from("restaurant_products").update({ track_inventory: track })
+          .eq("business_id", businessId).eq("id", id).select("id").single();
+        if (error) throw error;
+        return;
+      }
+      const change = movement?.outflow ? -Number(delta) : Number(delta);
+      const note = reason.trim();
+      const key = JSON.stringify([id, change, note]);
+      if (movementRequest.current?.key !== key) movementRequest.current = { key, id: crypto.randomUUID() };
+      const { error } = await supabase.rpc("adjust_restaurant_inventory", {
+        p_product_id: id, p_delta: change, p_reason: note, p_movement_id: movementRequest.current.id,
+      });
+      if (error) throw error;
     },
-    onSuccess: () => {
-      setSelected(null); setDelta(""); setReason("");
+    onSuccess: (_, variables) => {
+      movementRequest.current = undefined;
+      setMovement(null); setDelta(""); setReason("");
+      if (variables.track === undefined) toast.success(t("restaurantOps.saved"));
       for (const key of ["restaurant-products", "restaurant-inventory", "menu-para-manual", "business"]) {
         void qc.invalidateQueries({ queryKey: [key, businessId] });
       }
     },
     onError: (e) => toast.error(e.message),
   });
+  function openMovement(productId: string, outflow: boolean) {
+    setMovement({ productId, outflow });
+    setDelta("");
+    setReason(outflow ? t("restaurantStock.defaultOutflowReason") : "");
+  }
+
   const linked = new Map(menu.data?.map((item) => [item.id, item]));
   return <section className="space-y-4">
     <h2 className="text-2xl font-semibold">{t("restaurantOps.inventory")}</h2>
@@ -594,25 +626,42 @@ export function RestaurantInventory({ businessId }: { businessId: string }) {
       const menuItem = item.menu_item_id ? linked.get(item.menu_item_id) : undefined;
       const shared = !!menuItem?.track_stock;
       const tracked = shared || item.track_inventory;
+      const countUnits = shared || item.purchase_by_weight;
+      const active = movement?.productId === item.id ? movement : null;
+      const amount = Number(delta);
+      const valid = Number.isFinite(amount) && amount !== 0 && Math.abs(amount) <= 999999
+        && (!countUnits || Number.isInteger(amount))
+        && (!active?.outflow || (amount > 0 && amount <= item.inventory_qty));
       return <article className="space-y-2 rounded-lg border bg-card p-3" key={item.id}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div><p className="font-medium">{item.name}</p>
             <p className="text-sm text-muted-foreground">{tracked ? `${shared ? menuItem?.stock_qty ?? 0 : item.inventory_qty} ${item.unit}` : t("restaurantOps.untracked")}</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            {!shared && <Button size="sm" variant="outline" disabled={update.isPending} onClick={() => update.mutate({ id: item.id, track: !item.track_inventory })}>
+            {!shared && !item.purchase_by_weight && <Button size="sm" variant="outline" disabled={update.isPending} onClick={() => update.mutate({ id: item.id, track: !item.track_inventory })}>
               {t(tracked ? "restaurantOps.stopTracking" : "restaurantOps.track")}
             </Button>}
-            {tracked && <Button size="sm" variant="outline" onClick={() => { setSelected(item.id); setDelta(""); setReason(""); }}>{t("restaurantOps.adjust")}</Button>}
+            {!shared && item.track_inventory && <Button size="sm" disabled={update.isPending || item.inventory_qty <= 0}
+              onClick={() => openMovement(item.id, true)}>{t("restaurantStock.recordOutflow")}</Button>}
+            {tracked && <Button size="sm" variant="outline" disabled={update.isPending}
+              onClick={() => openMovement(item.id, false)}>{t("restaurantOps.adjust")}</Button>}
           </div>
         </div>
-        {selected === item.id && <form className="grid items-end gap-2 sm:grid-cols-[1fr_2fr_auto]" onSubmit={(e) => {
+        {active && <form className="grid items-end gap-2 sm:grid-cols-[1fr_2fr_auto]" onSubmit={(e) => {
           e.preventDefault();
-          if (!update.isPending && Number(delta) && reason.trim()) update.mutate({ id: item.id });
+          if (!update.isPending && valid && reason.trim()) update.mutate({ id: item.id });
         }}>
-          <label className="text-sm">{t("restaurantOps.inventoryDelta")}<Input required type="number" step={shared ? "1" : ".001"} value={delta} onChange={(e) => setDelta(e.target.value)} /></label>
-          <label className="text-sm">{t("restaurantOps.description")}<Input required maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} /></label>
-          <Button disabled={update.isPending || !Number(delta) || !reason.trim()}>{t("common.confirm")}</Button>
+          <label className="text-sm">
+            {active.outflow ? t("restaurantStock.outflowQuantity", { unit: item.unit }) : t("restaurantOps.inventoryDelta")}
+            <Input required type="number" disabled={update.isPending} step={countUnits ? "1" : ".001"}
+              min={active.outflow ? (countUnits ? 1 : 0.001) : -999999}
+              max={active.outflow ? Math.min(item.inventory_qty, 999999) : 999999}
+              value={delta} onChange={(e) => setDelta(e.target.value)} />
+          </label>
+          <label className="text-sm">{t("restaurantOps.description")}
+            <Input required maxLength={300} value={reason} disabled={update.isPending} onChange={(e) => setReason(e.target.value)} />
+          </label>
+          <Button disabled={update.isPending || !valid || !reason.trim()}>{t("common.confirm")}</Button>
         </form>}
       </article>;
     })}
@@ -655,6 +704,17 @@ export function RestaurantFinance({ businessId }: { businessId: string }) {
       });
       if (error) throw error;
       return data as FinancePeriod;
+    },
+  });
+  const productSales = useQuery({
+    queryKey: ["restaurant-product-sales", businessId, from, to],
+    enabled: valid,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("get_restaurant_product_sales", {
+        p_business_id: businessId, p_from: from, p_to: to,
+      });
+      if (error) throw error;
+      return data;
     },
   });
   const data = report.data;
@@ -700,6 +760,7 @@ export function RestaurantFinance({ businessId }: { businessId: string }) {
         {data.result === null ? <p className="text-sm text-muted-foreground">{t("restaurantOps.costsPending")}</p>
           : <strong className="text-xl">{formatCFA(data.result)}</strong>}
       </div>
+      {data.items.length > 0 && <h3 className="font-semibold">{t("restaurantRecipes.salesMargins")}</h3>}
       {data.items.length > 0 && <ul className="divide-y rounded-lg border bg-card px-4">
         {data.items.map((item, index) => <li key={`${item.menu_item}-${index}`} className="flex flex-wrap justify-between gap-2 py-2 text-sm">
           <span>{item.name}</span>
@@ -708,5 +769,15 @@ export function RestaurantFinance({ businessId }: { businessId: string }) {
         </li>)}
       </ul>}
     </>}
+    {valid && <section className="space-y-2">
+      <h3 className="font-semibold">{t("restaurantRecipes.bestSellers")}</h3>
+      <QueryStatus pending={productSales.isPending} failed={productSales.isError} empty={productSales.data?.length === 0} />
+      {!!productSales.data?.length && <ol className="divide-y rounded-lg border bg-card px-4">
+        {productSales.data.map((item) => <li key={item.product_key} className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-2 text-sm">
+          <span className="font-medium">{item.name}</span>
+          <span>{t("restaurantRecipes.unitsSold", { quantity: item.sold_units })} · {formatCFA(Math.round(item.revenue))}</span>
+        </li>)}
+      </ol>}
+    </section>}
   </section>;
 }

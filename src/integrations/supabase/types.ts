@@ -1072,7 +1072,7 @@ export type Database = {
         ]
       }
       restaurant_customer_credit: {
-        Row: { id: string; business_id: string; customer_name: string; customer_phone: string; due_on: string | null; total: number; paid_amount: number; recorded_at: string; recorded_by: string }
+        Row: { id: string; business_id: string; customer_name: string; customer_phone: string | null; due_on: string | null; total: number; paid_amount: number; recorded_at: string; recorded_by: string; is_historical: boolean; historical_on: string | null; historical_note: string | null; historical_items: Json }
         Insert: never
         Update: never
         Relationships: []
@@ -1187,6 +1187,7 @@ export type Database = {
           kind: string
           spending_category: string | null
           track_inventory: boolean
+          purchase_by_weight: boolean
           inventory_qty: number
           menu_item_id: string | null
         }
@@ -1198,9 +1199,10 @@ export type Database = {
           kind: string
           spending_category?: string | null
           track_inventory?: boolean
+          purchase_by_weight?: boolean
           menu_item_id?: string | null
         }
-        Update: { spending_category?: string | null; name?: string; unit?: string; kind?: string; track_inventory?: boolean; menu_item_id?: string | null }
+        Update: { spending_category?: string | null; name?: string; unit?: string; kind?: string; track_inventory?: boolean; purchase_by_weight?: boolean; menu_item_id?: string | null }
         Relationships: []
       }
       restaurant_order_sound_settings: {
@@ -2438,6 +2440,20 @@ export type Database = {
         }
         Returns: string
       }
+      submit_restaurant_pos_order: {
+        Args: {
+          p_business_id: string
+          p_operator_id: string
+          p_request_id: string
+          p_items: Json
+          p_consumption_option: string
+          p_customer_name?: string
+          p_customer_phone?: string
+          p_table_number?: number
+          p_account_order_id?: string
+        }
+        Returns: string
+      }
       create_notification: {
         Args: {
           p_message: string
@@ -2923,6 +2939,13 @@ export type Database = {
         Args: { p_at?: string; p_business_id: string }
         Returns: boolean
       }
+      record_restaurant_historical_credit: {
+        Args: {
+          p_id: string; p_business_id: string; p_name: string; p_items: Json; p_paid_before?: number
+          p_phone?: string; p_historical_on?: string; p_due?: string; p_note?: string
+        }
+        Returns: undefined
+      }
       record_restaurant_customer_credit: {
         Args: { p_id: string; p_business_id: string; p_order_ids: string[]; p_total: number; p_name: string; p_phone: string; p_due?: string }
         Returns: undefined
@@ -2948,7 +2971,7 @@ export type Database = {
         Returns: undefined
       }
       adjust_restaurant_inventory: {
-        Args: { p_product_id: string; p_delta: number; p_reason: string }
+        Args: { p_product_id: string; p_delta: number; p_reason: string; p_movement_id?: string }
         Returns: undefined
       }
       get_restaurant_monthly_outflows: { Args: { p_business_id: string; p_month: string }; Returns: { kind: string; category: string | null; amount: number }[] }
@@ -3036,6 +3059,18 @@ export type Database = {
       set_restaurant_preparation_item_ready: {
         Args: { p_business_id: string; p_station: "kitchen" | "bar"; p_order_id: string; p_line_key: string; p_ready: boolean }
         Returns: undefined
+      }
+      get_restaurant_recipe: {
+        Args: { p_business_id: string; p_menu_item_id: string }
+        Returns: { product_id: string; quantity: number; unit: string; unit_cost: number | null }[]
+      }
+      save_restaurant_recipe: {
+        Args: { p_business_id: string; p_menu_item_id: string; p_lines: Json }
+        Returns: undefined
+      }
+      get_restaurant_product_sales: {
+        Args: { p_business_id: string; p_from: string | null; p_to: string }
+        Returns: { product_key: string; name: string; sold_units: number; revenue: number }[]
       }
       get_restaurant_tables: { Args: { p_business_id: string }; Returns: { table_number: number; occupied: boolean }[] }
       is_business_owner: { Args: { p_business_id: string }; Returns: boolean }

@@ -17,7 +17,7 @@ import { searchKey } from "@/lib/searchKey";
 type Product = Database["public"]["Tables"]["restaurant_products"]["Row"];
 const units = ["un", "kg", "g", "L", "mL", "garrafa", "caixa", "pacote", "saco"] as const;
 const kinds = ["resale", "ingredient", "consumable"] as const;
-const emptyProduct: Omit<Product, "id" | "business_id" | "track_inventory" | "inventory_qty"> = { name: "", unit: "un", kind: "resale", menu_item_id: null, spending_category: null };
+const emptyProduct: Omit<Product, "id" | "business_id" | "track_inventory" | "inventory_qty"> = { name: "", unit: "un", kind: "resale", menu_item_id: null, spending_category: null, purchase_by_weight: false };
 
 export function RestaurantProducts({ businessId }: { businessId: string }) {
   const { t } = useTranslation();
@@ -60,8 +60,9 @@ function RestaurantProductCatalog({ businessId }: { businessId: string }) {
     },
   });
   const save = useMutation({
-    mutationFn: async ({ id, name, unit, kind, menu_item_id, spending_category }: NonNullable<typeof editing>) => {
-      const fields = { name: name.trim(), unit: unit.trim(), kind, menu_item_id, spending_category };
+    mutationFn: async ({ id, name, unit, kind, menu_item_id, spending_category, purchase_by_weight }: NonNullable<typeof editing>) => {
+      const fields = { name: name.trim(), unit: unit.trim(), kind, menu_item_id, spending_category,
+        purchase_by_weight, ...(purchase_by_weight ? { track_inventory: true } : {}) };
       const { error } = id
         ? await supabase.from("restaurant_products").update(fields).eq("business_id", businessId).eq("id", id).select("id").single()
         : await supabase.from("restaurant_products").insert({ ...fields, business_id: businessId });
@@ -70,6 +71,7 @@ function RestaurantProductCatalog({ businessId }: { businessId: string }) {
     onSuccess: () => {
       setEditing(null);
       void qc.invalidateQueries({ queryKey: productsKey });
+      void qc.invalidateQueries({ queryKey: ["restaurant-recipe", businessId] });
       toast.success(t("restaurantProducts.saved"));
     },
     onError: (error) => toast.error("code" in error && error.code === "23505" ? t("restaurantProducts.alreadyLinked") : error.message),
@@ -77,6 +79,8 @@ function RestaurantProductCatalog({ businessId }: { businessId: string }) {
   const rows = products.data ?? [];
   const menuNames = new Map(menu.data?.map((item) => [item.id, item.name]));
   const unavailableLinks = new Set(rows.filter((item) => item.id !== editing?.id).map((item) => item.menu_item_id));
+  const existing = rows.find((item) => item.id === editing?.id);
+  const needsNewProduct = !!existing?.inventory_qty && (existing.unit !== "un" || !Number.isInteger(existing.inventory_qty));
   const matched = rows.filter((item) => searchKey(item.name).includes(searchKey(search)));
 
   return (
@@ -100,7 +104,7 @@ function RestaurantProductCatalog({ businessId }: { businessId: string }) {
           menuName={item.menu_item_id ? menuNames.get(item.menu_item_id) : undefined} onEdit={() => { setCustomUnit(false); setEditing(item); }} />)}
       </ul>}
       <Dialog open={!!editing} onOpenChange={(open) => { if (!open && !save.isPending) setEditing(null); }}>
-        <DialogContent>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
           {editing && <>
             <DialogHeader>
               <DialogTitle>{t(editing.id ? "restaurantProducts.edit" : "restaurantProducts.add")}</DialogTitle>
@@ -119,7 +123,7 @@ function RestaurantProductCatalog({ businessId }: { businessId: string }) {
                   <label className="block space-y-1 text-sm">
                     <span>{t("restaurantProducts.unit")}</span>
                     <select className="h-10 w-full rounded-md border bg-background px-2"
-                      value={customUnit ? "" : editing.unit} onChange={(event) => {
+                      disabled={editing.purchase_by_weight} value={customUnit ? "" : editing.unit} onChange={(event) => {
                         const unit = event.target.value;
                         setCustomUnit(unit === "");
                         setEditing({ ...editing, unit });
@@ -139,7 +143,7 @@ function RestaurantProductCatalog({ businessId }: { businessId: string }) {
                 <label className="block space-y-1 text-sm">
                   <span>{t("restaurantProducts.kind")}</span>
                   <select className="h-10 w-full rounded-md border bg-background px-2" value={editing.kind}
-                    onChange={(event) => setEditing({ ...editing, kind: event.target.value })}>
+                    onChange={(event) => setEditing({ ...editing, kind: event.target.value, purchase_by_weight: editing.purchase_by_weight && event.target.value === "ingredient" })}>
                     {kinds.map((kind) => <option key={kind} value={kind}>{t(`restaurantProducts.${kind}`)}</option>)}
                   </select>
                 </label>
@@ -149,13 +153,27 @@ function RestaurantProductCatalog({ businessId }: { businessId: string }) {
               <label className="block space-y-1 text-sm">
                 <span>{t("restaurantProducts.linkMenu")}</span>
                 <select className="h-10 w-full rounded-md border bg-background px-2" value={editing.menu_item_id ?? ""}
-                  disabled={products.isPending || products.isError || menu.isPending || menu.isError}
+                  disabled={editing.purchase_by_weight || products.isPending || products.isError || menu.isPending || menu.isError}
                   onChange={(event) => setEditing({ ...editing, menu_item_id: event.target.value || null })}>
                   <option value="">{t("restaurantProducts.noMenuLink")}</option>
                   {menu.data?.map((item) => <option key={item.id} value={item.id} disabled={unavailableLinks.has(item.id)}>{item.name}</option>)}
                 </select>
               </label>
               {menu.isError && <p className="text-sm text-muted-foreground">{t("restaurantProducts.menuLoadFailed")}</p>}
+              {editing.kind === "ingredient" && !editing.menu_item_id && <div className="space-y-1">
+                <label className="flex items-center gap-2 text-sm font-medium">
+                  <input type="checkbox" checked={editing.purchase_by_weight} disabled={needsNewProduct}
+                    onChange={(event) => {
+                      const checked = event.target.checked;
+                      if (checked) setCustomUnit(false);
+                      setEditing({ ...editing, purchase_by_weight: checked, unit: checked ? "un" : editing.unit });
+                    }} />
+                  {t("restaurantStock.buyByWeight")}
+                </label>
+                <p className="text-xs text-muted-foreground">
+                  {t(needsNewProduct ? "restaurantStock.existingBalance" : "restaurantStock.weightHint")}
+                </p>
+              </div>}
               <div className="flex flex-wrap justify-between gap-2">
                 <Button asChild variant="outline"><Link to="/painel-loja/menu">{t("restaurantPos.manageMenu")}</Link></Button>
                 <Button disabled={save.isPending || !editing.name.trim() || !editing.unit.trim()}>{t("common.save")}</Button>
@@ -174,6 +192,7 @@ function ProductRow({ item, menuName, onEdit }: { item: Product; menuName?: stri
     <div className="min-w-0">
       <p className="break-words font-medium">{item.name}</p>
       <p className="text-sm text-muted-foreground">{t(`restaurantProducts.${item.kind}`)} · {item.unit} · {t(`restaurantOps.${item.spending_category ?? "uncategorized"}`)} · {menuName ?? (item.menu_item_id ? t("restaurantProducts.linkMenu") : t("restaurantProducts.noMenuLink"))}</p>
+      {item.purchase_by_weight && <p className="text-xs text-muted-foreground">{t("restaurantStock.buyByWeight")}</p>}
     </div>
     <Button variant="outline" size="sm" onClick={onEdit}>{t("restaurantProducts.edit")}</Button>
   </li>;

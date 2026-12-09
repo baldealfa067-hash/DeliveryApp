@@ -4,6 +4,7 @@ import { RestaurantPayroll } from "@/components/RestaurantPayroll";
 import { RestaurantOrderAlerts } from "@/components/RestaurantOrderAlerts";
 import { RestaurantCredit } from "@/components/RestaurantCredit";
 import { RestaurantExpenses, RestaurantFinance, RestaurantInventory, RestaurantPurchases, RestaurantSuppliers } from "@/components/RestaurantOperations";
+import { RestaurantRecipes } from "@/components/RestaurantRecipes";
 import { RestaurantPreparationBoard, RestaurantPreparationSettings } from "@/components/RestaurantPreparation";
 import { RestaurantProducts } from "@/components/RestaurantProducts";
 import { RestaurantTables } from "@/components/RestaurantTables";
@@ -36,9 +37,10 @@ import {
   ShieldCheck,
   ShieldAlert,
   ShieldX,
+  DollarSign,
+  BookOpen,
   ChefHat,
   Wine,
-  DollarSign,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -63,6 +65,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import BusinessCurrentAccount from "@/components/BusinessCurrentAccount";
+import { RestaurantPosQueue } from "@/components/RestaurantPosQueue";
 import { ManualOrderDialog } from "@/components/ManualOrderDialog";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import { BusinessCashSettlements } from "@/components/BusinessCashSettlements";
@@ -109,6 +112,7 @@ const BusinessDashboard = () => {
     ] },
     { label: "business", tabs: [
       ["produtos", Package, "restaurantProducts.title", owner],
+      ["receitas", BookOpen, "restaurantRecipes.title", owner],
       ["compras", ShoppingCart, "restaurantOps.purchases", owner],
       ["fornecedores", Users, "restaurantOps.suppliers", owner],
       ["stock", Package, "restaurantOps.inventory", owner],
@@ -300,7 +304,7 @@ const BusinessDashboard = () => {
   const salesMenu = profile && (
     <>
       <h2 className="text-2xl font-semibold">{t("restaurantPos.menu")}</h2>
-      <ManualOrderDialog embedded
+      <ManualOrderDialog embedded offlineOperatorId={user?.id}
         onCreated={(order) => { setNewOrder(order); setSelectedTab("pedidos"); }}
         businessId={profile.id}
         onConfigurePickup={owner ? () => navigate("/painel-loja/editar#ponto-de-recolha") : undefined}
@@ -343,6 +347,8 @@ const BusinessDashboard = () => {
               </p>}
               {ordersAccess && <RestaurantOrderAlerts key={profile.id} businessId={profile.id}
                 onView={() => setSelectedTab("pedidos")} />}
+              {ordersAccess && user && <RestaurantPosQueue key={`${profile.id}:${user.id}`}
+                businessId={profile.id} operatorId={user.id} />}
               <TabsList className="grid h-auto w-full gap-2 bg-transparent p-0">
                 {sections.map(({ label, tabs }) => {
                   const visible = tabs.filter((entry) => entry[3]);
@@ -633,7 +639,7 @@ const BusinessDashboard = () => {
             </TabsContent>}
 
             {ordersAccess && user && <TabsContent value="credito" className="mt-0 min-w-0">
-              <RestaurantCredit businessId={profile.id} userId={user.id} />
+              <RestaurantCredit businessId={profile.id} userId={user.id} canRecordHistorical={owner} />
             </TabsContent>}
             {owner && <TabsContent value="compras" className="mt-0 min-w-0"><RestaurantPurchases businessId={profile.id} /></TabsContent>}
             {owner && <TabsContent value="fornecedores" className="mt-0 min-w-0"><RestaurantSuppliers businessId={profile.id} /></TabsContent>}
@@ -642,6 +648,9 @@ const BusinessDashboard = () => {
             {owner && <TabsContent value="despesas" className="mt-0 min-w-0"><RestaurantExpenses businessId={profile.id} /></TabsContent>}
             {owner && <TabsContent value="produtos" className="mt-0 min-w-0">
               <RestaurantProducts key={profile.id} businessId={profile.id} />
+            </TabsContent>}
+            {owner && <TabsContent value="receitas" className="mt-0 min-w-0">
+              <RestaurantRecipes key={profile.id} businessId={profile.id} onProducts={() => setSelectedTab("produtos")} />
             </TabsContent>}
             {owner && <TabsContent value="mesas" className="mt-0 min-w-0">
               <RestaurantTables businessId={profile.id} />

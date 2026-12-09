@@ -1,13 +1,18 @@
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import { Download, Plus, Trash2 } from "lucide-react";
+import { todayInBissau } from "@/hooks/useRestaurantBusinessDay";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { formatCFA } from "@/lib/format";
 import { searchKey } from "@/lib/searchKey";
+import { downloadReceiptPdf } from "@/lib/restaurantPrint";
+import { useRestaurantPrint } from "@/components/RestaurantPrintContext";
+import type { Database, Json } from "@/integrations/supabase/types";
 
 export function RestaurantCreditAction({ businessId, orderIds, total, initialName, initialPhone, disabled, onRecorded }: {
   businessId: string; orderIds: string[]; total: number; initialName?: string | null; initialPhone?: string | null; disabled?: boolean; onRecorded?: () => void;
@@ -82,7 +87,237 @@ export function RestaurantCreditAction({ businessId, orderIds, total, initialNam
   </Dialog>;
 }
 
-export function RestaurantCredit({ businessId, userId }: { businessId: string; userId: string }) {
+const emptyHistoricalCredit = { name: "", paidBefore: "", phone: "", originalDate: "", due: "", note: "" };
+const maxCreditAmount = 9_999_999_999_999;
+const maxItemQuantity = 999_999;
+const firstCreditItem = { id: "first", name: "", quantity: "1", unitPrice: "" };
+type CreditItemDraft = typeof firstCreditItem;
+type CreditEntry = Database["public"]["Tables"]["restaurant_customer_credit"]["Row"];
+
+function HistoricalCreditAction({ businessId, onRecorded }: { businessId: string; onRecorded: () => void }) {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState(emptyHistoricalCredit);
+  const [items, setItems] = useState([firstCreditItem]);
+  const request = useRef<{ key: string; id: string }>();
+  const menuListId = useId();
+  const menu = useQuery({
+    queryKey: ["restaurant-product-menu", businessId],
+    enabled: open,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("menu_items").select("id,name")
+        .eq("business_id", businessId).order("name");
+      if (error) throw error;
+      return data;
+    },
+  });
+  const lines = items.map((item) => ({
+    name: item.name.trim(), quantity: Number(item.quantity), unit_price: Number(item.unitPrice),
+  }));
+  const itemValuesValid = lines.every((line, index) => !!line.name && Number.isInteger(line.quantity)
+    && line.quantity >= 1 && line.quantity <= maxItemQuantity && items[index].unitPrice !== ""
+    && Number.isSafeInteger(line.unit_price) && line.unit_price >= 0 && line.unit_price <= maxCreditAmount);
+  const total = lines.reduce((sum, line) => sum + line.quantity * line.unit_price, 0);
+  const paidBefore = Number(form.paidBefore);
+  const balance = total - paidBefore;
+  const today = todayInBissau();
+  const phone = form.phone.trim();
+  const validAmounts = Number.isSafeInteger(total) && total <= maxCreditAmount
+    && Number.isSafeInteger(paidBefore) && paidBefore >= 0 && balance > 0;
+  const valid = !!form.name.trim() && itemValuesValid && validAmounts
+    && (!phone || /^[+]?[0-9]{7,15}$/.test(phone.replace(/[\s()-]/g, ""))) && (!form.originalDate || form.originalDate <= today);
+
+  function update(field: keyof typeof emptyHistoricalCredit, value: string) {
+    setForm((current) => ({ ...current, [field]: value }));
+  }
+
+  function updateItem(id: string, field: "name" | "quantity" | "unitPrice", value: string) {
+    setItems((current) => current.map((item) => item.id === id ? { ...item, [field]: value } : item));
+  }
+
+  const save = useMutation({
+    mutationFn: async () => {
+      const args = {
+        p_business_id: businessId, p_name: form.name.trim(), p_items: lines, p_paid_before: paidBefore,
+        ...(phone ? { p_phone: phone.replace(/[\s()-]/g, "") } : {}),
+        ...(form.originalDate ? { p_historical_on: form.originalDate } : {}),
+        ...(form.due ? { p_due: form.due } : {}),
+        ...(form.note.trim() ? { p_note: form.note.trim() } : {}),
+      };
+      const key = JSON.stringify(args);
+      if (request.current?.key !== key) request.current = { key, id: crypto.randomUUID() };
+      const { error } = await supabase.rpc("record_restaurant_historical_credit", { p_id: request.current.id, ...args });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      request.current = undefined;
+      setForm(emptyHistoricalCredit);
+      setItems([firstCreditItem]);
+      setOpen(false);
+      onRecorded();
+      for (const key of ["restaurant-customer-credit", "restaurant-operations-finance"]) {
+        void qc.invalidateQueries({ queryKey: [key, businessId] });
+      }
+      toast.success(t("restaurantCreditHistory.saved"));
+    },
+    onError: (error) => toast.error(error.message),
+  });
+
+  return <Dialog open={open} onOpenChange={(value) => { if (!save.isPending) setOpen(value); }}>
+    <DialogTrigger asChild><Button type="button" className="gap-2">
+      <Plus aria-hidden className="h-4 w-4" />{t("restaurantCreditHistory.record")}
+    </Button></DialogTrigger>
+    <DialogContent className="max-h-[90dvh] overflow-y-auto">
+      <DialogHeader>
+        <DialogTitle>{t("restaurantCreditHistory.record")}</DialogTitle>
+        <DialogDescription>{t("restaurantCreditHistory.hint")}</DialogDescription>
+      </DialogHeader>
+      <form onSubmit={(event) => {
+        event.preventDefault();
+        if (valid && !save.isPending) save.mutate();
+      }}>
+        <fieldset disabled={save.isPending} className="grid gap-3">
+          <label className="block space-y-1 text-sm">{t("restaurantOps.customer")}
+            <Input required maxLength={120} value={form.name} onChange={(event) => update("name", event.target.value)} />
+          </label>
+          <section className="space-y-2 border-t pt-3">
+            <h3 className="font-semibold">{t("restaurantCreditHistory.items")}</h3>
+            <datalist id={menuListId}>{menu.data?.map((product) => <option key={product.id} value={product.name} />)}</datalist>
+            {items.map((item, index) => <CreditItemFields key={item.id} item={item} menuListId={menuListId}
+              index={index} update={updateItem}
+              onRemove={items.length > 1 ? () => setItems((current) => current.filter((entry) => entry.id !== item.id)) : undefined} />)}
+            <Button type="button" variant="outline" disabled={items.length >= 100} className="gap-2"
+              onClick={() => setItems((current) => [...current, { ...firstCreditItem, id: crypto.randomUUID() }])}>
+              <Plus aria-hidden className="h-4 w-4" />{t("restaurantCreditHistory.addItem")}
+            </Button>
+          </section>
+          <label className="block space-y-1 text-sm">{t("restaurantCreditHistory.paidBefore")}
+            <Input type="number" min="0" max={total > 0 ? Math.min(total - 1, maxCreditAmount) : 0} step="1"
+              value={form.paidBefore} onChange={(event) => update("paidBefore", event.target.value)} />
+          </label>
+          <dl className="space-y-1 rounded-lg bg-muted p-3 text-sm">
+            <div className="flex justify-between gap-2"><dt>{t("restaurantCreditHistory.itemsTotal")}</dt>
+              <dd>{Number.isSafeInteger(total) && total <= maxCreditAmount ? formatCFA(total) : "—"}</dd></div>
+            <div className="flex justify-between gap-2"><dt>{t("restaurantCreditHistory.outstandingAmount")}</dt>
+              <dd className="font-semibold">{itemValuesValid && validAmounts ? formatCFA(balance) : "—"}</dd></div>
+          </dl>
+          <label className="block space-y-1 text-sm">{t("restaurantCreditHistory.phone")}
+            <Input type="tel" maxLength={40} value={form.phone} onChange={(event) => update("phone", event.target.value)} />
+          </label>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block space-y-1 text-sm">{t("restaurantCreditHistory.originalDate")}
+              <Input type="date" max={today} value={form.originalDate} onChange={(event) => update("originalDate", event.target.value)} />
+            </label>
+            <label className="block space-y-1 text-sm">{t("restaurantOps.dueDate")}
+              <Input type="date" value={form.due} onChange={(event) => update("due", event.target.value)} />
+            </label>
+          </div>
+          <label className="block space-y-1 text-sm">{t("restaurantCreditHistory.reference")}
+            <Input maxLength={300} value={form.note} onChange={(event) => update("note", event.target.value)} />
+          </label>
+          <Button disabled={!valid || save.isPending}>{t("common.save")}</Button>
+        </fieldset>
+      </form>
+    </DialogContent>
+  </Dialog>;
+}
+
+function CreditItemFields({ item, index, menuListId, update, onRemove }: {
+  item: CreditItemDraft; index: number; menuListId: string;
+  update: (id: string, field: "name" | "quantity" | "unitPrice", value: string) => void;
+  onRemove?: () => void;
+}) {
+  const { t } = useTranslation();
+  return <div role="group" aria-label={t("restaurantCreditHistory.itemLine", { number: index + 1 })}
+    className="grid grid-cols-[1fr_1fr_auto] items-end gap-2 rounded-lg border p-2">
+    <label className="col-span-full text-sm">{t("restaurantCreditHistory.item")}
+      <Input list={menuListId} required maxLength={120} value={item.name}
+        onChange={(event) => update(item.id, "name", event.target.value)} />
+    </label>
+    <label className="text-sm">{t("restaurantOps.quantity")}
+      <Input type="number" required min="1" max={maxItemQuantity} step="1" value={item.quantity}
+        onChange={(event) => update(item.id, "quantity", event.target.value)} />
+    </label>
+    <label className="text-sm">{t("restaurantCreditHistory.unitPrice")}
+      <Input type="number" required min="0" max={maxCreditAmount} step="1" value={item.unitPrice}
+        onChange={(event) => update(item.id, "unitPrice", event.target.value)} />
+    </label>
+    {onRemove && <Button type="button" variant="ghost" size="icon" onClick={onRemove}
+      aria-label={t("restaurantCreditHistory.removeItem", { number: index + 1 })}><Trash2 aria-hidden className="h-4 w-4" /></Button>}
+  </div>;
+}
+
+function historicalItems(value: Json) {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((line) => {
+    if (!line || typeof line !== "object" || Array.isArray(line)
+      || typeof line.name !== "string" || typeof line.quantity !== "number"
+      || typeof line.unit_price !== "number" || typeof line.subtotal !== "number") return [];
+    return [{ name: line.name, quantity: line.quantity, unitPrice: line.unit_price, subtotal: line.subtotal }];
+  });
+}
+
+function HistoricalCreditItems({ entry }: { entry: CreditEntry }) {
+  const { t, i18n } = useTranslation();
+  const { business } = useRestaurantPrint();
+  const items = historicalItems(entry.historical_items);
+  if (!items.length) return null;
+  const total = items.reduce((sum, item) => sum + item.subtotal, 0);
+  const collectedBefore = total - entry.total;
+  const amounts = [
+    { label: t("restaurantCreditHistory.itemsTotal"), value: formatCFA(total) },
+    { label: t("restaurantCreditHistory.paidBeforeDetail"), value: formatCFA(collectedBefore) },
+    { label: t("restaurantCreditHistory.paidHere"), value: formatCFA(entry.paid_amount) },
+  ];
+  const balance = formatCFA(entry.total - entry.paid_amount);
+  const title = t("restaurantCreditHistory.proofTitle");
+
+  async function download() {
+    const details = [entry.customer_name, entry.customer_phone, entry.historical_note].filter((text): text is string => !!text);
+    if (entry.historical_on) {
+      details.push(new Intl.DateTimeFormat(i18n.language, { timeZone: "UTC" })
+        .format(new Date(`${entry.historical_on}T00:00:00Z`)));
+    }
+    try {
+      await downloadReceiptPdf(title, {
+        business, meta: details,
+        rows: [
+          ...items.map((item) => ({
+            label: item.name, detail: `${item.quantity} × ${formatCFA(item.unitPrice)}`, value: formatCFA(item.subtotal),
+          })),
+          ...amounts,
+        ],
+        total: { label: t("restaurantCreditHistory.outstandingAmount"), value: balance },
+      }, `itudoo-divida-${entry.id.slice(0, 8)}.pdf`);
+    } catch {
+      toast.error(t("cashierQueue.pdfFailed"));
+    }
+  }
+
+  return <details className="rounded-lg border px-3 py-2">
+    <summary className="cursor-pointer font-medium">{t("restaurantCreditHistory.items")}</summary>
+    <ul className="mt-2 divide-y text-sm">
+      {items.map((item, index) => <li key={index} className="flex justify-between gap-2 py-2">
+        <span className="min-w-0 break-words">{item.name} · {item.quantity} × {formatCFA(item.unitPrice)}</span>
+        <strong className="shrink-0">{formatCFA(item.subtotal)}</strong>
+      </li>)}
+    </ul>
+    <dl className="space-y-1 border-t py-2 text-sm">
+      {amounts.map((row) => <div key={row.label} className="flex justify-between gap-2"><dt>{row.label}</dt><dd>{row.value}</dd></div>)}
+      <div className="flex justify-between gap-2 font-semibold">
+        <dt>{t("restaurantCreditHistory.outstandingAmount")}</dt><dd>{balance}</dd>
+      </div>
+    </dl>
+    <Button size="sm" variant="outline" className="gap-2" onClick={() => void download()}>
+      <Download aria-hidden className="h-4 w-4" />{t("restaurantCreditHistory.downloadProof")}
+    </Button>
+  </details>;
+}
+
+export function RestaurantCredit({ businessId, userId, canRecordHistorical = false }: {
+  businessId: string; userId: string; canRecordHistorical?: boolean;
+}) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
@@ -98,7 +333,7 @@ export function RestaurantCredit({ businessId, userId }: { businessId: string; u
       return data;
     },
   });
-  const creditIds = credit.data?.map((entry) => entry.id) ?? [];
+  const creditIds = credit.data?.filter((entry) => !entry.is_historical).map((entry) => entry.id) ?? [];
   const orderNumbers = useQuery({
     queryKey: ["restaurant-credit-order-numbers", businessId, userId, creditIds],
     enabled: creditIds.length > 0,
@@ -131,23 +366,27 @@ export function RestaurantCredit({ businessId, userId }: { businessId: string; u
     onSuccess: () => {
       request.current = undefined;
       setPayment((current) => current && { ...current, amount: "" });
-      for (const key of ["restaurant-customer-credit", "restaurant-customer-credit-payments", "restaurant-cashier", "business-orders", "restaurant-pos-sales"]) {
+      for (const key of ["restaurant-customer-credit", "restaurant-customer-credit-payments", "restaurant-cashier", "business-orders", "restaurant-pos-sales", "restaurant-operations-finance"]) {
         void qc.invalidateQueries({ queryKey: [key, businessId] });
       }
       toast.success(t("restaurantOps.saved"));
     },
     onError: (e) => toast.error(e.message),
   });
-  const rows = credit.data?.filter((entry) => searchKey(`${entry.customer_name} ${entry.customer_phone}`).includes(searchKey(search))) ?? [];
+  const rows = credit.data?.filter((entry) => searchKey(`${entry.customer_name} ${entry.customer_phone ?? ""} ${entry.historical_note ?? ""}`).includes(searchKey(search))) ?? [];
   const customers = new Map<string, typeof rows>();
   for (const entry of rows) {
-    const customer = customers.get(entry.customer_phone);
+    const group = entry.customer_phone ?? entry.id;
+    const customer = customers.get(group);
     if (customer) customer.push(entry);
-    else customers.set(entry.customer_phone, [entry]);
+    else customers.set(group, [entry]);
   }
   const outstanding = rows.reduce((total, entry) => total + entry.total - entry.paid_amount, 0);
   return <section className="space-y-4">
-    <h2 className="text-2xl font-semibold">{t("restaurantOps.credit")}</h2>
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <h2 className="text-2xl font-semibold">{t("restaurantOps.credit")}</h2>
+      {canRecordHistorical && <HistoricalCreditAction businessId={businessId} onRecorded={() => setSearch("")} />}
+    </div>
     <Input type="search" aria-label={t("restaurantOps.searchCustomer")} placeholder={t("restaurantOps.searchCustomer")}
       value={search} onChange={(e) => setSearch(e.target.value)} />
     {(credit.isError || orderNumbers.isError) && <p role="alert">{t("cashier.loadFailed")}</p>}
@@ -156,24 +395,36 @@ export function RestaurantCredit({ businessId, userId }: { businessId: string; u
     {!!rows.length && <p className="rounded-lg bg-muted px-3 py-2 text-sm">
       {t("restaurantCompact.receivable")} · <strong>{formatCFA(outstanding)}</strong>
     </p>}
-    {[...customers].map(([phone, entries]) => (
-      <details key={phone} className="rounded-lg border bg-card p-3">
+    {[...customers].map(([key, entries]) => (
+      <details key={key} className="rounded-lg border bg-card p-3">
         <summary className="cursor-pointer font-semibold">
           {entries[0].customer_name} · {formatCFA(entries.reduce((total, entry) => total + entry.total - entry.paid_amount, 0))}
         </summary>
-        <p className="my-2 text-sm text-muted-foreground">{phone}</p>
-        <div className="space-y-2">
+        {entries[0].customer_phone && <p className="my-2 text-sm text-muted-foreground">{entries[0].customer_phone}</p>}
+        <div className="mt-2 space-y-2">
     {entries.map((entry) => {
       const numbers = orderNumbers.data?.get(entry.id) ?? [];
       const balance = entry.total - entry.paid_amount;
       return <article key={entry.id} className="space-y-3 rounded-xl border bg-card p-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <div><p className="font-semibold">{numbers.map((number) => `#${number}`).join(" · ") || formatCFA(entry.total)}</p><p className="text-sm text-muted-foreground">{new Date(entry.recorded_at).toLocaleDateString(undefined, { timeZone: "Africa/Bissau" })}</p></div>
+          <div className="min-w-0">
+            <p className="font-semibold">
+              {entry.is_historical ? t("restaurantCreditHistory.label") : numbers.map((number) => `#${number}`).join(" · ") || formatCFA(entry.total)}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              {entry.historical_on
+                ? new Date(`${entry.historical_on}T00:00:00Z`).toLocaleDateString(undefined, { timeZone: "UTC" })
+                : new Date(entry.recorded_at).toLocaleDateString(undefined, { timeZone: "Africa/Bissau" })}
+              {entry.is_historical && ` · ${formatCFA(entry.total)}`}
+            </p>
+            {entry.historical_note && <p className="break-words text-sm">{entry.historical_note}</p>}
+          </div>
           <div className="text-right">
             <p className="text-sm">{t("restaurantOps.balance")} · <strong>{formatCFA(balance)}</strong></p>
             {entry.due_on && <p className="text-xs text-muted-foreground">{t("restaurantOps.dueDate")} · {entry.due_on}</p>}
           </div>
         </div>
+        {entry.is_historical && <HistoricalCreditItems entry={entry} />}
         <Button size="sm" variant="outline" onClick={() => setPayment(payment?.id === entry.id ? null : { id: entry.id, amount: String(balance) })}>
           {t(balance > 0 ? "restaurantOps.recordPayment" : "restaurantOps.paymentHistory")}
         </Button>

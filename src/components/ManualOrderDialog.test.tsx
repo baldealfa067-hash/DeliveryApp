@@ -10,10 +10,12 @@
  *  3. escolhido o bairro, a taxa da frota aparece e o total é comida + taxa.
  */
 import { describe, it, expect, vi, beforeAll, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import i18n from "@/i18n";
 import { ManualOrderDialog } from "./ManualOrderDialog";
+import { RestaurantPosQueue } from "./RestaurantPosQueue";
+import { readPosQueue } from "@/lib/restaurantPosQueue";
 
 const rpc = vi.fn();
 const configurePickup = vi.fn();
@@ -113,6 +115,58 @@ describe("ManualOrderDialog — bairro da lista", () => {
         { menu_item_id: "m1", qty: 1, complimentary: false },
       ],
     })));
+  });
+
+  it("guarda um pedido sem ligação e reenvia a mesma referência ao reconectar", async () => {
+    const scope = { businessId: "b1", operatorId: "cashier-test" };
+    const onCreated = vi.fn();
+    const submit = vi.fn().mockResolvedValueOnce({ data: null, error: { message: "Connection reset" }, status: 0 })
+      .mockResolvedValueOnce({ data: "pedido-sincronizado", error: null, status: 200 });
+    const manualRpc = rpc.getMockImplementation()!;
+    rpc.mockImplementation((name, ...args) => name === "submit_restaurant_pos_order"
+      ? { abortSignal: () => submit(...args) }
+      : manualRpc(name, ...args));
+    const connection = vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
+    const setConnection = (open: boolean) => act(() => {
+      connection.mockReturnValue(open);
+      onlineManager.setOnline(open);
+      window.dispatchEvent(new Event(open ? "online" : "offline"));
+    });
+    localStorage.clear();
+    try {
+      render(<QueryClientProvider client={new QueryClient()}>
+        <ManualOrderDialog businessId={scope.businessId} offlineOperatorId={scope.operatorId}
+          pickupConfigured embedded onCreated={onCreated} />
+        <RestaurantPosQueue {...scope} />
+      </QueryClientProvider>);
+      fireEvent.click(await screen.findByRole("button", { name: "+ Água" }));
+      await screen.findByRole("option", { name: "Mesa 5 · Livre" });
+      fireEvent.change(screen.getByRole("combobox", { name: "Número da mesa" }), { target: { value: "5" } });
+      setConnection(false);
+      expect(screen.getByRole("button", { name: "Lançar e receber" })).toBeDisabled();
+      fireEvent.click(screen.getByRole("button", { name: "Guardar pedido" }));
+      await screen.findByText("A aguardar envio");
+      const [saved] = readPosQueue(scope);
+      expect(saved.args).toMatchObject({
+        p_table_number: 5,
+        p_items: [{ menu_item_id: "m2", qty: 1, complimentary: false }],
+      });
+      expect(readPosQueue({ ...scope, operatorId: "outro" })).toHaveLength(0);
+      expect(submit).not.toHaveBeenCalled();
+      expect(onCreated).not.toHaveBeenCalled();
+
+      setConnection(true);
+      await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+      expect(readPosQueue(scope)).toHaveLength(1);
+      setConnection(false);
+      setConnection(true);
+      await waitFor(() => expect(readPosQueue(scope)).toHaveLength(0));
+      expect(submit.mock.calls).toEqual([[saved.args], [saved.args]]);
+    } finally {
+      setConnection(true);
+      connection.mockRestore();
+      localStorage.clear();
+    }
   });
 
   it("pesquisa sem acentos e mantém os artigos selecionados ao filtrar", async () => {
