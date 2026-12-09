@@ -340,8 +340,8 @@
     "openLink": "Abri link",
     "numberHint": "Pui númeru ki sta skirbidu djuntu ku QR di bu mesa.",
     "numberLabel": "Númeru di mesa",
-    "numberMismatch": "Es númeru ka ta bate ku QR. Konfirma númeru di bu mesa.",
-    "openMenu": "Abri menu"
+    "numberMismatch": "Es QR i di mesa {{number}}. Konfirma númeru na karton di mesa.",
+    "nameLabel": "Bu nomi"
   },
   "restaurantTables": {
     "qrDownload": "Diskarrega QR code",

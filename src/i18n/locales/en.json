@@ -340,8 +340,8 @@
     "openLink": "Open link",
     "numberHint": "Enter the number printed next to the QR code on your table.",
     "numberLabel": "Table number",
-    "numberMismatch": "This number does not match the QR code. Check the number on your table.",
-    "openMenu": "Open menu"
+    "numberMismatch": "This QR code is for table {{number}}. Check the number on the table card.",
+    "nameLabel": "Your name"
   },
   "restaurantTables": {
     "qrDownload": "Download QR code",

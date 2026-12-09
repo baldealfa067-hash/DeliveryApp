@@ -166,12 +166,16 @@ const BusinessMenu = ({ id, tableOrder }: { id: string; tableOrder?: { token: st
   const guestRequest = useRef<{ fingerprint: string; id: string } | null>(null);
   const submittingOrder = useRef(false);
   const [orderCustomerName, setOrderCustomerName] = useState("");
+  const [orderTableNumber, setOrderTableNumber] = useState("");
+  const [tableNumberMismatch, setTableNumberMismatch] = useState(false);
+  const orderTableInput = useRef<HTMLInputElement>(null);
   const [orderCustomerPhone, setOrderCustomerPhone] = useState("");
   const [orderNotes, setOrderNotes] = useState("");
   /* Nome e telefone vêm da conta: o cliente não repete o que já deu no registo.
      Só enche campos VAZIOS -- se ele os trocou (pedido para a mãe), não se
      escreve por cima. É só para este pedido; o perfil não é tocado. */
   const preencherContacto = () => {
+    if (tableOrder) return;
     const { name, phone } = contactFromUser(user);
     if (name) setOrderCustomerName((v) => v || name);
     if (phone) {
@@ -463,6 +467,12 @@ const BusinessMenu = ({ id, tableOrder }: { id: string; tableOrder?: { token: st
   const confirmOrder = async () => {
     if (!id || submittingOrder.current) return;
     if (!orderCustomerName.trim()) return toast.error(t("businessDetail.enterName"));
+    const enteredTable = orderTableNumber.trim();
+    if (tableOrder && (!/^\d+$/.test(enteredTable) || Number(enteredTable) !== tableOrder.number)) {
+      setTableNumberMismatch(true);
+      orderTableInput.current?.focus();
+      return;
+    }
     const phoneForOrder = activeConsumption === "entrega" ? deliveryPhone.trim() : orderCustomerPhone.trim();
     if (!tableQrToken && !phoneForOrder) return toast.error(t("businessDetail.enterPhone"));
     if (!ensureDeliveryQuote()) return;
@@ -523,6 +533,8 @@ const BusinessMenu = ({ id, tableOrder }: { id: string; tableOrder?: { token: st
       setReferencePoint("");
       setDeliveryPhone("");
       setOrderCustomerName("");
+      setOrderTableNumber("");
+      setTableNumberMismatch(false);
       setOrderCustomerPhone("");
       setOrderNotes("");
       preencherContacto();
@@ -607,9 +619,6 @@ const BusinessMenu = ({ id, tableOrder }: { id: string; tableOrder?: { token: st
       {/* Fase 2.5 — dizer que está fechado ANTES de a pessoa escolher a comida.
           Aparece no topo, não junto ao botão: descobrir que está fechado depois
           de encher o carrinho é a pior altura para o saber (§52). */}
-      {tableOrder && <div role="status" className="mb-4 rounded-lg border bg-primary/10 px-4 py-3 font-semibold">
-        {t("manualOrder.table", { number: tableOrder.number })}
-      </div>}
       {lojaFechada && <AvisoLojaFechada periodos={horario?.periodos} />}
 
       <header className="mb-4 overflow-hidden rounded-2xl border bg-card shadow-soft">
@@ -1098,7 +1107,7 @@ const BusinessMenu = ({ id, tableOrder }: { id: string; tableOrder?: { token: st
 
       {/* Order Confirmation Dialog */}
       <Dialog open={orderConfirmOpen} onOpenChange={setOrderConfirmOpen}>
-        <DialogContent>
+        <DialogContent className={tableOrder ? "max-h-[90dvh] overflow-y-auto" : undefined}>
           <DialogHeader>
             <DialogTitle>{t("businessDetail.confirmOrder")}</DialogTitle>
             <DialogDescription>{t("businessDetail.confirmOrderDesc")}</DialogDescription>
@@ -1162,15 +1171,27 @@ const BusinessMenu = ({ id, tableOrder }: { id: string; tableOrder?: { token: st
             )}
 
             <div className="grid gap-2">
-              <Label htmlFor="order-name">{t("businessDetail.customerName")}</Label>
+              <Label htmlFor="order-name">{t(tableOrder ? "tableOrder.nameLabel" : "businessDetail.customerName")}</Label>
               <Input
                 id="order-name"
                 maxLength={tableQrToken ? 120 : undefined}
-                placeholder={t("businessDetail.recipientNamePlaceholder")}
+                placeholder={tableOrder ? undefined : t("businessDetail.recipientNamePlaceholder")}
                 value={orderCustomerName}
                 onChange={(e) => setOrderCustomerName(e.target.value)}
               />
             </div>
+            {tableOrder && <div className="grid gap-2">
+              <Label htmlFor="order-table-number">{t("tableOrder.numberLabel")}</Label>
+              <Input id="order-table-number" ref={orderTableInput} inputMode="numeric" autoComplete="off" maxLength={10}
+                value={orderTableNumber} aria-required="true" aria-invalid={tableNumberMismatch}
+                aria-describedby={tableNumberMismatch ? "order-table-error" : "order-table-hint"}
+                onChange={(event) => { setOrderTableNumber(event.target.value); setTableNumberMismatch(false); }} />
+              {tableNumberMismatch
+                ? <p id="order-table-error" role="alert" className="text-sm text-destructive">
+                  {t("tableOrder.numberMismatch", { number: tableOrder.number })}
+                </p>
+                : <p id="order-table-hint" className="text-xs text-muted-foreground">{t("tableOrder.numberHint")}</p>}
+            </div>}
             {/* Na entrega é o mesmo campo da página: mudá-lo aqui muda o
                 telefone que o motorista vai usar. */}
             {tableQrToken === null && <>
@@ -1204,7 +1225,7 @@ const BusinessMenu = ({ id, tableOrder }: { id: string; tableOrder?: { token: st
             </Button>
             <Button
               onClick={confirmOrder}
-              disabled={sending || (activeConsumption === "entrega" && !pricedDelivery) || faltaComprovativo || !orderCustomerName.trim() || (!tableQrToken && !(activeConsumption === "entrega" ? deliveryPhone : orderCustomerPhone).trim())}
+              disabled={sending || (activeConsumption === "entrega" && !pricedDelivery) || faltaComprovativo || !orderCustomerName.trim() || (tableOrder ? !orderTableNumber.trim() : !(activeConsumption === "entrega" ? deliveryPhone : orderCustomerPhone).trim())}
               className="gap-2 min-h-12"
             >
               {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}

@@ -340,8 +340,8 @@
     "openLink": "Abrir ligação",
     "numberHint": "Introduz o número que está escrito junto ao QR da tua mesa.",
     "numberLabel": "Número da mesa",
-    "numberMismatch": "Este número não corresponde ao QR. Confirma o número na tua mesa.",
-    "openMenu": "Abrir menu"
+    "numberMismatch": "Este QR é da mesa {{number}}. Confirma o número no cartão da mesa.",
+    "nameLabel": "O teu nome"
   },
   "restaurantTables": {
     "qrDownload": "Descarregar QR code",

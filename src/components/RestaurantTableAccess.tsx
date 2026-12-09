@@ -1,10 +1,9 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Download, QrCode } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { useInstallApp } from "@/hooks/useInstallApp";
 import { supabase } from "@/integrations/supabase/client";
 import { isStandalone } from "@/lib/push";
@@ -74,13 +73,10 @@ function InstallForTableOrder({ path }: { path: string }) {
   );
 }
 
-function ConfirmTableNumber({ businessId, token, path, children }: {
+function LoadTableMenu({ businessId, token, path, children }: {
   businessId: string; token: string; path: string; children: (tableNumber: number) => ReactNode;
 }) {
   const { t } = useTranslation();
-  const [number, setNumber] = useState("");
-  const [confirmed, setConfirmed] = useState<number | null>(null);
-  const [mismatch, setMismatch] = useState(false);
   const table = useQuery({
     queryKey: ["restaurant-qr-table", businessId, token],
     retry: false,
@@ -95,40 +91,14 @@ function ConfirmTableNumber({ businessId, token, path, children }: {
 
   useEffect(() => clearPendingTableOrder(path), [path]);
 
-  function confirm(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!table.data) return;
-    if (!/^\d+$/.test(number.trim()) || Number(number) !== table.data) {
-      setMismatch(true);
-      return;
-    }
-    setConfirmed(table.data);
-  }
-
-  if (confirmed !== null && confirmed === table.data) return children(confirmed);
+  if (table.data) return children(table.data);
 
   return (
     <TableAccessCard title={t("tableOrder.title")}>
       {table.isPending ? <p role="status" className="text-sm">{t("common.loading")}</p>
         : table.isError ? (
           <Button variant="outline" onClick={() => void table.refetch()}>{t("common.tryAgain")}</Button>
-        ) : !table.data ? <p role="alert" className="text-sm">{t("restaurantTables.qrInvalid")}</p>
-          : (
-            <form className="space-y-4" onSubmit={confirm}>
-              <p className="text-sm text-muted-foreground">{t("tableOrder.numberHint")}</p>
-              <div className="space-y-2">
-                <Label htmlFor="qr-table-number">{t("tableOrder.numberLabel")}</Label>
-                <Input id="qr-table-number" inputMode="numeric" autoComplete="off" maxLength={10} required
-                  value={number} aria-invalid={mismatch}
-                  aria-describedby={mismatch ? "qr-table-number-error" : undefined}
-                  onChange={(event) => { setNumber(event.target.value); setMismatch(false); }} />
-                {mismatch && <p id="qr-table-number-error" role="alert" className="text-sm text-destructive">
-                  {t("tableOrder.numberMismatch")}
-                </p>}
-              </div>
-              <Button type="submit" className="w-full">{t("tableOrder.openMenu")}</Button>
-            </form>
-          )}
+        ) : <p role="alert" className="text-sm">{t("restaurantTables.qrInvalid")}</p>}
     </TableAccessCard>
   );
 }
@@ -152,6 +122,6 @@ export function RestaurantTableAccess({ businessId, token, children }: {
   </TableAccessCard>;
 
   return standalone
-    ? <ConfirmTableNumber businessId={businessId} token={token} path={path}>{children}</ConfirmTableNumber>
+    ? <LoadTableMenu businessId={businessId} token={token} path={path}>{children}</LoadTableMenu>
     : <InstallForTableOrder path={path} />;
 }
