@@ -1,5 +1,6 @@
 import { RestaurantOrderSoundSettings } from "@/components/RestaurantOrderSoundSettings";
 import { RestaurantCashierSettings } from "@/components/RestaurantCashierSettings";
+import { EditMenuItemDialog } from "@/components/EditMenuItemDialog";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
@@ -17,6 +18,7 @@ import {
   Store,
   UtensilsCrossed,
   Plus,
+  Pencil,
   MapPin,
   Minus,
 } from "lucide-react";
@@ -160,6 +162,8 @@ const BusinessDashboard = ({ menuOnly = false }: { menuOnly?: boolean }) => {
   const [savingCategoryOrder, setSavingCategoryOrder] = useState(false);
   const [categoryToDelete, setCategoryToDelete] = useState<MenuCategory | null>(null);
   const [itemToDelete, setItemToDelete] = useState<MenuItem | null>(null);
+  const [itemToEdit, setItemToEdit] = useState<MenuItem | null>(null);
+  const editItemButton = useRef<HTMLButtonElement | null>(null);
 
   const [itemForm, setItemForm] = useState({ name: "", price: "", category_id: "", photo_url: "" });
   const [itemUploading, setItemUploading] = useState(false);
@@ -235,20 +239,31 @@ const BusinessDashboard = ({ menuOnly = false }: { menuOnly?: boolean }) => {
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
+  const uploadMenuItemPhoto = async (file: File) => {
+    if (!user) throw new Error(t("businessEdit.itemUpdateError"));
+    if (file.size > 5 * 1024 * 1024) throw new Error(t("businessEdit.imageTooLarge"));
+    const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
+    const path = `${user.id}/menu/${crypto.randomUUID()}.${ext}`;
+    const bucket = supabase.storage.from("portfolio");
+    const { error } = await bucket.upload(path, file, { contentType: file.type });
+    if (error) throw error;
+    return bucket.getPublicUrl(path).data.publicUrl;
+  };
+
   const handleItemPhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !user) return;
-    if (file.size > 5 * 1024 * 1024) return toast.error(t("businessEdit.imageTooLarge"));
     setItemUploading(true);
-    const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
-    const path = `${user.id}/menu/${Date.now()}.${ext}`;
-    const { error } = await supabase.storage.from("portfolio").upload(path, file, { contentType: file.type });
-    if (error) { setItemUploading(false); return toast.error(error.message); }
-    const { data } = supabase.storage.from("portfolio").getPublicUrl(path);
-    setItemForm((f) => ({ ...f, photo_url: data.publicUrl }));
-    setItemUploading(false);
-    toast.success(t("businessEdit.itemPhotoUploaded"));
-    if (itemFileRef.current) itemFileRef.current.value = "";
+    try {
+      const photo_url = await uploadMenuItemPhoto(file);
+      setItemForm((f) => ({ ...f, photo_url }));
+      toast.success(t("businessEdit.itemPhotoUploaded"));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t("businessEdit.itemPhotoError"));
+    } finally {
+      setItemUploading(false);
+      if (itemFileRef.current) itemFileRef.current.value = "";
+    }
   };
 
   const submitVerification = async (e: React.FormEvent) => {
@@ -856,9 +871,21 @@ const BusinessDashboard = ({ menuOnly = false }: { menuOnly?: boolean }) => {
                           </Button>
                         )}
                       </div>
-                      <Button variant="ghost" size="icon" className="shrink-0" aria-label={t("common.delete")} onClick={() => setItemToDelete(item)}>
-                        <Trash2 className="h-4 w-4 text-destructive" />
-                      </Button>
+                      <div className="flex shrink-0 items-center">
+                        <Button type="button" variant="ghost" size="sm" className="h-11 min-w-11 gap-2 px-2.5 sm:px-3"
+                          aria-label={t("businessEdit.editItemLabel", { name: item.name })}
+                          title={t("restaurantProducts.edit")}
+                          onClick={(event) => {
+                            editItemButton.current = event.currentTarget;
+                            setItemToEdit(item);
+                          }}>
+                          <Pencil className="h-4 w-4" aria-hidden="true" />
+                          <span className="hidden sm:inline">{t("restaurantProducts.edit")}</span>
+                        </Button>
+                        <Button variant="ghost" size="icon" className="shrink-0" aria-label={t("common.delete")} onClick={() => setItemToDelete(item)}>
+                          <Trash2 className="h-4 w-4 text-destructive" />
+                        </Button>
+                      </div>
                     </div>
                   ))}
                   {!menuItems.length && <p className="text-sm text-muted-foreground text-center py-4">{t("businessEdit.noItems")}</p>}
@@ -983,6 +1010,22 @@ const BusinessDashboard = ({ menuOnly = false }: { menuOnly?: boolean }) => {
             </DialogFooter>
           </DialogContent>
         </Dialog>
+        {profileId && itemToEdit && section === "menu" && (
+          <EditMenuItemDialog
+            businessId={profileId}
+            item={itemToEdit}
+            uploadPhoto={uploadMenuItemPhoto}
+            onClose={() => setItemToEdit(null)}
+            onCloseAutoFocus={() => editItemButton.current?.focus()}
+            onSaved={(updated) => {
+              setMenuItems((items) => {
+                const next = items.map((item) => item.id === updated.id ? { ...item, ...updated } : item);
+                return updated.name === itemToEdit.name ? next : next.sort((a, b) => a.name.localeCompare(b.name));
+              });
+            }}
+          />
+        )}
+
         <ConfirmDialog
           open={categoryToDelete !== null}
           onOpenChange={(o) => { if (!o) setCategoryToDelete(null); }}
