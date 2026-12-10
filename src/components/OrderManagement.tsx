@@ -34,7 +34,6 @@ import {
   DialogHeader,
   DialogTitle,
   DialogDescription,
-  DialogFooter,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -317,6 +316,23 @@ const OrderManagement = ({ businessId, canCancel, newOrder, onNewOrderOpened, on
     setDetailOpen(false);
     setEditingPrepTime(false);
   };
+  const statusControls = selected && !usesRestaurantCheckout(selected) && (
+    <div className="w-full space-y-2">
+      {editingPrepTime ? <form className="w-full space-y-2" onSubmit={(event) => { event.preventDefault(); void confirmPrepTime(); }}>
+        <Label htmlFor="prep-time">{t("orderManagement.prepTimeMinutes")}</Label>
+        <Input id="prep-time" type="number" min="5" max="180" placeholder="30"
+          value={prepTimeInput} onChange={(event) => setPrepTimeInput(event.target.value)} />
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="outline" onClick={() => setEditingPrepTime(false)}>{t("common.cancel")}</Button>
+          <Button type="submit" disabled={updateStatus.isPending}><Timer className="mr-2 h-4 w-4" />{t("common.confirm")}</Button>
+        </div>
+      </form> : <OrderActions
+        {...statusActions(selected)}
+        pending={updateStatus.isPending}
+        reofferPending={reoffer.isPending}
+      />}
+    </div>
+  );
   const orderDetails = selected && (
     <>
       {wide ? (
@@ -333,6 +349,7 @@ const OrderManagement = ({ businessId, canCancel, newOrder, onNewOrderOpened, on
         </DialogHeader>
       )}
 
+      {selected.source !== "manual" && statusControls}
       {selected.source === "manual" && selected.consumption_option === "comer_no_local" &&
         !selected.table_number && selected.payment_status === "pendente" &&
         <p className="text-sm font-medium text-primary">{t("restaurantTables.waiting")}</p>}
@@ -383,21 +400,8 @@ const OrderManagement = ({ businessId, canCancel, newOrder, onNewOrderOpened, on
           </div>
         )}
 
-      {!usesRestaurantCheckout(selected) && <DialogFooter className="sm:flex-col sm:space-x-0">
-        {editingPrepTime ? <form className="w-full space-y-2" onSubmit={(event) => { event.preventDefault(); void confirmPrepTime(); }}>
-          <Label htmlFor="prep-time">{t("orderManagement.prepTimeMinutes")}</Label>
-          <Input id="prep-time" type="number" min="5" max="180" placeholder="30"
-            value={prepTimeInput} onChange={(event) => setPrepTimeInput(event.target.value)} />
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" onClick={() => setEditingPrepTime(false)}>{t("common.cancel")}</Button>
-            <Button type="submit" disabled={updateStatus.isPending}><Timer className="mr-2 h-4 w-4" />{t("common.confirm")}</Button>
-          </div>
-        </form> : <OrderActions
-          {...statusActions(selected)}
-          pending={updateStatus.isPending}
-          reofferPending={reoffer.isPending}
-        />}
-      </DialogFooter>}
+      {selected.source === "manual" && statusControls}
+
     </>
   );
 
