@@ -38,12 +38,20 @@ describe("OrderPrintActions", () => {
       expect(ticket()).not.toContain("Arroz");
       expect(ticket()).not.toContain("Água");
       expect(documentPrinted()?.querySelector(".rows .value")?.textContent).toMatch(/250\sCFA/);
-      expect(documentPrinted()?.querySelector(".total .value")?.textContent).toMatch(/1\s?700\sCFA/);
+      expect(documentPrinted()?.querySelector(".total .value")?.textContent).toMatch(/^500\sCFA$/);
+      expect(documentPrinted()?.querySelector(".total")?.textContent).toContain("orderPrint.productsTotal");
       expect(documentPrinted()?.querySelector(".service-reference")?.textContent).toBe("manualOrder.table · #21");
       expect(documentPrinted()?.querySelector(".service-notes")?.textContent).toContain("Sem gelo");
       fireEvent.click(screen.getByText("orderPrint.kitchen"));
       expect(documentPrinted()?.querySelector("h2")?.textContent).toBe("orderPrint.kitchen");
       expect(documentPrinted()?.querySelector(".rows")?.textContent).toMatch(/2 ×Sumo250\sCFA/);
+      fireEvent.click(screen.getByLabelText("2 × Sumo"));
+      fireEvent.click(screen.getByLabelText("1 × Água"));
+      fireEvent.click(screen.getByText("orderPrint.bar"));
+      expect(documentPrinted()?.querySelector(".total .value")?.textContent).toMatch(/^0\sCFA$/);
+      expect(ticket()).not.toContain("Sumo");
+      expect(ticket()).not.toContain("Arroz");
+
       fireEvent.click(screen.getByText("orderPrint.receipt"));
       expect(ticket()).toContain("Arroz");
       expect(ticket()).toContain("manualOrder.table");
@@ -52,7 +60,7 @@ describe("OrderPrintActions", () => {
       expect(ticket()).toMatch(/orderPrint.amountDue2\s?200\sCFA/);
       expect(documentPrinted()?.querySelector("header")?.textContent).toContain("955123456");
       expect(documentPrinted()?.querySelector("footer a")?.textContent).toBe("itudoo.com");
-      expect(print).toHaveBeenCalledTimes(3);
+      expect(print).toHaveBeenCalledTimes(4);
     } finally {
       frame.mockRestore();
       document.getElementById("restaurant-print-ticket")?.remove();

@@ -2461,6 +2461,7 @@
     "saved": "Bill updated."
   },
   "orderPrint": {
+    "productsTotal": "Total of products",
     "thankYou": "Thank you for your purchase!",
     "visitAndReview": "Come back to iTudoo to order again or leave a review.",
     "complimentary": "Complimentary",

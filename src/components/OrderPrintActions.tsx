@@ -50,7 +50,15 @@ export function OrderPrintActions({ order, receiptOnly, receiptOrderNumbers, hid
             quantity: item.qty,
             value: formatCFA(item.price),
           })),
-          total: { label: t("restaurantCompact.orderTotal"), value: formatCFA(order.total) },
+          total: {
+            label: t("orderPrint.productsTotal"),
+            value: formatCFA(
+              items.reduce(
+                (sum, item) => sum + item.qty * item.price,
+                0
+              )
+            ),
+          },
         });
       } catch {
         toast.error(t("orderPrint.failed"));
