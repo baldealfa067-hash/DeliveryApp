@@ -27,7 +27,8 @@ interface MenuItem {
 }
 
 export const canAppendOnlineOrder = (order: Order) =>
-  order.source === "app" &&
+  !!order.business_id &&
+  (order.source === "app" || order.source == null) &&
   order.consumption_option === "entrega" &&
   order.payment_status === "pendente" &&
   order.payment_method === "entrega" &&
