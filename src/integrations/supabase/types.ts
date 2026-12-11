@@ -1236,6 +1236,10 @@ export type Database = {
       }
       menu_items: {
         Row: {
+          promotion_enabled: boolean
+          promotion_percent: number
+          promotion_starts_at: string | null
+          promotion_ends_at: string | null
           business_id: string
           category_id: string | null
           created_at: string
@@ -1250,6 +1254,10 @@ export type Database = {
           track_stock: boolean
         }
         Insert: {
+          promotion_enabled?: boolean
+          promotion_percent?: number
+          promotion_starts_at?: string | null
+          promotion_ends_at?: string | null
           business_id: string
           category_id?: string | null
           created_at?: string
@@ -1264,6 +1272,10 @@ export type Database = {
           track_stock?: boolean
         }
         Update: {
+          promotion_enabled?: boolean
+          promotion_percent?: number
+          promotion_starts_at?: string | null
+          promotion_ends_at?: string | null
           business_id?: string
           category_id?: string | null
           created_at?: string

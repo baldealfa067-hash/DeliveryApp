@@ -63,7 +63,11 @@ export function useDeliveryRoute(from: MapPoint | null, to: MapPoint | null) {
   const waypoints = origin && routeOrigin && destination && routeOrigin !== destination
     ? `${routeOrigin};${destination}`
     : "";
-  const { data, dataUpdatedAt } = useQuery({
+  const { data, dataUpdatedAt } = useQuery<{
+    positions: MapPoint[];
+    meters: number;
+    seconds?: number;
+  } | null>({
     queryKey: ["delivery-road-route", waypoints],
     enabled: Boolean(waypoints),
     staleTime: 30000,

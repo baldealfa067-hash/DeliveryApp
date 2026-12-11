@@ -2159,5 +2159,24 @@
     "receipt": "Resibu di kliente",
     "amountDue": "Total pa paga",
     "failed": "I ka pudi abri imprenson."
+  },
+  "menuPromotions": {
+    "preserveDuration": "Mante data di fim",
+    "manage": "Jiri promoson",
+    "products": "Produtus na promoson",
+    "discount": "Diskontu (%)",
+    "originalPrice": "Presu original",
+    "promotionalPrice": "Presu ku diskontu",
+    "duration": "Durason di promoson",
+    "manual": "Te bu disativa",
+    "day": "24 ora",
+    "week": "7 dia",
+    "month": "30 dia",
+    "disable": "Disativa promoson",
+    "saving": "Na guarda...",
+    "apply": "Aplika promoson",
+    "success": "Promoson aplikadu ku susesu",
+    "disabled": "Promoson disativadu",
+    "error": "Ka pudi guarda promoson"
   }
 }

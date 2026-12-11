@@ -1,6 +1,8 @@
 import { RestaurantOrderSoundSettings } from "@/components/RestaurantOrderSoundSettings";
 import { RestaurantCashierSettings } from "@/components/RestaurantCashierSettings";
 import { EditMenuItemDialog } from "@/components/EditMenuItemDialog";
+import { MenuPromotionDialog } from "@/components/MenuPromotionDialog";
+import { getMenuPrice, isPromotionActive, type PromotionFields } from "@/lib/menuPromotions";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
@@ -94,7 +96,7 @@ const empty: Form = {
 };
 
 type MenuCategory = { id: string; name: string };
-type MenuItem = { id: string; name: string; price: number; photo_url: string | null; category_id: string | null; track_stock: boolean; stock_qty: number | null; is_orderable: boolean };
+type MenuItem = PromotionFields & { id: string; name: string; price: number; photo_url: string | null; category_id: string | null; track_stock: boolean; stock_qty: number | null; is_orderable: boolean };
 
 
 /**
@@ -163,6 +165,7 @@ const BusinessDashboard = ({ menuOnly = false }: { menuOnly?: boolean }) => {
   const [categoryToDelete, setCategoryToDelete] = useState<MenuCategory | null>(null);
   const [itemToDelete, setItemToDelete] = useState<MenuItem | null>(null);
   const [itemToEdit, setItemToEdit] = useState<MenuItem | null>(null);
+  const [promotionItem, setPromotionItem] = useState<MenuItem | null>(null);
   const editItemButton = useRef<HTMLButtonElement | null>(null);
 
   const [itemForm, setItemForm] = useState({ name: "", price: "", category_id: "", photo_url: "" });
@@ -172,7 +175,7 @@ const BusinessDashboard = ({ menuOnly = false }: { menuOnly?: boolean }) => {
   const loadMenu = async (pid: string) => {
     const [{ data: cats }, { data: items }] = await Promise.all([
       supabase.from("menu_categories").select("id, name").eq("business_id", pid).order("display_position", { nullsFirst: false }).order("name").order("id"),
-      supabase.from("menu_items").select("id, name, price, photo_url, category_id, track_stock, stock_qty, is_orderable").eq("business_id", pid).order("name"),
+      supabase.from("menu_items").select("id, name, price, photo_url, category_id, track_stock, stock_qty, is_orderable, promotion_enabled, promotion_percent, promotion_starts_at, promotion_ends_at").eq("business_id", pid).order("name"),
     ]);
     setMenuCategories((cats ?? []) as MenuCategory[]);
     setMenuItems((items ?? []) as MenuItem[]);
@@ -745,6 +748,14 @@ const BusinessDashboard = ({ menuOnly = false }: { menuOnly?: boolean }) => {
               </p>
             </CardHeader>
             <CardContent className="flex flex-col gap-5">
+              {promotionItem && profileId && (
+                <MenuPromotionDialog
+                  item={promotionItem}
+                  businessId={profileId}
+                  onClose={() => setPromotionItem(null)}
+                  onSaved={() => void loadMenu(profileId)}
+                />
+              )}
               <div>
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-sm font-semibold">{t("businessEdit.menuCategories")}</h3>
@@ -823,7 +834,17 @@ const BusinessDashboard = ({ menuOnly = false }: { menuOnly?: boolean }) => {
                             "·" entre os dois, a categoria comprida descia de linha
                             e o ponto ficava pendurado depois do preço. */}
                         <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground">
-                          <span>{formatCFA(item.price)}</span>
+                          <span className={isPromotionActive(item) ? "line-through" : ""}>
+                            {formatCFA(item.price)}
+                          </span>
+                          {isPromotionActive(item) && (
+                            <>
+                              <span className="font-bold text-green-600">
+                                {formatCFA(getMenuPrice(item))}
+                              </span>
+                              <Badge>-{item.promotion_percent}%</Badge>
+                            </>
+                          )}
                           <Badge variant="secondary" className="px-1.5 py-0 text-[10px]">{categoryName(item.category_id)}</Badge>
                         </div>
                         {/* O stock é a quantidade que resta hoje. Não se escreve
@@ -872,6 +893,16 @@ const BusinessDashboard = ({ menuOnly = false }: { menuOnly?: boolean }) => {
                         )}
                       </div>
                       <div className="flex shrink-0 items-center">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setPromotionItem(item)}
+                          title={t("menuPromotions.manage")}
+                          aria-label={t("menuPromotions.manage")}
+                        >
+                          %
+                        </Button>
                         <Button type="button" variant="ghost" size="sm" className="h-11 min-w-11 gap-2 px-2.5 sm:px-3"
                           aria-label={t("businessEdit.editItemLabel", { name: item.name })}
                           title={t("restaurantProducts.edit")}

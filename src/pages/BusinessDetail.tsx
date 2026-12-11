@@ -1,3 +1,8 @@
+import {
+  getMenuPrice,
+  isPromotionActive,
+  type PromotionFields,
+} from "@/lib/menuPromotions";
 import { searchKey } from "@/lib/searchKey";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
@@ -59,7 +64,7 @@ const CONSUMPTION_LABEL_KEYS: Record<string, string> = {
 };
 
 type MenuCategory = { id: string; name: string };
-type MenuItem = { id: string; name: string; price: number; photo_url: string | null; category_id: string | null; track_stock: boolean; stock_qty: number | null; is_orderable: boolean };
+type MenuItem = PromotionFields & { id: string; name: string; price: number; photo_url: string | null; category_id: string | null; track_stock: boolean; stock_qty: number | null; is_orderable: boolean };
 type Review = { rating: number; comment: string | null; created_at: string };
 
 const BusinessDetail = () => {
@@ -101,6 +106,15 @@ const BusinessMenu = ({ id, tableOrder }: { id: string; tableOrder?: { token: st
   } | null>(null);
   const [menuCategories, setMenuCategories] = useState<MenuCategory[]>([]);
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
+  const [, refreshPromotionClock] = useState(0);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      refreshPromotionClock(value => value + 1);
+    }, 10000);
+
+    return () => window.clearInterval(timer);
+  }, []);
   const [reviews, setReviews] = useState<Review[]>([]);
   const viewLogged = useRef(false);
   const [complaining, setComplaining] = useState(false);
@@ -207,7 +221,7 @@ const BusinessMenu = ({ id, tableOrder }: { id: string; tableOrder?: { token: st
       const [{ data: profile }, { data: cats }, { data: items }, { data: revs }] = await Promise.all([
         supabase.from("profiles").select(PUBLIC_PROFILE_COLUMNS).eq("id", id).maybeSingle(),
         supabase.from("menu_categories").select("id, name").eq("business_id", id).order("display_position", { nullsFirst: false }).order("name").order("id"),
-        supabase.from("menu_items").select("id, name, price, photo_url, category_id, track_stock, stock_qty, is_orderable").eq("business_id", id).order("name"),
+        supabase.from("menu_items").select("id, name, price, photo_url, category_id, track_stock, stock_qty, is_orderable, promotion_enabled, promotion_percent, promotion_starts_at, promotion_ends_at").eq("business_id", id).order("name"),
         // Fase 9.4: as avaliacoes sao as do pedido concluido (`order_ratings`), nao
         // as da tabela `reviews` do Bornaal -- essa e a montra da beleza e nao tem
         // pedido por tras. O cliente ve-as antes de ter conta, mas pela RPC, nao
@@ -225,6 +239,48 @@ const BusinessMenu = ({ id, tableOrder }: { id: string; tableOrder?: { token: st
       setReviews((revs ?? []) as Review[]);
       setLoading(false);
     })();
+  }, [id]);
+
+  useEffect(() => {
+    if (!id) return;
+
+    let cancelled = false;
+    let fetchingMenu = false;
+
+    const refreshMenu = async () => {
+      if (fetchingMenu || cancelled) return;
+      if (document.visibilityState === "hidden") return;
+
+      fetchingMenu = true;
+
+      try {
+        const { data, error } = await supabase
+          .from("menu_items")
+          .select("id, name, price, photo_url, category_id, track_stock, stock_qty, is_orderable, promotion_enabled, promotion_percent, promotion_starts_at, promotion_ends_at")
+          .eq("business_id", id)
+          .order("name");
+
+        if (!cancelled && !error && data) {
+          setMenuItems(data as MenuItem[]);
+        }
+      } catch (error) {
+        console.error("[menu] refresh error:", error);
+      } finally {
+        fetchingMenu = false;
+      }
+    };
+
+    const timer = window.setInterval(refreshMenu, 30000);
+
+    window.addEventListener("focus", refreshMenu);
+    document.addEventListener("visibilitychange", refreshMenu);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refreshMenu);
+      document.removeEventListener("visibilitychange", refreshMenu);
+    };
   }, [id]);
 
   // O código de comerciante e o número de pagamento deixaram de estar ao
@@ -337,7 +393,7 @@ const BusinessMenu = ({ id, tableOrder }: { id: string; tableOrder?: { token: st
   const avgRating = reviews.length ? Math.round((reviews.reduce((s, r) => s + r.rating, 0) / reviews.length) * 10) / 10 : 0;
   const activeConsumption = tableOrder ? "comer_no_local" : consumptionOption || consumptionOptions[0] || "";
   const cartItems = menuItems.filter((i) => (cart[i.id] ?? 0) > 0);
-  const cartTotal = cartItems.reduce((sum, i) => sum + i.price * (cart[i.id] ?? 0), 0);
+  const cartTotal = cartItems.reduce((sum, i) => sum + getMenuPrice(i) * (cart[i.id] ?? 0), 0);
   const cartCount = cartItems.reduce((sum, i) => sum + (cart[i.id] ?? 0), 0);
 
 
@@ -413,7 +469,7 @@ const BusinessMenu = ({ id, tableOrder }: { id: string; tableOrder?: { token: st
       toast.info(t("businessDetail.proofStillUploading"));
       return true;
     }
-    if (deliveryPricing.byRoad && paymentProofUrl && proofTotal !== valorOrangeMoney) {
+    if (paymentProofUrl && proofTotal !== valorOrangeMoney) {
       toast.error(t("deliveryTariff.paymentChanged"));
       return true;
     }
@@ -497,7 +553,7 @@ const BusinessMenu = ({ id, tableOrder }: { id: string; tableOrder?: { token: st
       const uploadedVoiceUrl = voiceNoteUrl;
 
       const items = cartItems.map((item) => ({
-        menu_item_id: item.id, name: item.name, price: item.price, qty: cart[item.id] ?? 0,
+        menu_item_id: item.id, name: item.name, price: getMenuPrice(item), qty: cart[item.id] ?? 0,
       }));
       let guestRequestId: string | undefined;
       if (tableQrToken) {
@@ -694,7 +750,7 @@ const BusinessMenu = ({ id, tableOrder }: { id: string; tableOrder?: { token: st
               {cartItems.map((i) => (
                 <div key={i.id} className="flex items-center justify-between text-sm">
                   <span className="min-w-0 truncate">{i.name} x{cart[i.id]}</span>
-                  <span className="font-medium shrink-0">{formatCustomerPrice(i.price * (cart[i.id] ?? 0))}</span>
+                  <span className="font-medium shrink-0">{formatCustomerPrice(getMenuPrice(i) * (cart[i.id] ?? 0))}</span>
                 </div>
               ))}
               <div className="flex items-center justify-between text-sm font-bold border-t pt-1.5">
@@ -1117,7 +1173,7 @@ const BusinessMenu = ({ id, tableOrder }: { id: string; tableOrder?: { token: st
               {cartItems.map((i) => (
                 <div key={i.id} className="flex justify-between gap-3">
                   <span className="min-w-0">{i.name} x{i.id ? cart[i.id] : 0}</span>
-                  <span className="min-w-0 text-right font-medium">{formatCustomerPrice(i.price * (cart[i.id] ?? 0))}</span>
+                  <span className="min-w-0 text-right font-medium">{formatCustomerPrice(getMenuPrice(i) * (cart[i.id] ?? 0))}</span>
                 </div>
               ))}
               {activeConsumption === "entrega" ? (
@@ -1298,7 +1354,18 @@ const RestaurantMenu = ({ items, categories, cart, onAdd, onRemove }: {
     const group = item.category_id ? groups.get(item.category_id) : undefined;
     (group ?? others).push(item);
   }
+  const promotionalItems = items.filter(
+    item => isPromotionActive(item)
+      && item.is_orderable
+      && (!item.track_stock || (item.stock_qty ?? 0) > 0)
+  );
+
   const sections = [
+    {
+      id: "promotions",
+      name: t("menuPromotions.products"),
+      items: promotionalItems
+    },
     ...categories.map(({ id, name }) => ({ id, name, items: groups.get(id) ?? [] })),
     { id: "other", name: t("businessDetail.others"), items: others },
   ].filter(section => section.items.length > 0);
@@ -1382,8 +1449,22 @@ const MenuItemCard = ({ item, qty, onAdd, onRemove }: {
       <div className="flex flex-1 flex-col gap-1.5 p-2 sm:p-3">
         <h4 className="break-words text-sm font-semibold leading-tight sm:text-base">{item.name}</h4>
         <div className="space-y-0.5 tabular-nums">
-          <p className="text-base font-bold leading-tight">{formatCFA(item.price)}</p>
-          <p className="text-xs text-muted-foreground">{formatApproximateEuro(item.price)}</p>
+          {isPromotionActive(item) && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-xs line-through text-muted-foreground">
+                {formatCFA(item.price)}
+              </span>
+              <span className="rounded-md bg-red-600 px-1.5 py-0.5 text-xs font-bold text-white">
+                -{item.promotion_percent}%
+              </span>
+            </div>
+          )}
+          <p className={`text-base font-bold leading-tight ${
+            isPromotionActive(item) ? "text-green-600" : ""
+          }`}>
+            {formatCFA(getMenuPrice(item))}
+          </p>
+          <p className="text-xs text-muted-foreground">{formatApproximateEuro(getMenuPrice(item))}</p>
         </div>
         {soldOut ? (
           <p className="mt-auto pt-1 text-xs font-medium text-destructive">{t("businessDetail.soldOut")}</p>

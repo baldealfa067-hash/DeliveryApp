@@ -2473,5 +2473,24 @@
     "receipt": "Reçu client",
     "amountDue": "Total à payer",
     "failed": "Impossible d’ouvrir l’impression."
+  },
+  "menuPromotions": {
+    "preserveDuration": "Conserver la date de fin",
+    "manage": "Gérer la promotion",
+    "products": "Produits en promotion",
+    "discount": "Réduction (%)",
+    "originalPrice": "Prix initial",
+    "promotionalPrice": "Prix promotionnel",
+    "duration": "Durée de la promotion",
+    "manual": "Jusqu'à désactivation manuelle",
+    "day": "24 heures",
+    "week": "7 jours",
+    "month": "30 jours",
+    "disable": "Désactiver la promotion",
+    "saving": "Enregistrement...",
+    "apply": "Appliquer la promotion",
+    "success": "Promotion appliquée avec succès",
+    "disabled": "Promotion désactivée",
+    "error": "Impossible d'enregistrer la promotion"
   }
 }

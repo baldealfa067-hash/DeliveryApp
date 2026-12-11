@@ -10,6 +10,7 @@ import {
   Phone,
   MessageSquareText,
   Scissors,
+  Calendar,
   ShieldCheck,
   ShieldAlert,
   ShieldX,

@@ -2473,5 +2473,24 @@
     "receipt": "Customer receipt",
     "amountDue": "Total due",
     "failed": "Could not open printing."
+  },
+  "menuPromotions": {
+    "preserveDuration": "Keep the expiration date",
+    "manage": "Manage promotion",
+    "products": "Special offers",
+    "discount": "Discount (%)",
+    "originalPrice": "Original price",
+    "promotionalPrice": "Promotional price",
+    "duration": "Promotion duration",
+    "manual": "Until manually disabled",
+    "day": "24 hours",
+    "week": "7 days",
+    "month": "30 days",
+    "disable": "Disable promotion",
+    "saving": "Saving...",
+    "apply": "Apply promotion",
+    "success": "Promotion applied successfully",
+    "disabled": "Promotion disabled",
+    "error": "Unable to save the promotion"
   }
 }

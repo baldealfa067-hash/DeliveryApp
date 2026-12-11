@@ -77,7 +77,7 @@ export async function answerWhatsAppQuestion(
   const selected = { topic: "all" as const, from: day, to: day };
   const previous = context.previous_topic;
   const intent = resolveQuestion(question, day, selected,
-    typeof previous === "string" && (previous === "all" || Object.hasOwn(summaries, previous))
+    typeof previous === "string" && (previous === "all" || Object.prototype.hasOwnProperty.call(summaries, previous))
       ? { ...selected, topic: previous as Topic } : undefined);
   const data = await dependencies.report(phone, id, intent?.topic ?? "help", intent?.from ?? day, intent?.to ?? day);
   if (!data) return;
