@@ -26,6 +26,19 @@ export function OrderPrintActions({ order, receiptOnly, receiptOrderNumbers, hid
   const { t, i18n } = useTranslation();
   const { business, customerUrl } = useRestaurantPrint();
   const [selection, setSelection] = useState<number[]>([]);
+  const latestAddition = order.items
+    .map(item => item.added_at)
+    .filter((value): value is string => Boolean(value))
+    .sort()
+    .at(-1);
+
+  const additionalIndexes = order.items.flatMap(
+    (item, index) =>
+      latestAddition && item.added_at === latestAddition
+        ? [index]
+        : []
+  );
+
   const print = (kind: "kitchen" | "bar" | "receipt") => {
     const receipt = kind === "receipt";
     const title = receipt ? t("orderPrint.receipt") : kind === "bar" ? t("orderPrint.bar") : t("orderPrint.kitchen");
@@ -106,6 +119,16 @@ export function OrderPrintActions({ order, receiptOnly, receiptOrderNumbers, hid
   return (
     <div className="space-y-3 rounded-lg border p-3">
       <p className="flex items-center gap-2 text-sm font-semibold"><Printer className="h-4 w-4" aria-hidden="true" />{t("orderPrint.title")}</p>
+      {additionalIndexes.length > 0 && (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => setSelection(additionalIndexes)}
+        >
+          Selecionar últimos produtos adicionais
+        </Button>
+      )}
       <fieldset className="space-y-1">
         <legend className="mb-1 text-xs text-muted-foreground">{t("orderPrint.selectItems")}</legend>
         {order.items.map((item, index) => (
@@ -115,7 +138,14 @@ export function OrderPrintActions({ order, receiptOnly, receiptOrderNumbers, hid
                 const checked = event.target.checked;
                 setSelection((previous) => checked ? [...previous, index] : previous.filter((value) => value !== index));
               }} />
-            <span>{item.qty} × {item.name}</span>
+            <span>
+              {item.qty} × {item.name}
+              {item.added_at && (
+                <span className="ml-2 text-xs font-medium text-primary">
+                  Adicional
+                </span>
+              )}
+            </span>
           </label>
         ))}
       </fieldset>

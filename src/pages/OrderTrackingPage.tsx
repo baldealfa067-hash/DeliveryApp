@@ -1,3 +1,4 @@
+import { AddOrderItemsDialog } from "@/components/AddOrderItemsDialog";
 import { DeliveryConfirmationCode } from "@/components/DeliveryConfirmationCode";
 import { DeliveryDriverContactIcon } from "@/components/DeliveryContactImage";
 import { lazy, Suspense, useEffect, useState } from "react";
@@ -350,6 +351,10 @@ const OrderTrackingPage = () => {
           </p>
         )
       )}
+
+      <div className="mb-4">
+        <AddOrderItemsDialog key={order.id} order={order} />
+      </div>
 
       {/* Order Items */}
       <Card className="mb-4">

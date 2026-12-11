@@ -1,3 +1,4 @@
+import { AddOrderItemsDialog } from "@/components/AddOrderItemsDialog";
 import { isFullRestaurantOffer, openRestaurantAccountMembers } from "@/lib/restaurantTableAccounts";
 import { useRestaurantTables } from "@/components/RestaurantTables";
 import { searchKey } from "@/lib/searchKey";
@@ -355,6 +356,7 @@ const OrderManagement = ({ businessId, canCancel, newOrder, onNewOrderOpened, on
         <p className="text-sm font-medium text-primary">{t("restaurantTables.waiting")}</p>}
       <section key={`details-${selected.id}`} className="min-w-0 space-y-2 rounded-lg border p-3">
         {detailFor(selected)}
+        <AddOrderItemsDialog key={selected.id} order={selected} />
         {showPreparation && detailOpen &&
           <RestaurantOrderPreparation businessId={businessId} orderId={selected.id} />}
         <div className="flex flex-wrap items-start gap-2">
