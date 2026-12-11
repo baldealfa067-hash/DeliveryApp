@@ -291,4 +291,3 @@ GRANT EXECUTE ON FUNCTION
 public.append_online_order_items(
   uuid, jsonb, numeric, numeric
 ) TO authenticated;
-
