@@ -67,7 +67,7 @@ describe("Promocoes do menu", () => {
     expect(getMenuPrice({
       ...product,
       promotion_percent: 12.5,
-    }, now)).toBe(4375);
+    }, now)).toBe(4350);
   });
 
   it("termina promocao na hora definida", () => {
@@ -75,5 +75,27 @@ describe("Promocoes do menu", () => {
       ...product,
       promotion_ends_at: "2026-12-11T12:00:00Z",
     }, now)).toBe(false);
+  });
+});
+
+describe("Arredondamento comercial FCFA", () => {
+  it.each([
+    [10095, 20, 8050],
+    [9500, 15, 8050],
+    [5000, 12.5, 4350],
+    [500, 10, 450],
+    [100, 24, 50],
+    [100, 80, 20],
+    [100, 99, 1],
+    [0, 20, 0],
+    [10000, 20, 8000],
+  ])("preco %s desconto %s resulta em %s", (
+    price, promotion_percent, expected
+  ) => {
+    expect(getMenuPrice({
+      price,
+      promotion_enabled: true,
+      promotion_percent,
+    }, now)).toBe(expected);
   });
 });

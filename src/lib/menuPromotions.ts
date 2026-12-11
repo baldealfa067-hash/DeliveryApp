@@ -42,7 +42,23 @@ export function getMenuPrice(
     Number(item.promotion_percent) * 100
   );
 
-  return Math.round(
-    priceCents * (10000 - percentBasis) / 10000
-  ) / 100;
+  // Arredondamento comercial em FCFA.
+  const numerator =
+    BigInt(priceCents) * BigInt(10000 - percentBasis);
+
+  const roundedCents =
+    (numerator + BigInt(5000)) / BigInt(10000);
+
+  if (priceCents <= 0) return item.price;
+
+  if (roundedCents < BigInt(5000)) {
+    return Math.min(
+      item.price,
+      Math.max(1, Number(roundedCents / BigInt(100)))
+    );
+  }
+
+  return Number(
+    roundedCents / BigInt(5000)
+  ) * 50;
 }

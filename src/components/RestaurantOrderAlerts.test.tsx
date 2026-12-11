@@ -7,6 +7,9 @@ const { query, showToast, testNotification } = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/push", () => ({ showTestNotification: testNotification }));
 vi.mock("@/hooks/useOrders", () => ({ useBusinessOrders: query }));
+vi.mock("@/hooks/useRestaurantOrderSound", () => ({
+  useRestaurantOrderSound: () => ({ data: null }),
+}));
 vi.mock("sonner", () => ({ toast: { info: showToast } }));
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string, values?: { number: number }) => values ? `${key} ${values.number}` : key }),
