@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, expect, it, vi } from "vitest";
 import i18n from "@/i18n";
-import { RestaurantOrderOffers, type RestaurantOfferDraft } from "./RestaurantOrderOffers";
+import { canMarkRestaurantOffers, RestaurantOrderOffers, type RestaurantOfferDraft } from "./RestaurantOrderOffers";
 import type { Order } from "@/hooks/useOrders";
 
 const { rpc } = vi.hoisted(() => ({ rpc: vi.fn() }));
@@ -114,4 +114,39 @@ it("fecha uma seleção desatualizada e volta a consultar o pedido", async () =>
   fireEvent.click(dialog.getByRole("button", { name: "Aplicar oferta" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   expect(refresh).toHaveBeenCalledWith({ queryKey: ["business-orders", order.business_id] });
+});
+
+
+it("permite ofertas em pedidos online pendentes", () => {
+  expect(canMarkRestaurantOffers({
+    ...order, source: "app"
+  })).toBe(true);
+});
+
+it("mantem ofertas em pedidos manuais", () => {
+  expect(canMarkRestaurantOffers(order)).toBe(true);
+});
+
+it("bloqueia ofertas com pagamento online", () => {
+  expect(canMarkRestaurantOffers({
+    ...order, source: "app", payment_method: "online"
+  })).toBe(false);
+});
+
+it("bloqueia ofertas em pedidos concluidos", () => {
+  expect(canMarkRestaurantOffers({
+    ...order, source: "app", status: "concluido"
+  })).toBe(false);
+});
+
+it("bloqueia ofertas com comprovativo", () => {
+  expect(canMarkRestaurantOffers({
+    ...order, source: "app", payment_proof_url: "proof"
+  })).toBe(false);
+});
+
+it("bloqueia ofertas com pagamento nao pendente", () => {
+  expect(canMarkRestaurantOffers({
+    ...order, source: "app", payment_status: "pago"
+  } as Order)).toBe(false);
 });

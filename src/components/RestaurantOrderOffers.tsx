@@ -11,7 +11,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 
 export const canMarkRestaurantOffers = (order: Order) =>
   ["novo", "confirmado", "em_preparacao", "pronto"].includes(order.status)
-  && order.source === "manual" && order.payment_method !== "online"
+  && ["manual", "app"].includes(order.source)
+  && order.payment_method !== "online"
   && order.payment_status === "pendente" && !order.payment_proof_url
   && order.items.some((item) => !item.complimentary);
 
