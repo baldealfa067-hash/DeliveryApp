@@ -187,7 +187,6 @@ const DriverDashboard = () => {
     const markLocationMissing = (permissionDenied = false) => {
       if (!watching || (!permissionDenied && Date.now() - lastLocationPushRef.current < 120000)) return;
       setLocationConfirmed(false);
-      if (driverAvailable) setLocationDialogOpen(true);
     };
     const publishPosition = (position: GeolocationPosition) => {
       if (!watching || Date.now() - position.timestamp > 15000 || sendingLocation ||
@@ -525,7 +524,7 @@ const DriverDashboard = () => {
           const nearby = hasPoint && driverPosition &&
             latLng(driverPosition.lat, driverPosition.lng).distanceTo([lat, lng]) <= 100;
           return (
-            <Card key={delivery.id} className="mb-4 border-2 border-primary/50 bg-primary/5">
+            <Card key={delivery.id} id={`delivery-${delivery.id}`} className="mb-4 border-2 border-primary/50 bg-primary/5">
               <CardContent className="p-3">
                 <p className="text-[10px] font-bold uppercase tracking-wide text-primary mb-2">
                   #{delivery.order_number ?? delivery.id.slice(0, 8)} ·
@@ -640,7 +639,11 @@ const DriverDashboard = () => {
           <TabsContent value="available">
             {availableDeliveries.length === 0 ? (
               <div className="text-center py-8 text-muted-foreground text-sm">
-                {t("driverDashboard.noAvailable")}
+                {activeDelivery ? (
+                  <Button asChild variant="outline">
+                    <a href={`#delivery-${activeDelivery.id}`}>{t("driverDashboard.viewActiveDelivery")}</a>
+                  </Button>
+                ) : t("driverDashboard.noAvailable")}
               </div>
             ) : (
               <div className="flex flex-col gap-3 mt-3">

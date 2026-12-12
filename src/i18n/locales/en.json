@@ -1987,6 +1987,7 @@
     "availableDeliveries": "Available",
     "myDeliveries": "My Deliveries",
     "noAvailable": "No available deliveries at the moment.",
+    "viewActiveDelivery": "View delivery in progress",
     "noCompletedDeliveries": "You have no completed deliveries yet.",
     "noDeliveries": "No deliveries yet.",
     "accept": "Accept",
