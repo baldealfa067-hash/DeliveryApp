@@ -1,6 +1,14 @@
 {
   "rewrites": [
     {
+      "source": "/apresentacao",
+      "destination": "/apresentacao/index.html"
+    },
+    {
+      "source": "/apresentacao/",
+      "destination": "/apresentacao/index.html"
+    },
+    {
       "source": "/((?!api/|sitemap\\.xml|robots\\.txt).*)",
       "destination": "/index.html"
     }

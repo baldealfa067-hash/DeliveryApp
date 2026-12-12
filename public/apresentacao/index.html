@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="pt">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>iTudoo — Tudo o que precisas. Mais perto.</title>
+  <meta name="description" content="Restaurantes e entregas na Guiné-Bissau. Pede e recebe em Bissau.">
+  <meta name="theme-color" content="#FF7A00">
+  <meta name="color-scheme" content="dark">
+
+  <link rel="icon" href="assets/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" href="assets/icon.png">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+
+  <!-- Depois de publicar, troca assets/og-image.png pelo endereço completo (https://...) -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="iTudoo">
+  <meta property="og:title" content="iTudoo — Tudo o que precisas. Mais perto.">
+  <meta property="og:description" content="Restaurantes e entregas na Guiné-Bissau. Pede e recebe em Bissau.">
+  <meta property="og:image" content="https://www.itudoo.com/apresentacao/assets/og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta property="og:url" content="https://www.itudoo.com/apresentacao/">
+  <link rel="canonical" href="https://www.itudoo.com/apresentacao/">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="progress" aria-hidden="true"></div>
+
+  <header class="top">
+    <a class="brand" href="#top" aria-label="iTudoo">
+      <img src="assets/itudoo-logo-preto.png" alt="iTudoo" width="72" height="26">
+    </a>
+    <nav class="lang" aria-label="Idioma / Language">
+      <button type="button" data-lang="pt" aria-pressed="true">PT</button>
+      <button type="button" data-lang="en" aria-pressed="false">EN</button>
+      <button type="button" data-lang="fr" aria-pressed="false">FR</button>
+    </nav>
+  </header>
+
+  <main>
+
+    <!-- 1 · Abertura: pratos a passar -->
+    <section class="hero" id="top" aria-labelledby="h-hero">
+      <div class="hero-bg" aria-hidden="true"><i></i><i></i></div>
+      <div class="hero-stage">
+      <p class="wordmark" aria-hidden="true">iTudoo<span>.</span></p>
+
+      <div class="carousel" id="carousel" role="group" aria-roledescription="carousel" aria-label="Pratos" data-i18n-aria="carouselLabel">
+        <ul class="plates">
+          <li class="plate" data-pos="0">
+            <img src="assets/plates/plate-1-480.webp" srcset="assets/plates/plate-1-480.webp 480w, assets/plates/plate-1-720.webp 720w"
+                 sizes="(min-width: 900px) 42vh, 78vw" width="720" height="720" decoding="async"
+                 alt="Atiéké com frango grelhado, salada de tomate e dois molhos" data-i18n-alt="dishAlt1">
+          </li>
+          <li class="plate" data-pos="1">
+            <img src="assets/plates/plate-2-480.webp" srcset="assets/plates/plate-2-480.webp 480w, assets/plates/plate-2-720.webp 720w"
+                 sizes="(min-width: 900px) 42vh, 78vw" width="720" height="720" decoding="async"
+                 alt="Meio frango com atiéké e salada de cebola e tomate" data-i18n-alt="dishAlt2">
+          </li>
+          <li class="plate" data-pos="-1">
+            <img src="assets/plates/plate-3-480.webp" srcset="assets/plates/plate-3-480.webp 480w, assets/plates/plate-3-720.webp 720w"
+                 sizes="(min-width: 900px) 42vh, 78vw" width="720" height="720" decoding="async"
+                 alt="Coxa de frango grelhado com acompanhamento de cereal e legumes salteados" data-i18n-alt="dishAlt3">
+          </li>
+        </ul>
+        <button class="car-btn prev" type="button" aria-label="Prato anterior" data-i18n-aria="prev">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button class="car-btn next" type="button" aria-label="Prato seguinte" data-i18n-aria="next">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <p class="plate-name" id="plate-name" aria-live="off">Atiéké poulet</p>
+        <div class="dots">
+          <button type="button" class="dot" aria-label="Prato 1"></button>
+          <button type="button" class="dot" aria-label="Prato 2"></button>
+          <button type="button" class="dot" aria-label="Prato 3"></button>
+        </div>
+      </div>
+      </div>
+
+      <div class="hero-copy">
+        <p class="eyebrow" data-i18n="eyebrow">Entregas em Bissau</p>
+        <h1 id="h-hero"><span data-i18n="tagA">Tudo o que precisas.</span> <span data-i18n="tagB">Mais perto.</span></h1>
+        <div class="actions">
+          <a class="btn btn-dark" data-app-link data-app-path="/landing" href="https://www.itudoo.com/landing" data-i18n="open">Abrir o iTudoo</a>
+          <a class="btn btn-line" href="#embalar" data-i18n="seeHow">Ver como funciona</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2 · Os pratos são embalados e entram na bolsa (avança com o scroll) -->
+    <section class="scene pack" id="embalar" aria-labelledby="h-pack">
+      <div class="stage">
+        <div class="copy">
+          <p class="eyebrow" data-i18n="packKicker">Embalado</p>
+          <h2 id="h-pack" data-i18n="packTitle">O restaurante prepara e embala.</h2>
+          <p class="lead" data-i18n="packText">Cada prato vai na sua embalagem, direto para a bolsa do motorista.</p>
+        </div>
+        <div class="board" aria-hidden="true">
+          <svg id="pack-svg" viewBox="40 0 330 440" preserveAspectRatio="xMidYMid meet" focusable="false">
+            <defs>
+              <linearGradient id="gFront" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF8A1F"/><stop offset="1" stop-color="#EE6A00"/></linearGradient>
+              <linearGradient id="gSide" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#DB6200"/><stop offset="1" stop-color="#B14A00"/></linearGradient>
+              <linearGradient id="gTop" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFA24D"/><stop offset="1" stop-color="#FF8F2E"/></linearGradient>
+              <radialGradient id="gGlow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#FF7A00" stop-opacity=".38"/><stop offset="1" stop-color="#FF7A00" stop-opacity="0"/></radialGradient>
+            </defs>
+
+            <ellipse cx="200" cy="320" rx="215" ry="150" fill="url(#gGlow)"/>
+            <ellipse cx="208" cy="424" rx="158" ry="13" fill="#000" opacity=".55"/>
+
+            <!-- parte de trás da bolsa: lado, topo, abertura, tampa aberta -->
+            <g id="bag-back">
+              <polygon points="330,250 362,206 362,376 330,420" fill="url(#gSide)"/>
+              <polygon points="70,250 330,250 362,206 102,206" fill="url(#gTop)"/>
+              <polygon points="84,243 316,243 346,213 114,213" fill="#150b04"/>
+              <polygon points="114,213 346,213 340,221 108,221" fill="#000" opacity=".4"/>
+              <polygon id="lid-back" points="0,0" fill="#2b2622" stroke="#000" stroke-opacity=".35" stroke-width="1.5" stroke-linejoin="round" visibility="hidden"/>
+            </g>
+
+            <!-- as três embalagens -->
+            <g id="pkgs">
+              <g class="pkg" id="pkg0">
+                <g class="tray"><rect x="-58" y="-58" width="116" height="116" rx="22" fill="#D9B37C" stroke="#A9803F" stroke-width="3"/><rect x="-49" y="-49" width="98" height="98" rx="16" fill="#C79B5E"/></g>
+                <image class="pimg" href="assets/plates/plate-1-240.webp" x="-50" y="-50" width="100" height="100"/>
+                <g class="lid"><rect x="-56" y="-56" width="112" height="112" rx="20" fill="#fff" fill-opacity=".17" stroke="#fff" stroke-opacity=".8" stroke-width="3"/><path d="M-46 -18 L-18 -46 L-4 -46 L-46 -4 Z" fill="#fff" fill-opacity=".38"/></g>
+                <g class="seal"><circle cx="38" cy="38" r="15" fill="#FF7A00" stroke="#fff" stroke-width="2.5"/><path d="M31 36 q7 9 14 0" stroke="#000" stroke-width="3" fill="none" stroke-linecap="round"/></g>
+              </g>
+              <g class="pkg" id="pkg1">
+                <g class="tray"><rect x="-58" y="-58" width="116" height="116" rx="22" fill="#D9B37C" stroke="#A9803F" stroke-width="3"/><rect x="-49" y="-49" width="98" height="98" rx="16" fill="#C79B5E"/></g>
+                <image class="pimg" href="assets/plates/plate-2-240.webp" x="-50" y="-50" width="100" height="100"/>
+                <g class="lid"><rect x="-56" y="-56" width="112" height="112" rx="20" fill="#fff" fill-opacity=".17" stroke="#fff" stroke-opacity=".8" stroke-width="3"/><path d="M-46 -18 L-18 -46 L-4 -46 L-46 -4 Z" fill="#fff" fill-opacity=".38"/></g>
+                <g class="seal"><circle cx="38" cy="38" r="15" fill="#FF7A00" stroke="#fff" stroke-width="2.5"/><path d="M31 36 q7 9 14 0" stroke="#000" stroke-width="3" fill="none" stroke-linecap="round"/></g>
+              </g>
+              <g class="pkg" id="pkg2">
+                <g class="tray"><rect x="-58" y="-58" width="116" height="116" rx="22" fill="#D9B37C" stroke="#A9803F" stroke-width="3"/><rect x="-49" y="-49" width="98" height="98" rx="16" fill="#C79B5E"/></g>
+                <image class="pimg" href="assets/plates/plate-3-240.webp" x="-50" y="-50" width="100" height="100"/>
+                <g class="lid"><rect x="-56" y="-56" width="112" height="112" rx="20" fill="#fff" fill-opacity=".17" stroke="#fff" stroke-opacity=".8" stroke-width="3"/><path d="M-46 -18 L-18 -46 L-4 -46 L-46 -4 Z" fill="#fff" fill-opacity=".38"/></g>
+                <g class="seal"><circle cx="38" cy="38" r="15" fill="#FF7A00" stroke="#fff" stroke-width="2.5"/><path d="M31 36 q7 9 14 0" stroke="#000" stroke-width="3" fill="none" stroke-linecap="round"/></g>
+              </g>
+            </g>
+
+            <!-- frente da bolsa: tudo o que tapa as embalagens quando entram -->
+            <g id="bag-front">
+              <path d="M70 250 H330 V404 Q330 420 314 420 H86 Q70 420 70 404 Z" fill="url(#gFront)"/>
+              <rect x="70" y="278" width="260" height="17" fill="#fff" opacity=".88"/>
+              <rect x="70" y="278" width="260" height="3" fill="#000" opacity=".12"/>
+              <rect x="84" y="364" width="232" height="44" rx="10" fill="none" stroke="#000" stroke-opacity=".28" stroke-width="2"/>
+              <path d="M96 386 H304" stroke="#000" stroke-opacity=".28" stroke-width="2" stroke-dasharray="5 6"/>
+              <text x="200" y="336" text-anchor="middle" font-family="Poppins, system-ui, sans-serif" font-weight="700" font-size="36" fill="#fff" letter-spacing="-1">iTudoo</text>
+              <path d="M166 346 q34 20 68 0" stroke="#000" stroke-width="5" fill="none" stroke-linecap="round"/>
+              <polygon id="lid-front" points="70,250 330,250 362,206 102,206" fill="#FFA24D" stroke="#000" stroke-opacity=".3" stroke-width="1.5" stroke-linejoin="round"/>
+              <g id="check" transform="translate(340 214) scale(0)">
+                <circle r="24" fill="#fff"/><circle r="24" fill="none" stroke="#000" stroke-opacity=".15" stroke-width="2"/>
+                <path d="M-10 1 L-3 8 L11 -8" fill="none" stroke="#168A45" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+              </g>
+            </g>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3 · Mapa: a rota e a entrega (avança com o scroll) -->
+    <section class="scene route" id="entrega" aria-labelledby="h-go">
+      <div class="stage">
+        <div class="map" aria-hidden="true">
+          <svg id="map-svg" viewBox="0 0 400 600" preserveAspectRatio="xMidYMid slice" focusable="false"></svg>
+        </div>
+        <div class="copy">
+          <div class="state state-go">
+            <p class="eyebrow" data-i18n="goKicker">A caminho</p>
+            <h2 id="h-go" data-i18n="goTitle">O motorista leva-te o pedido.</h2>
+            <p class="lead" data-i18n="goText">Frotas de Bissau, com motoristas que conhecem os bairros.</p>
+          </div>
+          <div class="state state-done" aria-hidden="true">
+            <p class="eyebrow" data-i18n="doneKicker">Entregue</p>
+            <h2 data-i18n="doneTitle">À tua porta.</h2>
+            <p class="lead" data-i18n="doneText">Cada entrega fica provada com código ou fotografia.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4 · Como funciona e porquê -->
+    <section class="info" id="como" aria-labelledby="h-how">
+      <div class="wrap">
+        <h2 id="h-how" class="reveal" data-i18n="howTitle">Como funciona</h2>
+        <ol class="steps">
+          <li class="reveal">
+            <span class="step-n" aria-hidden="true">1</span>
+            <div><h3 data-i18n="s1t">Escolhe</h3><p data-i18n="s1d">Um restaurante e o que te apetece, ou o que queres enviar.</p></div>
+          </li>
+          <li class="reveal">
+            <span class="step-n" aria-hidden="true">2</span>
+            <div><h3 data-i18n="s2t">Diz onde</h3><p data-i18n="s2d">A tua localização e uma mensagem de voz: «perto da escola, depois da farmácia».</p></div>
+          </li>
+          <li class="reveal">
+            <span class="step-n" aria-hidden="true">3</span>
+            <div><h3 data-i18n="s3t">Recebe</h3><p data-i18n="s3d">Um motorista leva-te o pedido. Pagas na entrega ou por Orange Money.</p></div>
+          </li>
+        </ol>
+
+        <h2 id="h-why" class="reveal why-title" data-i18n="whyTitle">Porquê o iTudoo</h2>
+        <ul class="why">
+          <li class="reveal"><h3 data-i18n="fastT">Entrega rápida</h3><p data-i18n="fastD">Frotas de Bissau, com motoristas que conhecem os bairros.</p></li>
+          <li class="reveal"><h3 data-i18n="safeT">Seguro</h3><p data-i18n="safeD">Sabes o preço antes de confirmar, e cada entrega fica provada com código ou fotografia.</p></li>
+          <li class="reveal"><h3 data-i18n="everyT">Em todo lugar</h3><p data-i18n="everyD">Não precisas de morada: a tua mensagem de voz leva o motorista até ti, em toda a Bissau.</p></li>
+          <li class="reveal"><h3 data-i18n="qualT">Qualidade</h3><p data-i18n="qualD">Cada pedido pode ser avaliado, e as avaliações ficam à vista na página do restaurante.</p></li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- 5 · Instalar -->
+    <section class="cta" id="instalar" aria-labelledby="h-app">
+      <div class="wrap">
+        <h2 id="h-app" class="reveal" data-i18n="appTitle">Leva o iTudoo no telemóvel</h2>
+        <p class="lead reveal" data-i18n="appDesc">Instala a app: fica no ecrã principal como qualquer aplicação e avisa-te quando o teu pedido muda.</p>
+        <div class="actions reveal">
+          <a class="btn btn-dark" data-app-link data-app-path="/landing" href="https://www.itudoo.com/landing" data-i18n="install">Instalar a app</a>
+          <a class="btn btn-line" data-app-link data-app-path="/inicio" href="https://www.itudoo.com/inicio" data-i18n="browse">Ver restaurantes sem conta</a>
+        </div>
+        <ul class="hints reveal">
+          <li data-i18n="iosHint">No iPhone: abre o iTudoo no Safari, toca em Partilhar e escolhe «Adicionar ao ecrã principal».</li>
+          <li data-i18n="androidHint">No Android: abre o iTudoo no Chrome e escolhe «Adicionar ao ecrã principal» no menu.</li>
+        </ul>
+        <!-- Só aparece em computador: quem lê no ecrã grande abre a app no telemóvel -->
+        <figure class="qr reveal" id="qr" hidden>
+          <div class="qr-art" id="qr-art"></div>
+          <figcaption data-i18n="qrCaption">Aponta a câmara do telemóvel</figcaption>
+        </figure>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <nav aria-label="iTudoo">
+      <a data-app-link data-app-path="/sobre" href="https://www.itudoo.com/sobre" data-i18n="fAbout">Sobre</a>
+      <a data-app-link data-app-path="/contacto" href="https://www.itudoo.com/contacto" data-i18n="fContact">Contacto</a>
+      <a data-app-link data-app-path="/termos" href="https://www.itudoo.com/termos" data-i18n="fTerms">Termos</a>
+      <a data-app-link data-app-path="/privacidade" href="https://www.itudoo.com/privacidade" data-i18n="fPrivacy">Privacidade</a>
+    </nav>
+    <p>© <span id="year">2026</span> iTudoo · <span data-i18n="rights">Tudo o que precisas. Mais perto.</span></p>
+  </footer>
+
+  <script src="i18n.js"></script>
+  <script src="main.js" defer></script>
+</body>
+</html>
