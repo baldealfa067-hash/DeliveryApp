@@ -1,4 +1,21 @@
 {
+  "appendItems": {
+    "success": "Produits ajoutés à la commande.",
+    "add": "Ajouter des produits",
+    "search": "Rechercher des produits...",
+    "retry": "Réessayer",
+    "empty": "Aucun produit disponible.",
+    "previous": "Produits précédents",
+    "additional": "Produits supplémentaires",
+    "fee": "Frais de livraison",
+    "total": "Nouveau total",
+    "changed": "La commande a changé. Fermez et rouvrez cette fenêtre.",
+    "confirm": "Confirmer les produits supplémentaires",
+    "title": "Ajouter à la commande #{{number}}",
+    "description": "Choisissez les produits à ajouter à cette commande.",
+    "decrease": "Diminuer {{name}}",
+    "increase": "Ajouter {{name}}"
+},
   "deliveryCoverage": {
     "tab": "Quartiers",
     "title": "Quartiers desservis",

@@ -1,3 +1,5 @@
+import { AddOrderItemsDialog } from "@/components/AddOrderItemsDialog";
+import { OrderPrintActions } from "@/components/OrderPrintActions";
 import { isFullRestaurantOffer } from "@/lib/restaurantTableAccounts";
 import { RestaurantCreditAction } from "@/components/RestaurantCredit";
 import { CancelReadyOrder } from "@/components/CancelReadyOrder";
@@ -14,8 +16,7 @@ import type { Order } from "@/hooks/useOrders";
 import { supabase } from "@/integrations/supabase/client";
 import { formatCFA } from "@/lib/format";
 
-type QueueOrder = Pick<Order, "id" | "order_number" | "restaurant_group_id" | "table_number" |
-  "consumption_option" | "created_at" | "customer_name" | "items" | "total"> & { employee: string | null };
+type QueueOrder = Order & { employee: string | null };
 type Receipt = {
   order_id: string;
   receipt_number: number | null;
@@ -79,7 +80,7 @@ export function RestaurantCashierQueue({ businessId, businessName, userId, canCa
     queryFn: async () => {
       const { data, error } = await supabase.rpc("get_restaurant_cashier_queue", { p_business_id: businessId });
       if (error) throw error;
-      return (data as QueueOrder[]).filter((order) => !isFullRestaurantOffer(order));
+      return (data as unknown as QueueOrder[]).filter((order) => !isFullRestaurantOffer(order));
     },
   });
   const salon = (query.data ?? []).filter((order) => order.consumption_option === "comer_no_local");
@@ -129,6 +130,11 @@ export function RestaurantCashierQueue({ businessId, businessName, userId, canCa
                     </Button>
                   </div>
                 </div>
+                {orders.map(order => <div key={order.id} className="space-y-2">
+                  <p className="font-medium">#{order.order_number}</p>
+                  <AddOrderItemsDialog order={order} staff />
+                  <OrderPrintActions key={JSON.stringify(order.items)} order={order} hideReceipt />
+                </div>)}
                 <details className="rounded-md bg-muted/40 px-3 py-2">
                   <summary className="cursor-pointer font-medium">{t("restaurantTables.details")}</summary>
                   <ul className="mt-1 divide-y">

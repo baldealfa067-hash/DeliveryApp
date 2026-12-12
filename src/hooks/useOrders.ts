@@ -163,11 +163,11 @@ export const useCustomerOrders = (customerId: string | null) =>
     queryKey: ["customer-orders", customerId],
     queryFn: async (): Promise<Order[]> => {
       if (!customerId) return [];
-      const { data, error } = await supabase.rpc("get_customer_orders", {
+      const { data, error } = await supabase.rpc("get_customer_orders_with_source", {
         p_customer_id: customerId,
       });
       if (error) throw error;
-      return (data ?? []) as Order[];
+      return (data ?? []) as unknown as Order[];
     },
     enabled: !!customerId,
     refetchInterval: 10000,

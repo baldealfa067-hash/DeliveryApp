@@ -1,4 +1,21 @@
 {
+  "appendItems": {
+    "success": "Products added to the order.",
+    "add": "Add products",
+    "search": "Search products...",
+    "retry": "Try again",
+    "empty": "No products available.",
+    "previous": "Previous products",
+    "additional": "Additional products",
+    "fee": "Delivery fee",
+    "total": "New total",
+    "changed": "The order changed. Close and reopen this window.",
+    "confirm": "Confirm additional products",
+    "title": "Add to order #{{number}}",
+    "description": "Choose products to add to this order.",
+    "decrease": "Decrease {{name}}",
+    "increase": "Add {{name}}"
+},
   "deliveryCoverage": {
     "tab": "Neighborhoods",
     "title": "Delivery neighborhoods",

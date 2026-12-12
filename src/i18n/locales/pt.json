@@ -1,4 +1,21 @@
 {
+  "appendItems": {
+    "success": "Produtos adicionados ao pedido.",
+    "add": "Adicionar produtos",
+    "search": "Pesquisar produtos...",
+    "retry": "Tentar novamente",
+    "empty": "Nenhum produto disponível.",
+    "previous": "Produtos anteriores",
+    "additional": "Produtos adicionais",
+    "fee": "Taxa de entrega",
+    "total": "Novo total",
+    "changed": "O pedido foi alterado. Fecha e abre novamente.",
+    "confirm": "Confirmar produtos adicionais",
+    "title": "Adicionar ao pedido #{{number}}",
+    "description": "Escolhe os produtos a acrescentar a este pedido.",
+    "decrease": "Diminuir {{name}}",
+    "increase": "Adicionar {{name}}"
+},
   "deliveryCoverage": {
     "tab": "Bairros",
     "title": "Bairros atendidos",

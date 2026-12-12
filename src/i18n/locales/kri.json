@@ -1,4 +1,21 @@
 {
+  "appendItems": {
+    "success": "Produtus juntadu na pididu.",
+    "add": "Junta produtus",
+    "search": "Buska produtus...",
+    "retry": "Tenta otu bes",
+    "empty": "Ka ten produtus dispunivel.",
+    "previous": "Produtus di antis",
+    "additional": "Produtus adisional",
+    "fee": "Taxa di entrega",
+    "total": "Nobu total",
+    "changed": "Pididu muda. Fitcha i abri janela otu bes.",
+    "confirm": "Konfirma produtus adisional",
+    "title": "Junta na pididu #{{number}}",
+    "description": "Skolhi produtus pa junta na es pididu.",
+    "decrease": "Diminui {{name}}",
+    "increase": "Junta {{name}}"
+},
   "deliveryCoverage": {
     "tab": "Bairus",
     "title": "Bairus di entrega",

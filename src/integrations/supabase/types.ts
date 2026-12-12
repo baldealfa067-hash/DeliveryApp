@@ -2734,6 +2734,10 @@ export type Database = {
           driver_lng: number | null
         }[]
       }
+      get_customer_orders_with_source: {
+        Args: { p_customer_id: string }
+        Returns: Json
+      }
       get_customer_orders: {
         Args: { p_customer_id: string }
         Returns: {

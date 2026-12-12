@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { getMenuPrice } from "@/lib/menuPromotions";
 import { useState, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -26,14 +27,14 @@ interface MenuItem {
   promotion_ends_at: string | null;
 }
 
-export const canAppendOnlineOrder = (order: Order) =>
+export const canAppendOnlineOrder = (order: Order, staff = false) =>
   !!order.business_id &&
-  (order.source === "app" || order.source == null) &&
-  order.consumption_option === "entrega" &&
+  ((order.source === "app" && order.consumption_option === "entrega") ||
+    (staff && order.source === "manual" && ["entrega", "para_levar", "comer_no_local"].includes(order.consumption_option))) &&
   order.payment_status === "pendente" &&
-  order.payment_method === "entrega" &&
+  (order.source === "manual" ? order.payment_method !== "online" : order.payment_method === "entrega") &&
   !order.payment_proof_url &&
-  ["novo", "confirmado", "em_preparacao", "na_cozinha"]
+  ["novo", "confirmado", "em_preparacao", "na_cozinha", ...(staff && order.source === "manual" ? ["pronto"] : [])]
     .includes(order.status);
 
 const rpc = supabase.rpc.bind(supabase) as unknown as (
@@ -50,10 +51,13 @@ const money = (n: number) =>
 const priceOf = getMenuPrice;
 
 export function AddOrderItemsDialog({
-  order,
+  order, staff = false,
 }: {
   order: Order;
+  staff?: boolean;
 }) {
+  const { t } = useTranslation();
+  const request = useRef<{ fingerprint: string; id: string }>();
   const qc = useQueryClient();
   const submitting = useRef(false);
   const [open, setOpen] = useState(false);
@@ -107,9 +111,12 @@ export function AddOrderItemsDialog({
   const mutation = useMutation({
     retry: false,
     mutationFn: async () => {
+      const fingerprint = JSON.stringify([order.id, selected.map(item => [item.id, quantities[item.id]]), addition, expectedOrderTotal]);
+      if (request.current?.fingerprint !== fingerprint) request.current = { fingerprint, id: crypto.randomUUID() };
       const { error } = await rpc(
-        "append_online_order_items",
+        "append_order_items",
         {
+          p_request_id: request.current.id,
           p_order_id: order.id,
           p_items: selected.map(item => ({
             menu_item_id: item.id,
@@ -123,12 +130,16 @@ export function AddOrderItemsDialog({
       if (error) throw new Error(error.message);
     },
     onSuccess: () => {
+      request.current = undefined;
       setOpen(false);
       setQuantities({});
       setSearch("");
-      toast.success("Produtos adicionados ao pedido.");
+      toast.success(t("appendItems.success"));
 
       for (const key of [
+        "restaurant-cashier-queue", "restaurant-tables", "restaurant-cashier", "restaurant-pos-sales",
+        "restaurant-preparation-history", "business-sales-stats", "business-daily-sales",
+        "restaurant-products", "restaurant-product-menu", "menu-items", "stock-adjustments",
         "business-orders",
         "customer-orders",
         "orders",
@@ -144,6 +155,7 @@ export function AddOrderItemsDialog({
     onError: (error: Error) => {
       toast.error(error.message);
       void menuQuery.refetch();
+      void qc.invalidateQueries({ queryKey: ["restaurant-cashier-queue"] });
       void qc.invalidateQueries({
         queryKey: ["business-orders"]
       });
@@ -156,7 +168,7 @@ export function AddOrderItemsDialog({
     },
   });
 
-  if (!canAppendOnlineOrder(order) && !open) {
+  if (!canAppendOnlineOrder(order, staff) && !open) {
     return null;
   }
 
@@ -196,27 +208,26 @@ export function AddOrderItemsDialog({
           className="w-full gap-2"
         >
           <Plus className="h-4 w-4" />
-          Adicionar produtos
+          {t("appendItems.add")}
         </Button>
       </DialogTrigger>
 
       <DialogContent className="max-w-lg max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
-            Adicionar ao pedido #{order.order_number}
+            {t("appendItems.title", { number: order.order_number })}
           </DialogTitle>
         </DialogHeader>
 
         <p className="text-sm text-muted-foreground">
-          Os produtos serão adicionados à mesma entrega,
-          sem uma nova taxa de transporte.
+          {t("appendItems.description")}
         </p>
 
         <div className="relative">
           <Search className="absolute left-3 top-3 h-4 w-4" />
           <Input
             className="pl-9"
-            placeholder="Pesquisar produtos..."
+            placeholder={t("appendItems.search")}
             value={search}
             onChange={e => setSearch(e.target.value)}
           />
@@ -228,7 +239,7 @@ export function AddOrderItemsDialog({
 
         {menuQuery.isError && (
           <Button onClick={() => void menuQuery.refetch()}>
-            Tentar novamente
+            {t("appendItems.retry")}
           </Button>
         )}
 
@@ -236,7 +247,7 @@ export function AddOrderItemsDialog({
           !menuQuery.isError &&
           filtered.length === 0 && (
           <p className="text-sm text-muted-foreground">
-            Nenhum produto disponível.
+            {t("appendItems.empty")}
           </p>
         )}
 
@@ -282,7 +293,7 @@ export function AddOrderItemsDialog({
                   variant="outline"
                   size="icon"
                   disabled={!qty || mutation.isPending}
-                  aria-label={"Diminuir " + item.name}
+                  aria-label={t("appendItems.decrease", { name: item.name })}
                   onClick={() => changeQuantity(item, -1)}
                 >
                   <Minus className="h-4 w-4" />
@@ -295,7 +306,7 @@ export function AddOrderItemsDialog({
                   variant="outline"
                   size="icon"
                   disabled={qty >= maximum || mutation.isPending}
-                  aria-label={"Adicionar " + item.name}
+                  aria-label={t("appendItems.increase", { name: item.name })}
                   onClick={() => changeQuantity(item, 1)}
                 >
                   <Plus className="h-4 w-4" />
@@ -307,22 +318,22 @@ export function AddOrderItemsDialog({
 
         <div className="border-t pt-3 space-y-2 text-sm">
           <div className="flex justify-between">
-            <span>Produtos anteriores</span>
+            <span>{t("appendItems.previous")}</span>
             <span>{money(order.total)}</span>
           </div>
 
           <div className="flex justify-between">
-            <span>Produtos adicionais</span>
+            <span>{t("appendItems.additional")}</span>
             <span>{money(addition)}</span>
           </div>
 
-          <div className="flex justify-between">
-            <span>Taxa de entrega</span>
+          {order.consumption_option === "entrega" && <div className="flex justify-between">
+            <span>{t("appendItems.fee")}</span>
             <span>{money(deliveryFee)}</span>
-          </div>
+          </div>}
 
           <div className="flex justify-between font-bold text-lg">
-            <span>Novo total</span>
+            <span>{t("appendItems.total")}</span>
             <span>
               {money(order.total + addition + deliveryFee)}
             </span>
@@ -331,7 +342,7 @@ export function AddOrderItemsDialog({
 
         {changed && (
           <p className="text-sm text-destructive">
-            O pedido foi alterado. Fecha e abre novamente.
+            {t("appendItems.changed")}
           </p>
         )}
 
@@ -343,7 +354,7 @@ export function AddOrderItemsDialog({
             menuQuery.isError ||
             changed ||
             mutation.isPending ||
-            !canAppendOnlineOrder(order)
+            !canAppendOnlineOrder(order, staff)
           }
           onClick={() => {
             if (submitting.current) return;
@@ -354,7 +365,7 @@ export function AddOrderItemsDialog({
           {mutation.isPending && (
             <Loader2 className="h-4 w-4 animate-spin" />
           )}
-          Confirmar produtos adicionais
+          {t("appendItems.confirm")}
         </Button>
       </DialogContent>
     </Dialog>
