@@ -35,7 +35,7 @@ INSERT INTO menu_items VALUES('${product}','${business}','Pizza',1000,true,true,
 `);
 const root = new URL('../supabase/migrations/', import.meta.url);
 await db.exec(await readFile(new URL('20261211171442_round_menu_promotion_prices.sql',root),'utf8'));
-await db.exec(await readFile(new URL('20261212134222_extend_append_order_items.sql',root),'utf8'));
+await db.exec(await readFile(new URL('20261212191029_extend_append_order_items.sql',root),'utf8'));
 await db.exec(`
 CREATE TABLE restaurant_order_receipts(order_id uuid,business_id uuid,recorded_by uuid,cashier_name text,
  orders jsonb,table_number int,method text,total numeric,received numeric,request_id uuid,payment_reference text,receipt_number int);
