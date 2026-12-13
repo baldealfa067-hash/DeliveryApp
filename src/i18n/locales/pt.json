@@ -1,4 +1,18 @@
 {
+  "staffPinRecovery": {
+    "title": "Repor PIN",
+    "member": "Funcionário: {{name}}. O PIN anterior deixará de funcionar.",
+    "unavailable": "Não foi possível repor o PIN. Tenta novamente.",
+    "codeError": "Código inválido ou expirado. Verifica a aplicação autenticadora.",
+    "result": "Partilha este PIN em privado com o funcionário. Só é mostrado agora.",
+    "freshSignIn": "Volta a iniciar sessão e abre esta opção novamente para confirmar a tua identidade.",
+    "signInAgain": "Voltar a iniciar sessão",
+    "enrolHint": "Adiciona o iTudoo à tua aplicação autenticadora através do código QR ou da chave abaixo.",
+    "qr": "Código QR de configuração da aplicação autenticadora",
+    "authenticatorCode": "Código da aplicação autenticadora",
+    "generate": "Confirmar e gerar PIN",
+    "enrol": "Configurar aplicação autenticadora"
+  },
   "driverCallbacks": {
     "title": "Ligar a um motorista",
     "hint": "A chamada é só um aviso. O motorista tem de aceitar o pedido na app.",

@@ -1,4 +1,18 @@
 {
+  "staffPinRecovery": {
+    "title": "Réinitialiser le code PIN",
+    "member": "Membre de l’équipe : {{name}}. L’ancien code ne fonctionnera plus.",
+    "unavailable": "Impossible de réinitialiser le code PIN. Réessayez.",
+    "codeError": "Code invalide ou expiré. Vérifiez votre application d’authentification.",
+    "result": "Communiquez ce code en privé au membre de l’équipe. Il ne s’affiche qu’une fois.",
+    "freshSignIn": "Reconnectez-vous puis rouvrez cette option pour confirmer votre identité.",
+    "signInAgain": "Se reconnecter",
+    "enrolHint": "Ajoutez iTudoo à votre application d’authentification avec le code QR ou la clé ci-dessous.",
+    "qr": "Code QR de configuration",
+    "authenticatorCode": "Code de l’application d’authentification",
+    "generate": "Confirmer et générer un code",
+    "enrol": "Configurer l’application d’authentification"
+  },
   "driverCallbacks": {
     "title": "Appeler un livreur",
     "hint": "Cet appel est un rappel. Le livreur doit accepter la course dans l’application.",

@@ -1,4 +1,18 @@
 {
+  "staffPinRecovery": {
+    "title": "Pui PIN nobu",
+    "member": "Membur di ekipa: {{name}}. PIN antigu ka ta funsiona.",
+    "unavailable": "Ka pudi pui PIN nobu. Tenta torna.",
+    "codeError": "Kódigu ka sta sertu ô e kaba. Odja bu aplikason di konfirmason.",
+    "result": "Da membru di ekipa es PIN na privadu. I ta parse só gosi.",
+    "freshSignIn": "Intra di novu i abri es opson pa konfirma kuma i abo.",
+    "signInAgain": "Intra di novu",
+    "enrolHint": "Ajusta iTudoo na aplikason di konfirmason ku kódigu QR ô ku tchabi dibaxu.",
+    "qr": "Kódigu QR di konfigurasom",
+    "authenticatorCode": "Kódigu di aplikason di konfirmason",
+    "generate": "Konfirma i pui PIN nobu",
+    "enrol": "Konfigura aplikason di konfirmason"
+  },
   "driverCallbacks": {
     "title": "Tchoma motorista",
     "hint": "Tchomada i só pa lembra. Motorista ten ku seta entrega na aplikason.",

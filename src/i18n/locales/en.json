@@ -1,4 +1,18 @@
 {
+  "staffPinRecovery": {
+    "title": "Reset PIN",
+    "member": "Staff member: {{name}}. The old PIN will no longer work.",
+    "unavailable": "Could not reset the PIN. Try again.",
+    "codeError": "Invalid or expired code. Check your authenticator app.",
+    "result": "Share this PIN privately with the staff member. It is only shown now.",
+    "freshSignIn": "Sign in again and reopen this option to confirm your identity.",
+    "signInAgain": "Sign in again",
+    "enrolHint": "Add iTudoo to your authenticator app using the QR code or the setup key below.",
+    "qr": "Authenticator setup QR code",
+    "authenticatorCode": "Authenticator code",
+    "generate": "Confirm and generate PIN",
+    "enrol": "Set up authenticator app"
+  },
   "driverCallbacks": {
     "title": "Call a driver",
     "hint": "The call is a reminder. The driver must accept the order in the app.",

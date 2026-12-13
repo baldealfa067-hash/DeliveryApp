@@ -1,3 +1,4 @@
+import { RestaurantStaffPinRecovery } from "@/components/RestaurantStaffPinRecovery";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PasswordInput } from "@/components/ui/password-input";
 import { PhoneInput } from "@/components/PhoneInput";
@@ -139,7 +140,11 @@ export function RestaurantTeam({ businessId }: { businessId: string }) {
             {member.display_name && <p className="text-xs text-muted-foreground">{restaurantStaffPhone(member.email) ?? member.email}</p>}
             <p className="text-xs text-muted-foreground">{member.permissions.length ? member.permissions.map((permission) => t(permission === "kitchen" || permission === "bar" ? `restaurantPreparation.${permission}` : `restaurantTeam.${permission}`)).join(" · ") : t("restaurantTeam.inactive")}</p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            {!!member.permissions.length && restaurantStaffPhone(member.email) && (
+              <RestaurantStaffPinRecovery businessId={businessId} memberId={member.user_id}
+                memberName={member.display_name || restaurantStaffPhone(member.email) || member.email} />
+            )}
             <Button variant="outline" size="sm" onClick={() => {
               setEditingEmail(member.email);
               setName(member.display_name ?? "");
