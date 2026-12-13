@@ -1,4 +1,14 @@
 {
+  "driverCallbacks": {
+    "title": "Appeler un livreur",
+    "hint": "Cet appel est un rappel. Le livreur doit accepter la course dans l’application.",
+    "expired": "Le délai a expiré sans acceptation. Vous pouvez relancer la recherche.",
+    "empty": "Aucun contact disponible pour le moment.",
+    "prepare": "Préparer l’appel",
+    "call": "Appeler :",
+    "failed": "Impossible de préparer l’appel. Vérifiez à nouveau les livreurs disponibles.",
+    "consent": "Autoriser le restaurant à voir mon numéro pour me signaler une livraison lorsque je suis disponible."
+  },
   "appendItems": {
     "success": "Produits ajoutés à la commande.",
     "add": "Ajouter des produits",

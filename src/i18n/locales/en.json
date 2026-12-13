@@ -1,4 +1,14 @@
 {
+  "driverCallbacks": {
+    "title": "Call a driver",
+    "hint": "The call is a reminder. The driver must accept the order in the app.",
+    "expired": "No driver accepted in time. You can try dispatching again.",
+    "empty": "No contacts are available right now.",
+    "prepare": "Prepare call",
+    "call": "Call:",
+    "failed": "Could not prepare the call. Check the available drivers again.",
+    "consent": "Let the restaurant see my number to notify me about a delivery when I am available."
+  },
   "appendItems": {
     "success": "Products added to the order.",
     "add": "Add products",

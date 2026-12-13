@@ -1,3 +1,4 @@
+import { RestaurantDriverCallbacks } from "@/components/RestaurantDriverCallbacks";
 import { AddOrderItemsDialog } from "@/components/AddOrderItemsDialog";
 import { isFullRestaurantOffer, openRestaurantAccountMembers } from "@/lib/restaurantTableAccounts";
 import { useRestaurantTables } from "@/components/RestaurantTables";
@@ -351,6 +352,9 @@ const OrderManagement = ({ businessId, canCancel, newOrder, onNewOrderOpened, on
       )}
 
       {selected.source !== "manual" && statusControls}
+      {detailOpen && selected.source === "app" && selected.consumption_option === "entrega" &&
+        ["pronto", "aguardando_motorista"].includes(selected.status) &&
+        <RestaurantDriverCallbacks key={selected.id} orderId={selected.id} />}
       {selected.source === "manual" && selected.consumption_option === "comer_no_local" &&
         !selected.table_number && selected.payment_status === "pendente" &&
         <p className="text-sm font-medium text-primary">{t("restaurantTables.waiting")}</p>}

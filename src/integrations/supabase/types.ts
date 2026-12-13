@@ -2217,6 +2217,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      get_driver_restaurant_callback: { Args: never; Returns: boolean }
+      get_restaurant_driver_callbacks: { Args: { p_order_id: string }; Returns: Json }
+      prepare_restaurant_driver_callback: { Args: { p_order_id: string; p_driver_id: string }; Returns: Json }
+      set_driver_restaurant_callback: { Args: { p_allowed: boolean }; Returns: boolean }
       get_delivery_tariff: { Args: Record<PropertyKey, never>; Returns: Json }
       set_delivery_tariff: {
         Args: { p_enabled: boolean; p_first_km_cfa: number; p_extra_km_cfa: number }

@@ -37,6 +37,7 @@ import { useAuth } from "@/hooks/useAuth";
 import {
   useDriverProfile,
   useToggleAvailability,
+  useDriverRestaurantCallback,
   useAvailableDeliveries,
   useMyDeliveries,
   useAcceptDelivery,
@@ -81,6 +82,7 @@ const DriverDashboard = () => {
   const navigate = useNavigate();
   const { data: driver, isLoading: driverLoading } = useDriverProfile(user?.id ?? null);
   const toggleAvailability = useToggleAvailability();
+  const callbackConsent = useDriverRestaurantCallback(user?.id);
   const { data: availableDeliveries = [] } = useAvailableDeliveries(driver?.id ?? null);
   const { data: myDeliveries = [] } = useMyDeliveries(!!driver);
   const acceptDelivery = useAcceptDelivery();
@@ -420,6 +422,18 @@ const DriverDashboard = () => {
           <Button type="button" variant="outline" className="mb-4" onClick={() => setLocationDialogOpen(true)}>
             {t("driverDashboard.enableGps")}
           </Button>
+        )}
+
+        {typeof callbackConsent.allowed === "boolean" && (
+          <div className="mb-4 space-y-1 rounded-lg border p-3 text-sm">
+            <label className="flex items-start gap-2">
+              <input type="checkbox" className="mt-1" checked={callbackConsent.allowed}
+                disabled={callbackConsent.change.isPending}
+                onChange={(event) => callbackConsent.change.mutate(event.target.checked)} />
+              <span>{t("driverCallbacks.consent")}</span>
+            </label>
+            {callbackConsent.change.isError && <p role="alert" className="text-destructive">{t("common.error")}</p>}
+          </div>
         )}
 
         {driver.fleet_id === null && <DeliveryContactImageUpload kind="driver" id={driver.id} />}

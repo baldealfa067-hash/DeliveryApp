@@ -1,4 +1,14 @@
 {
+  "driverCallbacks": {
+    "title": "Tchoma motorista",
+    "hint": "Tchomada i só pa lembra. Motorista ten ku seta entrega na aplikason.",
+    "expired": "Tempu kaba sin motorista seta. Bu pudi tenta torna.",
+    "empty": "Ka ten kontaktu disponível gosi.",
+    "prepare": "Prepara tchomada",
+    "call": "Tchoma:",
+    "failed": "Ka pudi prepara tchomada. Odja motorista disponível di novu.",
+    "consent": "Dixa restoran odja nha númeru pa avisa-m di entrega ora ku N sta disponível."
+  },
   "appendItems": {
     "success": "Produtus juntadu na pididu.",
     "add": "Junta produtus",

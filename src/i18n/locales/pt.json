@@ -1,4 +1,14 @@
 {
+  "driverCallbacks": {
+    "title": "Ligar a um motorista",
+    "hint": "A chamada é só um aviso. O motorista tem de aceitar o pedido na app.",
+    "expired": "O prazo terminou sem aceite. Podes voltar a chamar um motorista.",
+    "empty": "Não há contactos disponíveis de momento.",
+    "prepare": "Preparar chamada",
+    "call": "Ligar:",
+    "failed": "Não foi possível preparar a chamada. Volta a verificar os motoristas.",
+    "consent": "Permitir que o restaurante veja o meu número para me avisar de uma entrega quando estou disponível."
+  },
   "appendItems": {
     "success": "Produtos adicionados ao pedido.",
     "add": "Adicionar produtos",

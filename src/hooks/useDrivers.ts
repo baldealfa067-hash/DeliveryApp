@@ -354,3 +354,28 @@ export const useUpdateDeliveryTracking = () =>
       if (error) throw error;
     },
   });
+
+export const useDriverRestaurantCallback = (userId?: string) => {
+  const qc = useQueryClient();
+  const key = ["driver-restaurant-callback", userId];
+  const consent = useQuery({
+    queryKey: key, enabled: !!userId, retry: false, gcTime: 0,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("get_driver_restaurant_callback");
+      if (error) throw error;
+      return data;
+    },
+  });
+  const change = useMutation({
+    mutationFn: async (allowed: boolean) => {
+      const { error } = await supabase.rpc("set_driver_restaurant_callback", { p_allowed: allowed });
+      if (error) throw error;
+      return allowed;
+    },
+    onSuccess: (allowed) => {
+      qc.setQueryData(key, allowed);
+      void qc.invalidateQueries({ queryKey: key });
+    },
+  });
+  return { allowed: consent.data, change };
+};
