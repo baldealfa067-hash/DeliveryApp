@@ -1,4 +1,11 @@
 {
+  "paymentChange": {
+    "title": "Konfirma mudansa di Orange Money",
+    "description": "Bu sta muda manera ku restoran ta risibi pagamentu. Konfirma ku bu aplikason di konfirmason. Donu na risibi avizu na iTudoo.",
+    "confirm": "Konfirma i guarda",
+    "saveError": "Ka pudi guarda mudansa di Orange Money. Intra di novu i tenta torna.",
+    "loadError": "Ka pudi karga dadus di pagamentu. Atualiza pájina antis di muda."
+  },
   "staffPinRecovery": {
     "title": "Pui PIN nobu",
     "member": "Membur di ekipa: {{name}}. PIN antigu ka ta funsiona.",

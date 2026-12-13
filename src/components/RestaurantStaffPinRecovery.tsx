@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
@@ -18,8 +18,10 @@ function freshSignIn(token: string): boolean {
   }
 }
 
-export function RestaurantStaffPinRecovery({ businessId, memberId, memberName }: {
-  businessId: string; memberId: string; memberName: string;
+type SensitiveAction = { confirm: () => Promise<boolean>; close: () => void };
+
+export function RestaurantStaffPinRecovery({ businessId, memberId, memberName, sensitiveAction }: {
+  businessId: string; memberId?: string; memberName?: string; sensitiveAction?: SensitiveAction;
 }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -44,6 +46,12 @@ export function RestaurantStaffPinRecovery({ businessId, memberId, memberName }:
     finally { setBusy(false); }
   }
 
+  useEffect(() => {
+    if (sensitiveAction) void start();
+    // The parent mounts this dialog only when a change is awaiting confirmation.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   async function enrol() {
     setBusy(true); setError(null);
     try {
@@ -67,6 +75,11 @@ export function RestaurantStaffPinRecovery({ businessId, memberId, memberName }:
       const { data, error: mfaError } = await supabase.auth.mfa.challengeAndVerify({ factorId, code: currentCode });
       if (mfaError) { setError("staffPinRecovery.codeError"); return; }
       setEnrolment(null);
+      if (sensitiveAction) {
+        if (await sensitiveAction.confirm()) sensitiveAction.close();
+        else setError("paymentChange.saveError");
+        return;
+      }
       const { data: result, error: resetError } = await supabase.functions.invoke("restaurant-reset-staff-pin", {
         headers: { Authorization: `Bearer ${data.access_token}` },
         body: { businessId, memberId },
@@ -87,7 +100,7 @@ export function RestaurantStaffPinRecovery({ businessId, memberId, memberName }:
     if (busy) return;
     if (enrolment) void supabase.auth.mfa.unenroll({ factorId: enrolment.id });
     setOpen(false); setFactorId(null); setEnrolment(null); setCode(""); setPin(null);
-    setNeedsSignIn(false); setError(null);
+    setNeedsSignIn(false); setError(null); sensitiveAction?.close();
   }
 
   async function signInAgain() {
@@ -100,12 +113,12 @@ export function RestaurantStaffPinRecovery({ businessId, memberId, memberName }:
   }
 
   return <>
-    <Button type="button" variant="outline" size="sm" onClick={() => void start()}>{t("staffPinRecovery.title")}</Button>
+    {!sensitiveAction && <Button type="button" variant="outline" size="sm" onClick={() => void start()}>{t("staffPinRecovery.title")}</Button>}
     <Dialog open={open} onOpenChange={(show) => { if (!show) close(); }}>
       <DialogContent className="max-h-[90dvh] max-w-sm overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{t("staffPinRecovery.title")}</DialogTitle>
-          <DialogDescription>{t("staffPinRecovery.member", { name: memberName })}</DialogDescription>
+          <DialogTitle>{t(sensitiveAction ? "paymentChange.title" : "staffPinRecovery.title")}</DialogTitle>
+          <DialogDescription>{sensitiveAction ? t("paymentChange.description") : t("staffPinRecovery.member", { name: memberName })}</DialogDescription>
         </DialogHeader>
         {error && <p className="text-sm text-destructive" role="alert">{t(error)}</p>}
         {pin ? (
@@ -131,7 +144,7 @@ export function RestaurantStaffPinRecovery({ businessId, memberId, memberName }:
               <Input value={code} inputMode="numeric" autoComplete="one-time-code" maxLength={6}
                 onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} />
             </label>
-            <Button type="submit" disabled={busy || code.length !== 6}>{t("staffPinRecovery.generate")}</Button>
+            <Button type="submit" disabled={busy || code.length !== 6}>{t(sensitiveAction ? "paymentChange.confirm" : "staffPinRecovery.generate")}</Button>
           </form>
         ) : busy ? <p role="status" className="text-sm">{t("common.loading")}</p> :
           error ? <Button type="button" variant="outline" onClick={() => void start()}>{t("common.tryAgain")}</Button> :

@@ -65,4 +65,22 @@ describe("RestaurantStaffPinRecovery", () => {
     expect(screen.queryByText("TEST-SETUP-KEY")).not.toBeInTheDocument();
   });
 
+  it("confirms a payment change without invoking staff PIN recovery", async () => {
+    const now = Math.floor(Date.now() / 1000);
+    const payload = btoa(JSON.stringify({ amr: [{ method: "password", timestamp: now }] }));
+    getSession.mockResolvedValue({ data: { session: { access_token: `fixture.${payload}.signature` } } });
+    listFactors.mockResolvedValue({ data: { totp: [{ id: "factor1", status: "verified" }] }, error: null });
+    challengeAndVerify.mockResolvedValue({ data: { access_token: "recent-mfa-session" }, error: null });
+    const confirm = vi.fn().mockResolvedValue(true);
+    const close = vi.fn();
+    render(<MemoryRouter><RestaurantStaffPinRecovery businessId="b1" sensitiveAction={{ confirm, close }} /></MemoryRouter>);
+    const input = await screen.findByRole("textbox", { name: i18n.t("staffPinRecovery.authenticatorCode") });
+    expect(confirm).not.toHaveBeenCalled();
+    fireEvent.change(input, { target: { value: "127073" } });
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("paymentChange.confirm") }));
+    await vi.waitFor(() => expect(close).toHaveBeenCalledTimes(1));
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(invoke).not.toHaveBeenCalled();
+  });
+
 });

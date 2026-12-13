@@ -1,3 +1,4 @@
+import { RestaurantStaffPinRecovery } from "@/components/RestaurantStaffPinRecovery";
 import { RestaurantOrderSoundSettings } from "@/components/RestaurantOrderSoundSettings";
 import { RestaurantCashierSettings } from "@/components/RestaurantCashierSettings";
 import { EditMenuItemDialog } from "@/components/EditMenuItemDialog";
@@ -135,6 +136,10 @@ const BusinessDashboard = ({ menuOnly = false }: { menuOnly?: boolean }) => {
   const [profileId, setProfileId] = useState<string | null>(null);
   const [savingStock, setSavingStock] = useState<string | null>(null);
   const [form, setForm] = useState<Form>(empty);
+  const [initialPayment, setInitialPayment] = useState<Pick<Form, "merchant_code" | "payment_number" | "orange_money_method"> | null>(null);
+  const [paymentLoadFailed, setPaymentLoadFailed] = useState(false);
+  const [pendingPaymentSave, setPendingPaymentSave] = useState<(() => Promise<boolean>) | null>(null);
+
   const [businessLocation, setBusinessLocation] = useState<GeoPosition | null>(null);
   const pickupSection = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -181,27 +186,42 @@ const BusinessDashboard = ({ menuOnly = false }: { menuOnly?: boolean }) => {
     setMenuItems((items ?? []) as MenuItem[]);
   };
 
+  const profileOwnerId = user?.id;
   useEffect(() => {
     if (loading || !rolesLoaded) return;
-    if (!user) return navigate("/login", { replace: true });
+    if (!profileOwnerId) return navigate("/login", { replace: true });
     if (!isBusiness && !isAdmin) return navigate("/inicio", { replace: true });
+    let cancelled = false;
+    setFetching(true);
+    setProfileId(null);
+    setForm(empty);
+    setBusinessLocation(null);
+    setInitialPayment(null);
+    setPaymentLoadFailed(false);
     (async () => {
-      const { data } = await supabase.from("profiles").select(PUBLIC_PROFILE_COLUMNS).eq("user_id", user.id).maybeSingle();
+      const { data, error: profileError } = await supabase.from("profiles").select(PUBLIC_PROFILE_COLUMNS).eq("user_id", profileOwnerId).maybeSingle();
+      if (cancelled) return;
+      if (profileError) {
+        setPaymentLoadFailed(true);
+        setFetching(false);
+        return;
+      }
       if (data) {
         setProfileId(data.id);
         setVerificationStatus(data.verification_status ?? "none");
         // Privadas por RPC; chegam a seguir e preenchem o formulário.
         void lerPrivadasDoMeuPerfil().then((priv) => {
-          if (!priv) return;
+          if (cancelled) return;
+          if (!priv) { setPaymentLoadFailed(true); return; }
+          const payment = {
+            merchant_code: priv.merchant_code ?? "", payment_number: priv.payment_number ?? "",
+            orange_money_method: (priv.orange_money_method === "codigo" || priv.orange_money_method === "numero")
+              ? priv.orange_money_method as OrangeMoneyMethod : "" as OrangeMoneyMethod,
+          };
           setVerificationReason(priv.verification_reason);
-          setForm((f) => ({
-            ...f,
-            merchant_code: priv.merchant_code ?? "",
-            payment_number: priv.payment_number ?? "",
-            orange_money_method:
-              priv.orange_money_method === "codigo" || priv.orange_money_method === "numero" ? priv.orange_money_method : "",
-          }));
-        });
+          setInitialPayment(payment);
+          setForm((f) => ({ ...f, ...payment }));
+        }).catch(() => { if (!cancelled) setPaymentLoadFailed(true); });
         setForm({
           name: data.name ?? "",
           category: data.category ?? "",
@@ -222,9 +242,10 @@ const BusinessDashboard = ({ menuOnly = false }: { menuOnly?: boolean }) => {
         }
         loadMenu(data.id);
       }
-      setFetching(false);
+      if (!cancelled) setFetching(false);
     })();
-  }, [user, isBusiness, isAdmin, rolesLoaded, loading, navigate]);
+    return () => { cancelled = true; };
+  }, [profileOwnerId, isBusiness, isAdmin, rolesLoaded, loading, navigate]);
 
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -302,7 +323,8 @@ const BusinessDashboard = ({ menuOnly = false }: { menuOnly?: boolean }) => {
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user) return;
+    if (!user || saving || pendingPaymentSave) return;
+    if (profileId && section === "payments" && !initialPayment) return toast.error(t("paymentChange.loadError"));
     if (!form.name || !form.category || !form.phone || !form.location) {
       if (profileId && section === "payments") setParams({});
       return toast.error(t("businessEdit.requiredFields"));
@@ -326,14 +348,25 @@ const BusinessDashboard = ({ menuOnly = false }: { menuOnly?: boolean }) => {
       if (profileId && section !== "payments") setParams({ section: "payments" });
       return toast.error(t("businessEdit.orangeMoneyNeedsNumber"));
     }
-    setSaving(true);
+    const currentPayment = {
+      merchant_code: form.merchant_code.trim(), payment_number: form.payment_number.trim(),
+      orange_money_method: form.orange_money_method,
+    };
+    const paymentPayload = {
+      merchant_code: currentPayment.merchant_code || null,
+      payment_number: currentPayment.payment_number || null,
+      orange_money_method: currentPayment.orange_money_method || null,
+    };
+    const hasPaymentChange = profileId ? Boolean(initialPayment && (
+      currentPayment.merchant_code !== initialPayment.merchant_code.trim() ||
+      currentPayment.payment_number !== initialPayment.payment_number.trim() ||
+      currentPayment.orange_money_method !== initialPayment.orange_money_method
+    )) : Object.values(paymentPayload).some(Boolean);
     const payload = {
       name: form.name.trim(),
       category: form.category.trim(),
       phone: form.phone.trim(),
-      merchant_code: form.merchant_code.trim() || null,
-      payment_number: form.payment_number.trim() || null,
-      orange_money_method: form.orange_money_method || null,
+      ...(hasPaymentChange ? paymentPayload : {}),
       location: form.location.trim(),
       description: form.description.trim() || null,
       photo_url: form.photo_url.trim() || null,
@@ -343,40 +376,56 @@ const BusinessDashboard = ({ menuOnly = false }: { menuOnly?: boolean }) => {
       price_type: "combinar",
       user_id: user.id,
     };
-    const write = (body: typeof payload | Omit<typeof payload, "prep_time_minutes">) =>
-      profileId
-        ? supabase.from("profiles").update(body).eq("id", profileId).select(PUBLIC_PROFILE_COLUMNS).single()
-        : supabase.from("profiles").insert(body).select(PUBLIC_PROFILE_COLUMNS).single();
+    const persist = async (): Promise<boolean> => {
+      setSaving(true);
+      try {
+        const write = (body: typeof payload | Omit<typeof payload, "prep_time_minutes">) =>
+          profileId
+            ? supabase.from("profiles").update(body).eq("id", profileId).select(PUBLIC_PROFILE_COLUMNS).single()
+            : supabase.from("profiles").insert(body).select(PUBLIC_PROFILE_COLUMNS).single();
 
-    let { error, data } = await write(payload);
-    // A coluna prep_time_minutes chegou na migração 20260906000011. Se o front
-    // for para produção antes de a migração correr, o PostgREST devolve PGRST204
-    // e o restaurante ficava sem conseguir guardar o perfil. Guardamos o resto e
-    // avisamos. Este bloco pode desaparecer assim que a migração estiver aplicada.
-    if (error?.code === "PGRST204" && error.message.includes("prep_time_minutes")) {
-      const { prep_time_minutes: _omitted, ...withoutPrepTime } = payload;
-      ({ error, data } = await write(withoutPrepTime));
-      if (!error) toast.warning(t("businessEdit.prepTimeUnavailable"));
-    }
-    if (error) {
-      setSaving(false);
-      return toast.error(error.message);
-    }
-    if (data) {
-      setProfileId(data.id);
-      await supabase.rpc("register_as_business");
-    }
-    if (businessLocation) {
-      const { error: locationError } = await supabase.rpc("update_business_location", {
-        p_lat: businessLocation.lat, p_lng: businessLocation.lng,
-      });
-      if (locationError) {
+        let { error, data } = await write(payload);
+        // A coluna prep_time_minutes chegou na migração 20260906000011. Se o front
+        // for para produção antes de a migração correr, o PostgREST devolve PGRST204
+        // e o restaurante ficava sem conseguir guardar o perfil. Guardamos o resto e
+        // avisamos. Este bloco pode desaparecer assim que a migração estiver aplicada.
+        if (error?.code === "PGRST204" && error.message.includes("prep_time_minutes")) {
+          const { prep_time_minutes: _omitted, ...withoutPrepTime } = payload;
+          ({ error, data } = await write(withoutPrepTime));
+          if (!error) toast.warning(t("businessEdit.prepTimeUnavailable"));
+        }
+        if (error) {
+          toast.error(error.message === "orange_money_confirmation_required" ? t("paymentChange.saveError") : error.message);
+          return false;
+        }
+        if (hasPaymentChange) setInitialPayment(currentPayment);
+        if (data) {
+          setProfileId(data.id);
+          await supabase.rpc("register_as_business");
+        }
+        if (businessLocation) {
+          const { error: locationError } = await supabase.rpc("update_business_location", {
+            p_lat: businessLocation.lat, p_lng: businessLocation.lng,
+          });
+          if (locationError) {
+            toast.error(t("businessEdit.pickupSaveError"));
+            return true;
+          }
+        }
+        toast.success(t("businessEdit.profileSaved"));
+        return true;
+      } catch {
+        toast.error(t("common.error"));
+        return false;
+      } finally {
         setSaving(false);
-        return toast.error(t("businessEdit.pickupSaveError"));
       }
+    };
+    if (hasPaymentChange) {
+      setPendingPaymentSave(() => persist);
+      return;
     }
-    setSaving(false);
-    toast.success(t("businessEdit.profileSaved"));
+    await persist();
   };
 
   const moveMenuCategory = (from: number, to: number) => {
@@ -540,6 +589,9 @@ const BusinessDashboard = ({ menuOnly = false }: { menuOnly?: boolean }) => {
         {!standaloneMenu && <Card hidden={!!profileId && section !== "profile" && section !== "payments"}>
           <CardHeader><CardTitle className="text-base">{t(section === "payments" ? "restaurantProducts.payments" : "businessEdit.businessData")}</CardTitle></CardHeader>
           <CardContent>
+            {pendingPaymentSave && user && <RestaurantStaffPinRecovery
+              businessId={profileId ?? ""}
+              sensitiveAction={{ confirm: pendingPaymentSave, close: () => setPendingPaymentSave(null) }} />}
             <form onSubmit={save} className="grid gap-4">
               <fieldset hidden={!!profileId && section === "payments"} disabled={!!profileId && section === "payments"} className="space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center gap-4">
@@ -603,7 +655,12 @@ const BusinessDashboard = ({ menuOnly = false }: { menuOnly?: boolean }) => {
                 <p className="mt-0.5 text-caption text-muted-foreground">{t("businessEdit.prepTimeHint")}</p>
               </Field>
               </fieldset>
-              <fieldset hidden={!!profileId && section !== "payments"} disabled={!!profileId && section !== "payments"} className="space-y-4">
+              <fieldset hidden={!!profileId && section !== "payments"} disabled={!!profileId && (section !== "payments" || !initialPayment)} className="space-y-4">
+              {profileId && !initialPayment && (
+                <p className="text-sm text-muted-foreground" role="status">
+                  {t(paymentLoadFailed ? "paymentChange.loadError" : "common.loading")}
+                </p>
+              )}
               {/* Checkout, ponto 3: o dono ESCOLHE como recebe. O cliente vê só o
                   método escolhido (o servidor filtra em get_business_payment_info).
                   Os dois valores ficam guardados: trocar não apaga o outro. */}
@@ -729,7 +786,7 @@ const BusinessDashboard = ({ menuOnly = false }: { menuOnly?: boolean }) => {
                 </div>
               </Field>
               </fieldset>
-              <Button type="submit" disabled={saving} className="w-full">
+              <Button type="submit" disabled={saving || (!!profileId && section === "payments" && !initialPayment)} className="w-full">
                 {saving ? t("businessEdit.saving") : profileId ? t("businessEdit.saveChanges") : t("businessEdit.createProfile")}
               </Button>
             </form>

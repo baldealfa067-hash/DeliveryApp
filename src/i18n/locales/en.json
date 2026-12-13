@@ -1,4 +1,11 @@
 {
+  "paymentChange": {
+    "title": "Confirm Orange Money change",
+    "description": "You are changing how this restaurant receives payments. Confirm using your authenticator app. The owner will receive an iTudoo notification.",
+    "confirm": "Confirm and save",
+    "saveError": "Could not save the Orange Money change. Sign in again and retry.",
+    "loadError": "Could not load the payment details. Refresh before editing them."
+  },
   "staffPinRecovery": {
     "title": "Reset PIN",
     "member": "Staff member: {{name}}. The old PIN will no longer work.",

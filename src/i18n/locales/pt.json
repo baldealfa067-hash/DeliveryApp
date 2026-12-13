@@ -1,4 +1,11 @@
 {
+  "paymentChange": {
+    "title": "Confirmar alteração Orange Money",
+    "description": "Estás a mudar a forma como o restaurante recebe pagamentos. Confirma com a aplicação autenticadora. O dono receberá um aviso no iTudoo.",
+    "confirm": "Confirmar e guardar",
+    "saveError": "Não foi possível guardar a alteração Orange Money. Volta a iniciar sessão e tenta novamente.",
+    "loadError": "Não foi possível carregar os dados de pagamento. Atualiza a página antes de os editar."
+  },
   "staffPinRecovery": {
     "title": "Repor PIN",
     "member": "Funcionário: {{name}}. O PIN anterior deixará de funcionar.",
