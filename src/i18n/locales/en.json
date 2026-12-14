@@ -2001,6 +2001,8 @@
     "offerExpired": "Offer expired",
     "offerUnavailable": "This offer is no longer available.",
     "declineOffer": "Decline",
+    "confirmPickup": "Confirm pickup",
+    "pickupConfirmed": "Pickup confirmed",
     "pickupPhoto": "Photograph pickup",
     "deliveryPhoto": "Photograph delivery",
     "proofPackageHint": "Photograph the package. Avoid including people or personal information.",

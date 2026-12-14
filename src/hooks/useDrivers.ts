@@ -15,6 +15,7 @@ export interface Driver {
 }
 
 export interface Delivery {
+  restaurant_pickup: boolean;
   id: string;
   order_id: string;
   order_number?: number;
@@ -155,9 +156,9 @@ export const useMyDeliveries = (enabled: boolean = true) =>
   useQuery({
     queryKey: ["my-deliveries"],
     queryFn: async (): Promise<Delivery[]> => {
-      const { data, error } = await supabase.rpc("get_my_deliveries");
+      const { data, error } = await supabase.rpc("get_my_deliveries_with_pickup_policy");
       if (error) throw error;
-      return (data ?? []) as Delivery[];
+      return (data ?? []) as unknown as Delivery[];
     },
     refetchInterval: enabled ? 5000 : false,
     enabled,
@@ -187,6 +188,23 @@ export const useDeclineDelivery = () => {
       if (error) throw error;
     },
     onSettled: () => qc.invalidateQueries({ queryKey: ["available-deliveries"] }),
+  });
+};
+
+export const useConfirmRestaurantPickup = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (deliveryId: string) => {
+      const { error } = await supabase.rpc("confirm_restaurant_pickup", { p_delivery_id: deliveryId });
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["my-deliveries"] }),
+        qc.invalidateQueries({ queryKey: ["customer-orders"] }),
+        qc.invalidateQueries({ queryKey: ["prova-entrega"] }),
+      ]);
+    },
   });
 };
 

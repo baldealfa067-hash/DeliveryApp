@@ -17,6 +17,7 @@ import {
   Power,
   PowerOff,
   Camera,
+  Keyboard,
   Volume2,
 } from "lucide-react";
 import { latLng } from "leaflet";
@@ -43,6 +44,7 @@ import {
   useAcceptDelivery,
   useDeclineDelivery,
   useSubmitDeliveryPhoto,
+  useConfirmRestaurantPickup,
   useValidateDeliveryCode,
   useUpdateDeliveryTracking,
   useUpdateDriverLocation,
@@ -118,6 +120,7 @@ const DriverDashboard = () => {
   const [codeDeliveryId, setCodeDeliveryId] = useState<string | null>(null);
   const [deliveryCode, setDeliveryCode] = useState("");
   const validateCode = useValidateDeliveryCode();
+  const confirmRestaurantPickup = useConfirmRestaurantPickup();
   const [submittingProof, setSubmittingProof] = useState(false);
   const createProof = useSubmitDeliveryPhoto();
   const [driverPosition, setDriverPosition] = useState<{ lat: number; lng: number } | null>(null);
@@ -531,6 +534,7 @@ const DriverDashboard = () => {
 
         {activeDeliveries.map(delivery => {
           const pickup = delivery.status === "aceite";
+          const requiresPickupPhoto = pickup && !delivery.restaurant_pickup;
           const lat = pickup ? delivery.restaurant_lat : delivery.customer_lat;
           const lng = pickup ? delivery.restaurant_lng : delivery.customer_lng;
           const hasPoint = lat != null && lng != null && Number.isFinite(lat) && Number.isFinite(lng)
@@ -595,24 +599,33 @@ const DriverDashboard = () => {
                 )}
                 <DeliveryPayload items={delivery.items} orderTotal={delivery.order_total}
                   deliveryFee={delivery.delivery_fee} paymentMethod={delivery.payment_method} paymentStatus={delivery.payment_status} />
-                {pickup && !nearby && (
+                {requiresPickupPhoto && !nearby && (
                   <p className="mt-3 text-sm text-muted-foreground">
                     {t(!hasPoint ? "driverDashboard.proofMissingPoint" : !driverPosition
                       ? "driverDashboard.proofGpsRequired" : "driverDashboard.proofGetCloser")}
                   </p>
                 )}
-                <Button className="mt-3 h-12 w-full" disabled={pickup && !nearby} onClick={() => {
+                <Button className="mt-3 h-12 w-full" disabled={(requiresPickupPhoto && !nearby) || confirmRestaurantPickup.isPending} onClick={() => {
                   if (!pickup) {
                     setDeliveryCode("");
                     setCodeDeliveryId(delivery.id);
+                    return;
+                  }
+                  if (!requiresPickupPhoto) {
+                    confirmRestaurantPickup.mutate(delivery.id, {
+                      onSuccess: () => toast.success(t("driverDashboard.pickupConfirmed")),
+                      onError: (error) => toast.error(error.message || t("driverDashboard.proofRequired")),
+                    });
                     return;
                   }
                   setSelectedDeliveryId(delivery.id);
                   setPhotoPreview(null);
                   setProofDialogOpen(true);
                 }}>
-                  <Camera aria-hidden="true" />
-                  {t(pickup ? "driverDashboard.pickupPhoto" : "deliveryConfirmation.enterCode")}
+                  {requiresPickupPhoto ? <Camera aria-hidden="true" />
+                    : pickup ? <Package aria-hidden="true" /> : <Keyboard aria-hidden="true" />}
+                  {t(requiresPickupPhoto ? "driverDashboard.pickupPhoto"
+                    : pickup ? "driverDashboard.confirmPickup" : "deliveryConfirmation.enterCode")}
                 </Button>
               </CardContent>
             </Card>

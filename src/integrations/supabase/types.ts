@@ -2865,6 +2865,8 @@ export type Database = {
         }[]
       }
       get_my_bornaal_id: { Args: never; Returns: string }
+      confirm_restaurant_pickup: { Args: { p_delivery_id: string }; Returns: undefined }
+      get_my_deliveries_with_pickup_policy: { Args: Record<PropertyKey, never>; Returns: Json[] }
       get_my_deliveries: {
         Args: never
         Returns: {

@@ -2001,6 +2001,8 @@
     "offerExpired": "Offre expirée",
     "offerUnavailable": "Cette offre n’est plus disponible.",
     "declineOffer": "Refuser",
+    "confirmPickup": "Confirmer la collecte",
+    "pickupConfirmed": "Collecte confirmée",
     "pickupPhoto": "Photographier la collecte",
     "deliveryPhoto": "Photographier la livraison",
     "proofPackageHint": "Photographie le colis. Évite les personnes et les données personnelles.",
