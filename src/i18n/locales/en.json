@@ -1,5 +1,10 @@
 {
   "marketList": {
+    "cashInput": "Cash handed over (CFA, optional)",
+    "cashHint": "How much you gave the shopper. This is not a supplier payment.",
+    "cashHanded": "Cash handed over",
+    "cashBalance": "Estimated balance",
+    "cashOver": "Over cash handed over",
     "subtitle": "Plan purchases for the kitchen and bar.",
     "planDetails": "List details",
     "receiptDetails": "Purchase details",

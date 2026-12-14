@@ -1,5 +1,10 @@
 {
   "marketList": {
+    "cashInput": "Dinheru entregadu (FCFA, opsional)",
+    "cashHint": "Valor ku bu entrega pa kin ku ta bai kumpra. Ka i pagamentu pa furnisedor.",
+    "cashHanded": "Dinheru entregadu",
+    "cashBalance": "Sobra prevista",
+    "cashOver": "Mas di valor entregadu",
     "subtitle": "Planea kumpras di kuzina i bar.",
     "planDetails": "Dadus di ficha",
     "receiptDetails": "Dadus di kumpra",

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { CalendarDays, CheckCircle2, ChefHat, ClipboardList, FileDown, History, Plus, Printer, Search, ShoppingBasket, Wine } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -62,6 +62,8 @@ export function RestaurantMarketLists({ businessId, businessName }: { businessId
   const [id, setId] = useState<string | null>(null);
   const [date, setDate] = useState(today);
   const [supplier, setSupplier] = useState("");
+  const [cash, setCash] = useState("");
+  const cashHintId = useId();
   const [lines, setLines] = useState<Editable[]>([]);
   const [method, setMethod] = useState("");
   const [filter, setFilter] = useState("");
@@ -71,18 +73,19 @@ export function RestaurantMarketLists({ businessId, businessName }: { businessId
   const selectList = (row: List, next: "preview" | "edit" | "receive") => {
     setActive(row); setId(row.id); setMode(next);
     setDate(next === "receive" ? businessDay : row.planned_on);
-    setSupplier(row.preferred_supplier_id ?? ""); setLines(fromSaved(row));
+    setSupplier(row.preferred_supplier_id ?? ""); setCash(row.cash_handed == null ? "" : String(row.cash_handed)); setLines(fromSaved(row));
     setMethod(""); setFilter(""); setError("");
   };
   const reset = () => {
     setMode("new"); setActive(null); setId(null); setDate(today); setLines([]);
-    setSupplier(""); setMethod(""); setFilter(""); setError("");
+    setSupplier(""); setCash(""); setMethod(""); setFilter(""); setError("");
   };
   const save = useMutation({
     retry: false,
     mutationFn: async (key: string) => {
-      const { error } = await supabase.rpc("save_restaurant_market_list", {
+      const { error } = await supabase.rpc("save_restaurant_market_list_cash", {
         p_id: key, p_business_id: businessId, p_planned_on: date, p_lines: values(lines, false),
+        ...(cash !== "" ? { p_cash_handed: Number(cash) } : {}),
         ...(supplier ? { p_supplier_id: supplier } : {}),
       });
       if (error) throw error;
@@ -123,9 +126,16 @@ export function RestaurantMarketLists({ businessId, businessName }: { businessId
   const print = async (pdf: boolean) => {
     if (!active) return;
     const rows = active.lines as unknown as Line[];
+    const estimate = rows.reduce((sum, row) => sum + (row.line_total ?? 0), 0);
+    const projected = active.cash_handed == null ? null : active.cash_handed - estimate;
+    const showBalance = projected !== null && (projected < 0 || rows.every((row) => row.line_total !== null));
     const doc: RestaurantPrintDocument = { business: { name: businessName }, meta: [
       t("marketList.plannedOn") + ": " + dateText(active.planned_on),
       ...(active.preferred_supplier_name ? [t("marketList.supplier") + ": " + active.preferred_supplier_name] : []),
+      ...(active.cash_handed == null ? [] : [t("marketList.cashHanded") + ": " + formatCFA(active.cash_handed)]),
+      ...(showBalance && projected !== null ? [
+        t(projected < 0 ? "marketList.cashOver" : "marketList.cashBalance") + ": " + formatCFA(Math.abs(projected)),
+      ] : []),
       t("marketList.notReceipt"),
     ], rows: departments.flatMap((department) => {
       const group = rows.filter((row) => row.category === department);
@@ -133,7 +143,7 @@ export function RestaurantMarketLists({ businessId, businessName }: { businessId
         ...group.map((r) => ({ label: "[ ] " + r.name, value: r.quantity + " " + r.unit,
           detail: r.line_total === null ? undefined : formatCFA(r.line_total) }))] : [];
     }) };
-    if (rows.some((r) => r.line_total !== null)) doc.total = { label: t("marketList.estimate"), value: formatCFA(rows.reduce((sum, r) => sum + (r.line_total ?? 0), 0)) };
+    if (rows.some((r) => r.line_total !== null)) doc.total = { label: t("marketList.estimate"), value: formatCFA(estimate) };
     try {
       setError("");
       if (pdf) await downloadReceiptPdf(t("marketList.title"), doc, `feira-${active.planned_on}-${active.id.slice(0,8)}.pdf`);
@@ -152,6 +162,20 @@ export function RestaurantMarketLists({ businessId, businessName }: { businessId
   };
   const total = lines.reduce((sum, line) => sum + Number(line.line_total), 0);
   const history = lists.data ?? [];
+  const budget = cash === "" ? null : Number(cash);
+  const cashBalance = (amount: number, subtotal: number, allPriced: boolean) => {
+    const delta = amount - subtotal;
+    return <div className="space-y-1.5 rounded-xl border bg-muted/20 p-3 text-sm">
+      <div className="flex flex-wrap justify-between gap-1.5">
+        <span className="text-muted-foreground">{t("marketList.cashHanded")}</span>
+        <strong className="tabular-nums">{formatCFA(amount)}</strong>
+      </div>
+      {(allPriced || delta < 0) && <div className={`flex flex-wrap justify-between gap-1.5 ${delta < 0 ? "font-medium text-destructive" : "text-muted-foreground"}`}>
+        <span>{t(delta < 0 ? "marketList.cashOver" : "marketList.cashBalance")}</span>
+        <strong className="tabular-nums">{formatCFA(Math.abs(delta))}</strong>
+      </div>}
+    </div>;
+  };
 
   return <section className="mx-auto w-full min-w-0 max-w-6xl space-y-5">
     <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-4 sm:p-5">
@@ -169,6 +193,7 @@ export function RestaurantMarketLists({ businessId, businessName }: { businessId
       <h3 className="font-semibold">{dateText(active.planned_on)} · {t(active.validated_at ? "marketList.validated" : "marketList.planned")}</h3>
       {active.validated_at && active.bought_on && <p>{t("marketList.boughtOn")}: {dateText(active.bought_on)}</p>}
       {active.validated_at && <p className="text-sm text-muted-foreground">{t("marketList.originalPlan")}</p>}
+      {active.cash_handed != null && cashBalance(active.cash_handed, total, lines.every((line) => line.line_total !== ""))}
       {active.preferred_supplier_name && <p>{t("marketList.supplier")}: {active.preferred_supplier_name}</p>}
       {departments.map((group) => {
         const rows = lines.filter((line) => line.category === group);
@@ -216,6 +241,13 @@ export function RestaurantMarketLists({ businessId, businessName }: { businessId
                   {suppliers.data?.filter((s) => s.name !== anonymousSupplier).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                 </select>
               </label>
+              {!receiving && <div className="min-w-0">
+                <label className={labelClass}>{t("marketList.cashInput")}
+                  <Input type="number" inputMode="numeric" min="0" max="999999999" step="1" placeholder="60000"
+                    aria-describedby={cashHintId} value={cash} onChange={(e) => setCash(e.target.value)} />
+                </label>
+                <p id={cashHintId} className="mt-1 text-xs text-muted-foreground">{t("marketList.cashHint")}</p>
+              </div>}
             </div>
             {(catalog.isError || suppliers.isError) && <p className="mt-2 text-sm text-destructive" role="alert">{t("marketList.loadError")}</p>}
           </Step>
@@ -311,6 +343,7 @@ export function RestaurantMarketLists({ businessId, businessName }: { businessId
               <p className="text-xs font-medium text-muted-foreground">{t(receiving ? "marketList.actualTotal" : "marketList.estimate")}</p>
               <p className="mt-1 break-words text-2xl font-bold tracking-tight tabular-nums">{formatCFA(total)}</p>
             </div>
+            {!receiving && budget !== null && cashBalance(budget, total, lines.length > 0 && lines.every((line) => line.line_total !== ""))}
             <Button className="w-full" type="submit" disabled={!lines.length || pending || (receiving && (!method || (method === "unpaid" && !supplier)))}>
               {t(pending ? "common.loading" : receiving ? "marketList.validate" : "marketList.save")}
             </Button>

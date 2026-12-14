@@ -1,5 +1,10 @@
 {
   "marketList": {
+    "cashInput": "Argent remis (FCFA, facultatif)",
+    "cashHint": "Montant remis à la personne chargée des achats. Ce n’est pas un paiement au fournisseur.",
+    "cashHanded": "Argent remis",
+    "cashBalance": "Reste estimé",
+    "cashOver": "Dépasse le montant remis",
     "subtitle": "Planifiez les achats de la cuisine et du bar.",
     "planDetails": "Détails de la fiche",
     "receiptDetails": "Détails de l’achat",

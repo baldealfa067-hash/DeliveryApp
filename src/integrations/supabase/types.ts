@@ -1181,7 +1181,7 @@ export type Database = {
       restaurant_market_lists: {
         Row: { id: string; business_id: string; planned_on: string; preferred_supplier_id: string | null;
           preferred_supplier_name: string | null; lines: Json; bought_on: string | null;
-          purchase_id: string | null; validated_at: string | null; created_at: string }
+          purchase_id: string | null; validated_at: string | null; created_at: string; cash_handed: number | null }
         Insert: never
         Update: never
         Relationships: []
@@ -2995,6 +2995,10 @@ export type Database = {
       pay_restaurant_customer_credit: {
         Args: { p_id: string; p_credit_id: string; p_amount: number; p_method: string }
         Returns: undefined
+      }
+      save_restaurant_market_list_cash: {
+        Args: { p_id: string; p_business_id: string; p_planned_on: string; p_lines: Json; p_supplier_id?: string; p_cash_handed?: number }
+        Returns: string
       }
       save_restaurant_market_list: {
         Args: { p_id: string; p_business_id: string; p_planned_on: string; p_lines: Json; p_supplier_id?: string }

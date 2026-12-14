@@ -1,5 +1,10 @@
 {
   "marketList": {
+    "cashInput": "Dinheiro entregue (FCFA, opcional)",
+    "cashHint": "Quanto entregaste à pessoa que vai às compras. Não é um pagamento ao fornecedor.",
+    "cashHanded": "Dinheiro entregue",
+    "cashBalance": "Sobra prevista",
+    "cashOver": "Acima do valor entregue",
     "subtitle": "Planeia as compras da cozinha e do bar.",
     "planDetails": "Dados da ficha",
     "receiptDetails": "Dados da compra",
