@@ -1,3 +1,4 @@
+import { RestaurantMarketLists } from "@/components/RestaurantMarketLists";
 import { RestaurantAiAssistant } from "@/components/RestaurantAiAssistant";
 import { RestaurantPrintContext } from "@/components/RestaurantPrintContext";
 import { RestaurantPayroll } from "@/components/RestaurantPayroll";
@@ -114,6 +115,7 @@ const BusinessDashboard = () => {
       ["produtos", Package, "restaurantProducts.title", owner],
       ["receitas", BookOpen, "restaurantRecipes.title", owner],
       ["compras", ShoppingCart, "restaurantOps.purchases", owner],
+      ["feira", ShoppingCart, "marketList.title", owner],
       ["fornecedores", Users, "restaurantOps.suppliers", owner],
       ["stock", Package, "restaurantOps.inventory", owner],
       ["despesas", DollarSign, "restaurantOps.expenses", owner],
@@ -642,6 +644,9 @@ const BusinessDashboard = () => {
               <RestaurantCredit businessId={profile.id} userId={user.id} canRecordHistorical={owner} />
             </TabsContent>}
             {owner && <TabsContent value="compras" className="mt-0 min-w-0"><RestaurantPurchases businessId={profile.id} /></TabsContent>}
+            {owner && <TabsContent value="feira" className="mt-0 min-w-0">
+              <RestaurantMarketLists key={profile.id} businessId={profile.id} businessName={profile.name} />
+            </TabsContent>}
             {owner && <TabsContent value="fornecedores" className="mt-0 min-w-0"><RestaurantSuppliers businessId={profile.id} /></TabsContent>}
             {owner && <TabsContent value="stock" className="mt-0 min-w-0"><RestaurantInventory businessId={profile.id} /></TabsContent>}
             {owner && <TabsContent value="financeiro" className="mt-0 min-w-0"><RestaurantFinance businessId={profile.id} /></TabsContent>}

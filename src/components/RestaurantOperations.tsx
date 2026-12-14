@@ -19,7 +19,7 @@ import { whatsappNumber } from "@/lib/whatsapp";
 const selectClass = "h-10 w-full rounded-md border bg-background px-2 text-sm";
 type Method = "cash" | "orange_money";
 
-function useSuppliers(businessId: string) {
+export function useSuppliers(businessId: string) {
   return useQuery({
     queryKey: ["restaurant-suppliers", businessId],
     queryFn: async () => {
@@ -55,7 +55,7 @@ async function readPages<T>(fetchPage: (from: number, to: number) => Promise<T[]
   }
 }
 
-function useCatalog(businessId: string) {
+export function useCatalog(businessId: string) {
   return useQuery({
     queryKey: ["restaurant-products", businessId],
     queryFn: async () => {
