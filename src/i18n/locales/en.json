@@ -2252,6 +2252,8 @@
     "addForCustomer": "New order for this customer",
     "destinationTable": "Destination table",
     "moveTable": "Move to table",
+    "saveTable": "Save table",
+    "tableNotSaved": "The table is not assigned until you save.",
     "tableMoved": "Order moved to table {{number}}.",
     "moveFailed": "Could not move this order to another table.",
     "configurePickup": "Set pickup point",

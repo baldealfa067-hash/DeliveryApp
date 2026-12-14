@@ -1902,6 +1902,8 @@
     "addForCustomer": "Pedido nobu pa es kliente",
     "destinationTable": "Mesa di destinu",
     "moveTable": "Muda mesa",
+    "saveTable": "Guarda mesa",
+    "tableNotSaved": "Mesa ka ta atribuidu antis di guarda.",
     "tableMoved": "Pedido muda pa mesa {{number}}.",
     "moveFailed": "I ka pudi muda mesa di es pedido.",
     "configurePickup": "Konfigura lugar di rekodja",

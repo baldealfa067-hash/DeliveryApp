@@ -2252,6 +2252,8 @@
     "addForCustomer": "Novo pedido para este cliente",
     "destinationTable": "Mesa de destino",
     "moveTable": "Mudar de mesa",
+    "saveTable": "Guardar mesa",
+    "tableNotSaved": "A mesa só é atribuída depois de guardares.",
     "tableMoved": "Pedido movido para a mesa {{number}}.",
     "moveFailed": "Não foi possível mudar a mesa deste pedido.",
     "configurePickup": "Configurar ponto de recolha",

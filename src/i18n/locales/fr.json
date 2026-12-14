@@ -2252,6 +2252,8 @@
     "addForCustomer": "Nouvelle commande pour ce client",
     "destinationTable": "Table de destination",
     "moveTable": "Changer de table",
+    "saveTable": "Enregistrer la table",
+    "tableNotSaved": "La table ne sera attribuée qu’après l’enregistrement.",
     "tableMoved": "Commande déplacée vers la table {{number}}.",
     "moveFailed": "Impossible de déplacer cette commande.",
     "configurePickup": "Configurer le point de retrait",

@@ -381,10 +381,16 @@ const OrderManagement = ({ businessId, canCancel, newOrder, onNewOrderOpened, on
         </div>
         {selected.source === "manual" && selected.consumption_option === "comer_no_local" &&
           selected.payment_status === "pendente" && ["novo", "confirmado", "em_preparacao", "na_cozinha", "pronto"].includes(selected.status) && (
-            <details className="rounded-md border px-2 py-1">
-              <summary className="cursor-pointer p-1 text-sm font-medium">{t("restaurantPos.moveBill")}</summary>
-              <MoveOrderTable order={selected} />
-            </details>
+            selected.table_number ? (
+              <details className="rounded-md border px-2 py-1">
+                <summary className="cursor-pointer p-1 text-sm font-medium">{t("restaurantPos.moveBill")}</summary>
+                <MoveOrderTable order={selected} />
+              </details>
+            ) : (
+              <section className="rounded-md border px-2 py-2">
+                <MoveOrderTable order={selected} />
+              </section>
+            )
           )}
         <details className="rounded-md border px-2 py-1">
           <summary className="cursor-pointer p-1 text-sm font-medium">{t("orderPrint.title")}</summary>
@@ -575,48 +581,64 @@ const OrderActions = ({
   );
 };
 
-function MoveOrderTable({ order }: { order: Order }) {
+export function MoveOrderTable({ order }: { order: Order }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const [destination, setDestination] = useState("");
   const tableNumber = Number(destination);
   const tables = useRestaurantTables(order.business_id);
-  const available = tables.data?.some((entry) => entry.table_number === tableNumber && !entry.occupied);
+  const available = tables.data?.some((entry) => Number(entry.table_number) === tableNumber && !entry.occupied);
   const move = useMutation({
-    mutationFn: async () => {
+    // A table move is not an offline order: surface a failed save rather than
+    // leaving a selection looking saved or replaying it later unexpectedly.
+    networkMode: "always",
+    retry: false,
+    mutationFn: async (number: number) => {
       const { data, error } = await supabase.rpc("move_manual_order_table", {
         p_order_id: order.id,
-        p_table_number: tableNumber,
+        p_table_number: number,
       });
-      if (error || !data) throw new Error(error?.message ?? t("manualOrder.moveFailed"));
+      if (error || data !== true) throw new Error(error?.message ?? t("manualOrder.moveFailed"));
     },
-    onSuccess: async () => {
-      await qc.invalidateQueries({ queryKey: ["business-orders", order.business_id] });
-      void qc.invalidateQueries({ queryKey: ["restaurant-tables", order.business_id] });
+    onSuccess: async (_, number) => {
+      await Promise.all(["business-orders", "restaurant-tables", "restaurant-cashier-queue"].map((key) =>
+        qc.invalidateQueries({ queryKey: [key, order.business_id] })));
       setDestination("");
-      toast.success(t("manualOrder.tableMoved", { number: tableNumber }));
+      toast.success(t("manualOrder.tableMoved", { number }));
     },
-    onError: (error: Error) => {
+    onError: () => {
       void qc.invalidateQueries({ queryKey: ["restaurant-tables", order.business_id] });
-      toast.error(error.message);
+      void qc.invalidateQueries({ queryKey: ["business-orders", order.business_id] });
     },
   });
+  const canSave = !!available && !!destination && !tables.isError && !move.isPending
+    && tableNumber !== order.table_number;
 
   return (
-    <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); if (available) move.mutate(); }}>
-      <label className="flex-1 space-y-1 text-sm">
-        <span>{t("manualOrder.destinationTable")}</span>
-        <select className="block h-10 w-full rounded-md border bg-background px-2"
-          value={destination} onChange={(event) => setDestination(event.target.value)}>
-          <option value="">{t("restaurantTables.choose")}</option>
-          {tables.data?.map((entry) => <option key={entry.table_number} value={entry.table_number}
-            disabled={entry.occupied || entry.table_number === order.table_number}>
-            {t("manualOrder.table", { number: entry.table_number })} · {t(entry.occupied ? "restaurantTables.occupied" : "restaurantTables.free")}
-          </option>)}
-        </select>
-      </label>
-      <Button variant="outline" type="submit" disabled={move.isPending || !available || tableNumber === order.table_number}>{t("restaurantPos.moveBill")}</Button>
-    </form>
+    <div className="space-y-1">
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="flex-1 space-y-1 text-sm">
+          <span>{t("manualOrder.destinationTable")}</span>
+          <select className="block h-10 w-full rounded-md border bg-background px-2"
+            value={destination} disabled={move.isPending}
+            onChange={(event) => { move.reset(); setDestination(event.target.value); }}>
+            <option value="">{t("restaurantTables.choose")}</option>
+            {tables.data?.map((entry) => <option key={entry.table_number} value={entry.table_number}
+              disabled={entry.occupied || Number(entry.table_number) === order.table_number}>
+              {t("manualOrder.table", { number: entry.table_number })} · {t(entry.occupied ? "restaurantTables.occupied" : "restaurantTables.free")}
+            </option>)}
+          </select>
+        </label>
+        <Button variant="outline" type="button" disabled={!canSave} onClick={() => move.mutate(tableNumber)}>
+          {move.isPending ? t("common.loading") : t("manualOrder.saveTable")}
+        </Button>
+      </div>
+      {tables.isError ? <Button type="button" variant="ghost" size="sm" onClick={() => void tables.refetch()}>
+        {t("common.tryAgain")}
+      </Button> : move.isError ? <p role="alert" className="text-sm text-destructive">{move.error.message}</p>
+        : move.isPending ? <p role="status" className="text-sm">{t("common.loading")}</p>
+        : destination ? <p className="text-sm text-muted-foreground">{t("manualOrder.tableNotSaved")}</p> : null}
+    </div>
   );
 }
 
