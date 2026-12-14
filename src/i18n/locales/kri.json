@@ -1,5 +1,17 @@
 {
   "marketList": {
+    "subtitle": "Planea kumpras di kuzina i bar.",
+    "planDetails": "Dadus di ficha",
+    "receiptDetails": "Dadus di kumpra",
+    "summary": "Resumu di ficha",
+    "addProducts": "Djunta produtus",
+    "searchHint": "Izemplu: arroz, oliu o sumu",
+    "noProducts": "Ka atcha produtus pa es distinu.",
+    "addNamed": "Djunta {{name}}",
+    "addShort": "Djunta",
+    "selectedProducts": "Artigus na ficha",
+    "receivedProducts": "Artigus ku tchiga",
+    "emptyItems": "Ainda ka djunta artigu. Skodje un produtu la riba.",
     "originalPlan": "I ficha orijinal. Valor final sta na Kumpras.",
     "title": "Lista di fera",
     "new": "Ficha nobu",

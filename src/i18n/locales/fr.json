@@ -1,5 +1,17 @@
 {
   "marketList": {
+    "subtitle": "Planifiez les achats de la cuisine et du bar.",
+    "planDetails": "Détails de la fiche",
+    "receiptDetails": "Détails de l’achat",
+    "summary": "Résumé de la fiche",
+    "addProducts": "Ajouter des produits",
+    "searchHint": "Ex. : riz, huile ou jus",
+    "noProducts": "Aucun produit trouvé pour ce service.",
+    "addNamed": "Ajouter {{name}}",
+    "addShort": "Ajouter",
+    "selectedProducts": "Articles de la fiche",
+    "receivedProducts": "Articles reçus",
+    "emptyItems": "Aucun article ajouté. Choisissez un produit ci-dessus.",
     "originalPlan": "Voici la fiche d’origine. Les montants finaux figurent dans Achats.",
     "title": "Liste de marché",
     "new": "Nouvelle fiche",

@@ -1,5 +1,17 @@
 {
   "marketList": {
+    "subtitle": "Planeia as compras da cozinha e do bar.",
+    "planDetails": "Dados da ficha",
+    "receiptDetails": "Dados da compra",
+    "summary": "Resumo da ficha",
+    "addProducts": "Adicionar produtos",
+    "searchHint": "Ex.: arroz, óleo ou sumo",
+    "noProducts": "Nenhum produto encontrado para este destino.",
+    "addNamed": "Adicionar {{name}}",
+    "addShort": "Adicionar",
+    "selectedProducts": "Artigos na ficha",
+    "receivedProducts": "Artigos recebidos",
+    "emptyItems": "Ainda não adicionaste artigos. Escolhe um produto acima.",
     "originalPlan": "Esta é a ficha original. Os valores finais estão em Compras.",
     "title": "Lista de Feira",
     "new": "Nova ficha",

@@ -36,11 +36,11 @@ afterEach(cleanup);
 
 it("saves and exports a grouped draft before allowing a debt on one validated batch", async () => {
   render(<QueryClientProvider client={new QueryClient()}><RestaurantMarketLists businessId="test" businessName="Restaurante Teste" /></QueryClientProvider>);
-  fireEvent.change(screen.getByLabelText("Selecionar produto"), { target: { value: "rice" } });
-  fireEvent.click(screen.getByRole("button", { name: "Adicionar artigo" }));
-  fireEvent.change(screen.getByLabelText("Destino"), { target: { value: "bar" } });
-  fireEvent.change(screen.getByLabelText("Selecionar produto"), { target: { value: "juice" } });
-  fireEvent.click(screen.getByRole("button", { name: "Adicionar artigo" }));
+  fireEvent.change(screen.getByRole("searchbox", { name: "Pesquisar produtos" }), { target: { value: "arroz" } });
+  expect(screen.queryByRole("button", { name: "Adicionar Sumo" })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Adicionar Arroz" }));
+  fireEvent.click(screen.getByRole("button", { name: "Bar e bebidas" }));
+  fireEvent.click(screen.getByRole("button", { name: "Adicionar Sumo" }));
   fireEvent.click(screen.getByRole("button", { name: "Guardar ficha" }));
   const pdf = await screen.findByRole("button", { name: "Baixar PDF" });
   expect(mocks.rpc.mock.calls.map(([name]) => name)).toEqual(["save_restaurant_market_list"]);

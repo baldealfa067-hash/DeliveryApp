@@ -1,5 +1,17 @@
 {
   "marketList": {
+    "subtitle": "Plan purchases for the kitchen and bar.",
+    "planDetails": "List details",
+    "receiptDetails": "Purchase details",
+    "summary": "List summary",
+    "addProducts": "Add products",
+    "searchHint": "E.g. rice, oil or juice",
+    "noProducts": "No products found for this department.",
+    "addNamed": "Add {{name}}",
+    "addShort": "Add",
+    "selectedProducts": "Items on the list",
+    "receivedProducts": "Items received",
+    "emptyItems": "No items added. Choose a product above.",
     "originalPlan": "This is the original list. The final amounts are under Purchases.",
     "title": "Market shopping list",
     "new": "New list",
