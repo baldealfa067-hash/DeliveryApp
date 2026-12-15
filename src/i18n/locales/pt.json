@@ -2599,5 +2599,28 @@
     "success": "Promoção aplicada com sucesso",
     "disabled": "Promoção desativada",
     "error": "Não foi possível guardar a promoção"
+  },
+  "fleetRoutes": {
+    "tab": "Preços",
+    "title": "Preços por trajeto",
+    "hint": "Define um preço único para todos os motoristas da frota. O preço de regresso pode ser diferente.",
+    "origin": "Bairro de partida",
+    "destination": "Bairro de destino",
+    "price": "Preço (FCFA)",
+    "save": "Guardar preço",
+    "choose": "Escolher bairro",
+    "newBairro": "Novo bairro",
+    "add": "Adicionar bairro",
+    "savedRoutes": "Trajetos guardados",
+    "empty": "Ainda não há trajetos.",
+    "active": "Ativo",
+    "paused": "Em pausa",
+    "edit": "Editar",
+    "pause": "Pausar",
+    "resume": "Reativar",
+    "saved": "Guardado.",
+    "failed": "Não foi possível carregar ou guardar. Tenta de novo.",
+    "retry": "Tentar de novo",
+    "managerOnly": "Só o responsável da frota pode gerir a sua tabela."
   }
 }

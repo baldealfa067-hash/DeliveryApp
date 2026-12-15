@@ -2285,5 +2285,28 @@
     "success": "Promoson aplikadu ku susesu",
     "disabled": "Promoson disativadu",
     "error": "Ka pudi guarda promoson"
+  },
+  "fleetRoutes": {
+    "tab": "Presus",
+    "title": "Presu pa trajetu",
+    "hint": "Pui un so presu pa tudu motorista di frota. Presu di volta pudi sedu diferenti.",
+    "origin": "Bairu di partida",
+    "destination": "Bairu di distinu",
+    "price": "Presu (FCFA)",
+    "save": "Guarda presu",
+    "choose": "Skudji bairu",
+    "newBairro": "Bairu nobu",
+    "add": "Djunta bairu",
+    "savedRoutes": "Trajetus guardadu",
+    "empty": "Ka ten trajetu inda.",
+    "active": "Ativu",
+    "paused": "Na pausa",
+    "edit": "Edita",
+    "pause": "Pausa",
+    "resume": "Ativa di nobu",
+    "saved": "Guardadu.",
+    "failed": "Ka konsigui karrega nin guarda. Tenta di nobu.",
+    "retry": "Tenta di nobu",
+    "managerOnly": "Só responsavel di frota pudi giri si tabela."
   }
 }

@@ -2599,5 +2599,28 @@
     "success": "Promotion appliquée avec succès",
     "disabled": "Promotion désactivée",
     "error": "Impossible d'enregistrer la promotion"
+  },
+  "fleetRoutes": {
+    "tab": "Tarifs",
+    "title": "Tarifs par trajet",
+    "hint": "Fixez un prix unique pour tous les livreurs de la flotte. Le trajet retour peut avoir un autre prix.",
+    "origin": "Quartier de départ",
+    "destination": "Quartier de destination",
+    "price": "Prix (FCFA)",
+    "save": "Enregistrer le tarif",
+    "choose": "Choisir un quartier",
+    "newBairro": "Nouveau quartier",
+    "add": "Ajouter un quartier",
+    "savedRoutes": "Trajets enregistrés",
+    "empty": "Aucun trajet pour le moment.",
+    "active": "Actif",
+    "paused": "En pause",
+    "edit": "Modifier",
+    "pause": "Mettre en pause",
+    "resume": "Réactiver",
+    "saved": "Enregistré.",
+    "failed": "Impossible de charger ou d’enregistrer. Réessayez.",
+    "retry": "Réessayer",
+    "managerOnly": "Seul le responsable de la flotte peut gérer sa grille."
   }
 }

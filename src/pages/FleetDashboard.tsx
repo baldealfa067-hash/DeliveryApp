@@ -1,3 +1,4 @@
+import { FleetRoutePrices } from "@/components/FleetRoutePrices";
 import { DeliveryNeighborhoodCoverage } from "@/components/DeliveryNeighborhoodCoverage";
 import { PasswordInput } from "@/components/ui/password-input";
 import { DeliveryContactImageUpload } from "@/components/DeliveryContactImage";
@@ -181,8 +182,9 @@ const FleetDashboard = () => {
       </div>
 
       <Tabs defaultValue="motoristas">
-        <TabsList className="w-full">
+        <TabsList className="w-full h-auto flex-wrap">
           <TabsTrigger value="motoristas" className="flex-1">{t("fleetDashboard.tabDrivers")}</TabsTrigger>
+          <TabsTrigger value="prices" className="flex-1">{t("fleetRoutes.tab")}</TabsTrigger>
           <TabsTrigger value="coverage" className="flex-1">{t("deliveryCoverage.tab")}</TabsTrigger>
           <TabsTrigger value="caixa" className="flex-1">{t("fleetDashboard.tabCash")}</TabsTrigger>
           <TabsTrigger value="financeiro" className="flex-1">{t("fleetDashboard.tabFinance")}</TabsTrigger>
@@ -320,6 +322,10 @@ const FleetDashboard = () => {
               </CardContent>
             </Card>
           ))}
+        </TabsContent>
+
+        <TabsContent value="prices" className="mt-3">
+          <FleetRoutePrices key={`${user.id}:${metrics.fleet_id}`} userId={user.id} fleetId={metrics.fleet_id} />
         </TabsContent>
 
         <TabsContent value="coverage" className="space-y-3 mt-3">

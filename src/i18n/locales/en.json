@@ -2599,5 +2599,28 @@
     "success": "Promotion applied successfully",
     "disabled": "Promotion disabled",
     "error": "Unable to save the promotion"
+  },
+  "fleetRoutes": {
+    "tab": "Prices",
+    "title": "Route prices",
+    "hint": "Set one price for all fleet drivers. A return trip can have a different price.",
+    "origin": "Pickup neighbourhood",
+    "destination": "Delivery neighbourhood",
+    "price": "Price (FCFA)",
+    "save": "Save price",
+    "choose": "Choose a neighbourhood",
+    "newBairro": "New neighbourhood",
+    "add": "Add neighbourhood",
+    "savedRoutes": "Saved routes",
+    "empty": "No routes yet.",
+    "active": "Active",
+    "paused": "Paused",
+    "edit": "Edit",
+    "pause": "Pause",
+    "resume": "Resume",
+    "saved": "Saved.",
+    "failed": "Could not load or save. Try again.",
+    "retry": "Try again",
+    "managerOnly": "Only the fleet owner can manage its price table."
   }
 }
