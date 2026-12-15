@@ -383,7 +383,7 @@ const BusinessDashboard = () => {
             </TabsContent>}
 
             {ordersAccess && <TabsContent value="pedidos" className="mt-0 min-w-0 space-y-3">
-              <OrderManagement businessId={profile.id} canCancel={owner} newOrder={newOrder} showPreparation={showPreparationStatus}
+              <OrderManagement businessId={profile.id} userId={user?.id} canCancel={owner} newOrder={newOrder} showPreparation={showPreparationStatus}
                 onNewOrderOpened={() => setNewOrder(null)} onCreditRecorded={() => setSelectedTab("credito")} showSourceFilter
                 historyAction={user && <RestaurantPosSales businessId={profile.id} userId={user.id}
                   businessDay={businessDay} day={businessDay} all={financeAccess} printOnly />} />

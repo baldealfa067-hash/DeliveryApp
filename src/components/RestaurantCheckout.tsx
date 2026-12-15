@@ -28,8 +28,9 @@ type PaidReceipt = {
 export const usesRestaurantCheckout = (order: Order) => order.source === "manual"
   && ["comer_no_local", "para_levar"].includes(order.consumption_option);
 
-export function RestaurantCheckout({ order, orders, onOpenOrder, focusPayment, onCreditRecorded }: {
+export function RestaurantCheckout({ order, orders, onOpenOrder, focusPayment, onCreditRecorded, userId }: {
   order: Order;
+  userId?: string;
   orders: Order[];
   focusPayment?: boolean;
   onCreditRecorded?: () => void;
@@ -196,7 +197,7 @@ export function RestaurantCheckout({ order, orders, onOpenOrder, focusPayment, o
           {method === "cash" && validAmount && <p>{t("cashier.change")} · <strong>{formatCFA(receivedAmount - total)}</strong></p>}
           <Button type="button" className="w-full" disabled={!validAmount || payment.isPending || accountChange.isPending}
             onClick={() => payment.mutate()}>{t("cashier.confirm")}</Button>
-          <RestaurantCreditAction businessId={order.business_id} orderIds={members.map((member) => member.id)}
+          <RestaurantCreditAction businessId={order.business_id} userId={userId} orderIds={members.map((member) => member.id)}
             total={total} initialName={order.customer_phone ? order.customer_name : ""}
             initialPhone={order.customer_phone} onRecorded={onCreditRecorded} disabled={payment.isPending || accountChange.isPending} />
         </div>

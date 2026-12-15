@@ -11,12 +11,13 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { supabase } from "@/integrations/supabase/client";
 import { formatCFA } from "@/lib/format";
 import { searchKey } from "@/lib/searchKey";
+import { creditCustomersFromEntries, creditPhone, matchesCreditCustomer, validCreditPhone, type CreditCustomerEntry } from "@/lib/restaurantCreditCustomers";
 import { downloadReceiptPdf } from "@/lib/restaurantPrint";
 import { useRestaurantPrint } from "@/components/RestaurantPrintContext";
 import type { Database, Json } from "@/integrations/supabase/types";
 
-export function RestaurantCreditAction({ businessId, orderIds, total, initialName, initialPhone, disabled, onRecorded }: {
-  businessId: string; orderIds: string[]; total: number; initialName?: string | null; initialPhone?: string | null; disabled?: boolean; onRecorded?: () => void;
+export function RestaurantCreditAction({ businessId, userId, orderIds, total, initialName, initialPhone, disabled, onRecorded }: {
+  businessId: string; userId?: string; orderIds: string[]; total: number; initialName?: string | null; initialPhone?: string | null; disabled?: boolean; onRecorded?: () => void;
 }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
@@ -25,12 +26,41 @@ export function RestaurantCreditAction({ businessId, orderIds, total, initialNam
   const [phone, setPhone] = useState("");
   const [due, setDue] = useState("");
   const request = useRef<{ key: string; id: string }>();
-  const validPhone = /^[+]?[0-9]{7,15}$/.test(phone.trim().replace(/[\s()-]/g, ""));
+  const [mode, setMode] = useState<"new" | "existing">("new");
+  const [query, setQuery] = useState("");
+  const [selectedPhone, setSelectedPhone] = useState("");
+  const customers = useQuery({
+    queryKey: ["restaurant-credit-customer-picker", businessId, userId],
+    enabled: open && mode === "existing" && !!userId,
+    gcTime: 0,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      const pageSize = 500;
+      const entries: CreditCustomerEntry[] = [];
+      for (let offset = 0; ; offset += pageSize) {
+        const { data, error } = await supabase.from("restaurant_customer_credit")
+          .select("customer_name,customer_phone,total,paid_amount")
+          .eq("business_id", businessId).not("customer_phone", "is", null)
+          .order("recorded_at", { ascending: false }).order("id", { ascending: false })
+          .range(offset, offset + pageSize - 1).abortSignal(signal);
+        if (error) throw error;
+        entries.push(...data);
+        if (data.length < pageSize) break;
+      }
+      return creditCustomersFromEntries(entries);
+    },
+  });
+  const selected = customers.data?.find((customer) => customer.phone === selectedPhone);
+  const matches = customers.data?.filter((customer) => matchesCreditCustomer(customer, query)) ?? [];
+  const customerName = mode === "existing" ? selected?.name ?? "" : name.trim();
+  const customerPhone = mode === "existing" ? selected?.phone ?? "" : creditPhone(phone);
+  const valid = !!customerName && validCreditPhone(customerPhone)
+    && (mode === "new" || (!customers.isFetching && !customers.isError));
   const save = useMutation({
     mutationFn: async () => {
       const args = {
         p_business_id: businessId, p_order_ids: orderIds, p_total: total,
-        p_name: name.trim(), p_phone: phone.trim(), ...(due ? { p_due: due } : {}),
+        p_name: customerName, p_phone: customerPhone, ...(due ? { p_due: due } : {}),
       };
       const key = JSON.stringify(args);
       if (request.current?.key !== key) request.current = { key, id: crypto.randomUUID() };
@@ -46,7 +76,7 @@ export function RestaurantCreditAction({ businessId, orderIds, total, initialNam
           (orders) => orders?.filter((order) => !moved.has(order.id)));
       }
       setOpen(false); request.current = undefined;
-      for (const key of ["restaurant-customer-credit", "business-orders", "restaurant-cashier-queue", "restaurant-tables", "restaurant-pos-sales", "business-sales-stats", "business-daily-sales"]) {
+      for (const key of ["restaurant-customer-credit", "restaurant-credit-customer-picker", "business-orders", "restaurant-cashier-queue", "restaurant-tables", "restaurant-pos-sales", "business-sales-stats", "business-daily-sales"]) {
         void qc.invalidateQueries({ queryKey: [key, businessId] });
       }
       toast.success(t("restaurantOps.saved"));
@@ -60,29 +90,78 @@ export function RestaurantCreditAction({ businessId, orderIds, total, initialNam
   if (total <= 0 || !orderIds.length) return null;
   return <Dialog open={open} onOpenChange={(value) => {
     if (save.isPending) return;
-    if (value) { setName(initialName ?? ""); setPhone(initialPhone ?? ""); setDue(""); }
+    if (value) {
+      setName(initialName ?? ""); setPhone(initialPhone ?? ""); setDue("");
+      setMode("new"); setQuery(""); setSelectedPhone("");
+    }
     setOpen(value);
   }}>
     <DialogTrigger asChild><Button type="button" variant="outline" disabled={disabled}>{t("restaurantOps.recordCredit")}</Button></DialogTrigger>
-    <DialogContent>
+    <DialogContent className="max-h-[90dvh] overflow-y-auto">
       <DialogHeader>
         <DialogTitle>{t("restaurantOps.recordCredit")}</DialogTitle>
         <DialogDescription>{formatCFA(total)}</DialogDescription>
       </DialogHeader>
       <form className="space-y-3" onSubmit={(e) => {
         e.preventDefault();
-        if (name.trim() && validPhone && !save.isPending) save.mutate();
+        if (valid && !save.isPending) save.mutate();
       }}>
-        <label className="block space-y-1 text-sm">{t("restaurantOps.customer")}
-          <Input required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />
-        </label>
-        <label className="block space-y-1 text-sm">{t("auth.phone")}
-          <Input required type="tel" maxLength={40} value={phone} onChange={(e) => setPhone(e.target.value)} />
-        </label>
+        {!!userId && <div className="grid grid-cols-2 gap-2">
+          <Button type="button" disabled={save.isPending} aria-pressed={mode === "existing"}
+            variant={mode === "existing" ? "default" : "outline"} onClick={() => setMode("existing")}>
+            {t("restaurantOps.existingCreditCustomer")}
+          </Button>
+          <Button type="button" disabled={save.isPending} aria-pressed={mode === "new"}
+            variant={mode === "new" ? "default" : "outline"} onClick={() => setMode("new")}>
+            {t("restaurantOps.newCreditCustomer")}
+          </Button>
+        </div>}
+        {mode === "existing" ? <div className="space-y-2">
+          {selected ? <div className="space-y-2 rounded-md border p-3 text-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div><p className="font-semibold">{selected.name}</p><p className="text-muted-foreground">{selected.phone}</p></div>
+              <Button type="button" size="sm" variant="outline" disabled={save.isPending}
+                onClick={() => setSelectedPhone("")}>{t("restaurantOps.changeCreditCustomer")}</Button>
+            </div>
+            <dl className="space-y-1 border-t pt-2">
+              <div className="flex justify-between gap-2"><dt>{t("restaurantOps.balance")}</dt><dd>{formatCFA(selected.balance)}</dd></div>
+              <div className="flex justify-between gap-2 font-semibold">
+                <dt>{t("restaurantOps.balanceAfterCredit")}</dt><dd>{formatCFA(selected.balance + total)}</dd>
+              </div>
+            </dl>
+          </div> : <>
+            <Input type="search" value={query} aria-label={t("restaurantOps.searchCustomer")}
+              placeholder={t("restaurantOps.searchCustomer")} onChange={(event) => setQuery(event.target.value)} />
+            {customers.isPending && <p role="status" className="text-sm text-muted-foreground">{t("admin.loading")}</p>}
+            {customers.isSuccess && !matches.length && <p className="text-sm text-muted-foreground">{t("restaurantOps.noCreditCustomers")}</p>}
+            {customers.isSuccess && !!matches.length && <ul className="max-h-52 divide-y overflow-y-auto rounded-md border">
+              {matches.slice(0, 50).map((customer) => <li key={customer.phone}>
+                <button type="button" className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-muted focus-visible:bg-muted"
+                  onClick={() => setSelectedPhone(customer.phone)}>
+                  <span className="min-w-0 break-words"><strong className="block">{customer.name}</strong>
+                    <span className="text-muted-foreground">{customer.phone}</span></span>
+                  <span className="shrink-0">{formatCFA(customer.balance)}</span>
+                </button>
+              </li>)}
+            </ul>}
+            {matches.length > 50 && <p className="text-xs text-muted-foreground">{t("restaurantOps.refineCreditCustomers")}</p>}
+          </>}
+          {customers.isError && <div className="flex items-center gap-2 text-sm">
+            <p role="alert">{t("cashier.loadFailed")}</p>
+            <Button type="button" size="sm" variant="outline" onClick={() => void customers.refetch()}>{t("appendItems.retry")}</Button>
+          </div>}
+        </div> : <>
+          <label className="block space-y-1 text-sm">{t("restaurantOps.customer")}
+            <Input required maxLength={120} disabled={save.isPending} value={name} onChange={(e) => setName(e.target.value)} />
+          </label>
+          <label className="block space-y-1 text-sm">{t("auth.phone")}
+            <Input required type="tel" maxLength={40} disabled={save.isPending} value={phone} onChange={(e) => setPhone(e.target.value)} />
+          </label>
+        </>}
         <label className="block space-y-1 text-sm">{t("restaurantOps.dueDate")}
-          <Input type="date" value={due} onChange={(e) => setDue(e.target.value)} />
+          <Input type="date" disabled={save.isPending} value={due} onChange={(e) => setDue(e.target.value)} />
         </label>
-        <Button className="w-full" disabled={!name.trim() || !validPhone || save.isPending}>{t("common.confirm")}</Button>
+        <Button className="w-full" disabled={!valid || save.isPending}>{t("common.confirm")}</Button>
       </form>
     </DialogContent>
   </Dialog>;
@@ -157,7 +236,7 @@ function HistoricalCreditAction({ businessId, onRecorded }: { businessId: string
       setItems([firstCreditItem]);
       setOpen(false);
       onRecorded();
-      for (const key of ["restaurant-customer-credit", "restaurant-operations-finance"]) {
+      for (const key of ["restaurant-customer-credit", "restaurant-credit-customer-picker", "restaurant-operations-finance"]) {
         void qc.invalidateQueries({ queryKey: [key, businessId] });
       }
       toast.success(t("restaurantCreditHistory.saved"));
@@ -434,7 +513,7 @@ export function RestaurantCredit({ businessId, userId, canRecordHistorical = fal
     onSuccess: () => {
       request.current = undefined;
       setPayment((current) => current && { ...current, amount: "" });
-      for (const key of ["restaurant-customer-credit", "restaurant-customer-credit-payments", "restaurant-cashier", "business-orders", "restaurant-pos-sales", "restaurant-operations-finance"]) {
+      for (const key of ["restaurant-customer-credit", "restaurant-credit-customer-picker", "restaurant-customer-credit-payments", "restaurant-cashier", "business-orders", "restaurant-pos-sales", "restaurant-operations-finance"]) {
         void qc.invalidateQueries({ queryKey: [key, businessId] });
       }
       toast.success(t("restaurantOps.saved"));
@@ -444,7 +523,7 @@ export function RestaurantCredit({ businessId, userId, canRecordHistorical = fal
   const rows = credit.data?.filter((entry) => searchKey(`${entry.customer_name} ${entry.customer_phone ?? ""} ${entry.historical_note ?? ""}`).includes(searchKey(search))) ?? [];
   const customers = new Map<string, typeof rows>();
   for (const entry of rows) {
-    const group = entry.customer_phone ?? entry.id;
+    const group = creditPhone(entry.customer_phone) || entry.id;
     const customer = customers.get(group);
     if (customer) customer.push(entry);
     else customers.set(group, [entry]);

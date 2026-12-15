@@ -4,8 +4,22 @@ import { expect, it, vi } from "vitest";
 import i18n from "@/i18n";
 import { RestaurantCashierHistory, RestaurantCashierQueue } from "@/components/RestaurantCashierQueue";
 
-const { rpc } = vi.hoisted(() => ({ rpc: vi.fn() }));
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc } }));
+const { rpc, creditRows, scopeCreditRows } = vi.hoisted(() => ({
+  rpc: vi.fn(), creditRows: vi.fn(), scopeCreditRows: vi.fn(),
+}));
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: {
+    rpc,
+    from: (table: string) => {
+      if (table !== "restaurant_customer_credit") throw new Error(`Unexpected table: ${table}`);
+      const chain = {
+        select: () => chain, eq: (...args: unknown[]) => { scopeCreditRows(...args); return chain; },
+        not: () => chain, order: () => chain, range: () => chain, abortSignal: creditRows,
+      };
+      return chain;
+    },
+  },
+}));
 const row = (number: number, total: number, group: string | null = "bill") => ({
   id: String(number), order_number: number, total, restaurant_group_id: group, table_number: 4,
   consumption_option: "comer_no_local", created_at: "2026-12-03T11:00:00Z",
@@ -117,4 +131,44 @@ it("moves the full bill out of operational lists after recording credit", async 
   await waitFor(() => expect(onCreditRecorded).toHaveBeenCalledOnce());
   expect(client.getQueryData(["business-orders", "r", undefined])).toEqual(rows.slice(3));
   expect(screen.getAllByRole("button", { name: "Registar a crédito" })).toHaveLength(1);
+});
+
+it("selects an existing customer by name or phone and records the bill under the same credit account", async () => {
+  await i18n.changeLanguage("pt");
+  rpc.mockClear();
+  rpc.mockImplementation(async (method) => ({
+    data: method === "get_restaurant_cashier_queue" ? rows : null, error: null,
+  }));
+  creditRows.mockResolvedValue({
+    data: [
+      { customer_name: "Amílcar", customer_phone: "+245 955 111 111", total: 6000, paid_amount: 1000 },
+      { customer_name: "Amílcar B.", customer_phone: "+245955111111", total: 2500, paid_amount: 0 },
+      { customer_name: "Amílcar", customer_phone: "+245955222222", total: 4500, paid_amount: 0 },
+      { customer_name: "Outra pessoa", customer_phone: null, total: 200, paid_amount: 0 },
+    ],
+    error: null,
+  });
+  const client = new QueryClient();
+  render(<QueryClientProvider client={client}>
+    <RestaurantCashierQueue businessId="r" userId="u" businessName="Loja" onDelivery={vi.fn()} />
+  </QueryClientProvider>);
+  fireEvent.click((await screen.findAllByRole("button", { name: "Registar a crédito" }))[0]);
+  const dialog = within(await screen.findByRole("dialog"));
+  fireEvent.click(dialog.getByRole("button", { name: "Cliente existente" }));
+  const lookup = await dialog.findByRole("searchbox", { name: "Pesquisar por nome ou telefone" });
+  fireEvent.change(lookup, { target: { value: "amilcar" } });
+  expect(await dialog.findAllByRole("button", { name: /Amílcar/ })).toHaveLength(2);
+  expect(dialog.queryByText("Outra pessoa")).not.toBeInTheDocument();
+  fireEvent.change(lookup, { target: { value: "955 111 111" } });
+  expect(dialog.getAllByRole("button", { name: /Amílcar/ })).toHaveLength(1);
+  expect(scopeCreditRows).toHaveBeenCalledWith("business_id", "r");
+  expect(dialog.getByRole("button", { name: "Confirmar" })).toBeDisabled();
+  fireEvent.click(dialog.getByRole("button", { name: /Amílcar.*955111111/ }));
+  expect(dialog.getByText(/^7\s?500\sCFA$/)).toBeVisible();
+  expect(dialog.getByText(/^27\s?500\sCFA$/)).toBeVisible();
+  expect(rpc.mock.calls.some(([name]) => name === "record_restaurant_customer_credit")).toBe(false);
+  fireEvent.click(dialog.getByRole("button", { name: "Confirmar" }));
+  await waitFor(() => expect(rpc).toHaveBeenCalledWith("record_restaurant_customer_credit", expect.objectContaining({
+    p_business_id: "r", p_name: "Amílcar", p_phone: "+245955111111", p_total: 20000, p_order_ids: ["1", "2", "3"],
+  })));
 });

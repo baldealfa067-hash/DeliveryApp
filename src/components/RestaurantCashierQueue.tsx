@@ -124,7 +124,7 @@ export function RestaurantCashierQueue({ businessId, businessName, userId, canCa
                       rows: orders.flatMap((order) => receiptItems(order.items, t("orderPrint.complimentary"))),
                       total: { label: t("orderPrint.amountDue"), value: formatCFA(sum(orders)) },
                     }, t("orderPrint.failed"))}>{t("cashierQueue.preview")}</Button>
-                    <RestaurantCreditAction businessId={businessId} orderIds={orders.map((order) => order.id)} total={sum(orders)} onRecorded={onCreditRecorded} />
+                    <RestaurantCreditAction businessId={businessId} userId={userId} orderIds={orders.map((order) => order.id)} total={sum(orders)} onRecorded={onCreditRecorded} />
                     <Button type="button" size="sm" onClick={() => setBilling(orders)}>
                       {t(sum(orders) ? "cashierQueue.charge" : "cashierQueue.closeComplimentary")}
                     </Button>

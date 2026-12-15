@@ -164,6 +164,7 @@ const VoiceNote = ({ url, customerName }: { url: string; customerName: string | 
 };
 
 interface OrderManagementProps {
+  userId?: string;
   businessId: string;
   canCancel: boolean;
   newOrder?: { id: string; payNow: boolean } | null;
@@ -174,7 +175,7 @@ interface OrderManagementProps {
   historyAction?: ReactNode;
 }
 
-const OrderManagement = ({ businessId, canCancel, newOrder, onNewOrderOpened, onCreditRecorded, showSourceFilter = false, showPreparation = false, historyAction }: OrderManagementProps) => {
+const OrderManagement = ({ businessId, userId, canCancel, newOrder, onNewOrderOpened, onCreditRecorded, showSourceFilter = false, showPreparation = false, historyAction }: OrderManagementProps) => {
   const { t } = useTranslation();
   const { data: allOrders = [], isLoading } = useBusinessOrders(businessId);
   const updateStatus = useUpdateOrderStatus();
@@ -398,7 +399,7 @@ const OrderManagement = ({ businessId, canCancel, newOrder, onNewOrderOpened, on
         </details>
       </section>
       {usesRestaurantCheckout(selected) && !isFullRestaurantOffer(selected) && (
-        <RestaurantCheckout key={`checkout-${selected.id}`} order={selected} orders={allOrders} onOpenOrder={openOrder} focusPayment={focusPayment}
+        <RestaurantCheckout key={`checkout-${selected.id}`} order={selected} orders={allOrders} userId={userId} onOpenOrder={openOrder} focusPayment={focusPayment}
           onCreditRecorded={() => { closeDetails(); onCreditRecorded?.(); }} />
       )}
       {selected.source === "manual" && selected.consumption_option === "comer_no_local"
