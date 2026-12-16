@@ -1,0 +1,67 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { RestaurantCashier } from "./RestaurantCashier";
+
+const { rpc } = vi.hoisted(() => ({ rpc: vi.fn() }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc } }));
+vi.mock("@/hooks/useRestaurantBusinessDay", () => ({ useRestaurantBusinessDay: () => "2026-12-16" }));
+vi.mock("@/components/RestaurantCashierSettings", () => ({
+  useRestaurantCashierSettings: () => ({ isSuccess: true, data: { mode: "opening" } }),
+}));
+vi.mock("@/components/RestaurantCashierSessions", () => ({ RestaurantCashierSessions: () => <div>Turno acumulado</div> }));
+vi.mock("@/components/RestaurantSalesDay", () => ({ RestaurantSalesDay: () => null }));
+vi.mock("@/components/RestaurantCashierQueue", () => ({ RestaurantCashierHistory: () => null }));
+vi.mock("react-i18next", () => ({ useTranslation: () => ({
+  t: (key: string, params?: { defaultValue?: string; method?: string }) => params?.defaultValue ?? params?.method ?? (key === "cashierOpening.dailyCount" ? "Contagem diária" : key),
+}) }));
+
+const akHouse = "68acd885-2cde-44c9-b174-2525a9091b7d";
+
+function setup(businessId = akHouse) {
+  rpc.mockImplementation((name) => name === "get_restaurant_cashier_day" ? { single: async () => ({
+    data: { sale_count: 8, cash: 72000, orange: 0, counted_cash: null, counted_orange: null,
+      expected_cash: null, expected_orange: null, expected_sales: null },
+    error: null,
+  }) } : Promise.resolve({ error: null }));
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <RestaurantCashier businessId={businessId} businessName="Teste" userId="operator-test" />
+  </QueryClientProvider>);
+}
+
+afterEach(() => { cleanup(); rpc.mockReset(); });
+
+describe("Contagem diária da caixa em modo por turno", () => {
+  it("confirma somente o dia, com valor contado explícito, e nunca chama fecho de turno", async () => {
+    setup();
+    expect(screen.getByText("Turno acumulado")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Contagem diária" }));
+    const confirm = await screen.findByRole("button", { name: "Confirmar contagem do dia" });
+    expect(confirm).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("cashier.cash"), { target: { value: "72000" } });
+    fireEvent.change(screen.getByLabelText("cashier.orange_money"), { target: { value: "0" } });
+    fireEvent.click(confirm);
+    await waitFor(() => expect(rpc).toHaveBeenCalledWith("save_restaurant_cashier_count", {
+      p_business_id: akHouse, p_day: "2026-12-16", p_cash: 72000, p_orange: 0,
+    }));
+    expect(rpc.mock.calls.every(([name]) =>
+      ["get_restaurant_cashier_day", "save_restaurant_cashier_count"].includes(name))).toBe(true);
+  });
+
+  it("não altera o modo de leitura de outros restaurantes", async () => {
+    setup("outro-restaurante");
+    fireEvent.click(screen.getByRole("button", { name: "cashierOpening.dailyHistory" }));
+    expect(await screen.findByLabelText("cashier.cash")).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Confirmar contagem do dia" })).not.toBeInTheDocument();
+  });
+
+  it("deixa o histórico em modo de leitura", async () => {
+    setup();
+    fireEvent.click(screen.getByRole("button", { name: "Contagem diária" }));
+    await screen.findByRole("button", { name: "Confirmar contagem do dia" });
+    fireEvent.change(screen.getByLabelText("cashier.day"), { target: { value: "2026-12-15" } });
+    expect(await screen.findByLabelText("cashier.cash")).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Confirmar contagem do dia" })).not.toBeInTheDocument();
+    expect(rpc.mock.calls.every(([name]) => name === "get_restaurant_cashier_day")).toBe(true);
+  });
+});

@@ -110,6 +110,9 @@
     "saved": "Neighborhoods saved."
   },
   "cashierOpening": {
+    "dailyCount": "Daily count",
+    "dailyCountHint": "Confirm the count for this date only. This does not close or change the shift.",
+    "confirmDailyCount": "Confirm daily count",
     "dailyHistory": "Daily count history",
     "sessions": "Back to shifts",
     "title": "Cash register opening mode",

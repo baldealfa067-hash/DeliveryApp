@@ -110,6 +110,9 @@
     "saved": "Bairus guardadu."
   },
   "cashierOpening": {
+    "dailyCount": "Kontajen di dia",
+    "dailyCountHint": "Konfirma só kontajen di es data. I ka ta fitsa nin muda turnu.",
+    "confirmDailyCount": "Konfirma kontajen di dia",
     "dailyHistory": "Istóriku di kontajen di dia",
     "sessions": "Bulta pa turnus",
     "title": "Modu di abri kaixa",

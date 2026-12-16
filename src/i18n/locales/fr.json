@@ -110,6 +110,9 @@
     "saved": "Quartiers enregistrés."
   },
   "cashierOpening": {
+    "dailyCount": "Comptage journalier",
+    "dailyCountHint": "Confirme seulement le comptage de cette date, sans clôturer ni modifier le service.",
+    "confirmDailyCount": "Confirmer le comptage du jour",
     "dailyHistory": "Historique des comptages journaliers",
     "sessions": "Revenir aux services",
     "title": "Mode d’ouverture de caisse",

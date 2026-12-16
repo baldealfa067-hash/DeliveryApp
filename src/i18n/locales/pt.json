@@ -110,6 +110,9 @@
     "saved": "Bairros guardados."
   },
   "cashierOpening": {
+    "dailyCount": "Contagem diária",
+    "dailyCountHint": "Confirma só a contagem desta data. Não fecha nem altera o turno.",
+    "confirmDailyCount": "Confirmar contagem do dia",
     "dailyHistory": "Histórico de contagens diárias",
     "sessions": "Voltar aos turnos",
     "title": "Modo de abertura de caixa",

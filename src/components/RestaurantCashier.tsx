@@ -13,6 +13,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { formatCFA } from "@/lib/format";
 import type { Database } from "@/integrations/supabase/types";
 
+const DAILY_COUNT_PILOT_BUSINESS_ID = "68acd885-2cde-44c9-b174-2525a9091b7d";
+
 type CashierDay = Database["public"]["Functions"]["get_restaurant_cashier_day"]["Returns"][number];
 
 export function RestaurantCashier({ businessId, userId, businessName, view = "closing" }: { businessId: string; userId: string; businessName: string; view?: "closing" | "paid" }) {
@@ -20,11 +22,12 @@ export function RestaurantCashier({ businessId, userId, businessName, view = "cl
   const businessDay = useRestaurantBusinessDay();
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const day = selectedDay ?? businessDay;
-  const [showLegacy, setShowLegacy] = useState(false);
+  const [showDailyCount, setShowDailyCount] = useState(false);
+  const dailyCountPilot = businessId === DAILY_COUNT_PILOT_BUSINESS_ID;
   const settings = useRestaurantCashierSettings(businessId, view === "closing");
   const report = useQuery({
     queryKey: ["restaurant-cashier", businessId, userId, day],
-    enabled: view === "closing" && settings.isSuccess && (!settings.data || showLegacy) && !!day,
+    enabled: view === "closing" && settings.isSuccess && (!settings.data || showDailyCount) && !!day,
     refetchInterval: 15000,
     queryFn: async () => {
       const { data, error } = await supabase.rpc("get_restaurant_cashier_day", {
@@ -37,9 +40,9 @@ export function RestaurantCashier({ businessId, userId, businessName, view = "cl
 
   if (view === "closing" && settings.isError) return <Button variant="outline" onClick={() => void settings.refetch()}>{t("common.tryAgain")}</Button>;
   if (view === "closing" && settings.isPending) return <p role="status">{t("common.loading")}</p>;
-  if (view === "closing" && settings.data && !showLegacy) return <div className="space-y-3">
+  if (view === "closing" && settings.data && !showDailyCount) return <div className="space-y-3">
     <RestaurantCashierSessions businessId={businessId} userId={userId} mode={settings.data.mode} />
-    <Button type="button" variant="outline" onClick={() => setShowLegacy(true)}>{t("cashierOpening.dailyHistory")}</Button>
+    <Button type="button" variant="outline" onClick={() => setShowDailyCount(true)}>{t(dailyCountPilot ? "cashierOpening.dailyCount" : "cashierOpening.dailyHistory")}</Button>
   </div>;
 
   return (
@@ -55,11 +58,12 @@ export function RestaurantCashier({ businessId, userId, businessName, view = "cl
       ) : (
         <section className="space-y-3 rounded-lg border bg-card p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-semibold">{t(showLegacy ? "cashierOpening.dailyHistory" : "restaurantPos.closing")}</h2>
-            {showLegacy && <Button type="button" variant="outline" onClick={() => setShowLegacy(false)}>{t("cashierOpening.sessions")}</Button>}
+            <h2 className="font-semibold">{showDailyCount ? t(dailyCountPilot ? "cashierOpening.dailyCount" : "cashierOpening.dailyHistory") : t("restaurantPos.closing")}</h2>
+            {showDailyCount && <Button type="button" variant="outline" onClick={() => setShowDailyCount(false)}>{t("cashierOpening.sessions")}</Button>}
           </div>
           <p className="text-sm text-muted-foreground">{t("cashier.myPayments")}</p>
           <p className="text-xs text-muted-foreground">{t("cashier.businessDay")}</p>
+          {showDailyCount && dailyCountPilot && <p className="text-sm text-muted-foreground">{t("cashierOpening.dailyCountHint", { defaultValue: "Confirma só a contagem desta data. Não fecha nem altera o turno." })}</p>}
           <label className="block space-y-1 text-sm">
             <span>{t("cashier.day")}</span>
             <Input type="date" max={businessDay} value={day} onChange={(event) => {
@@ -68,7 +72,7 @@ export function RestaurantCashier({ businessId, userId, businessName, view = "cl
             }} />
           </label>
           {report.isError && <p role="alert" className="text-sm">{t("cashier.loadFailed")}</p>}
-          {report.data && <CountForm key={`${userId}-${day}`} businessId={businessId} day={day} summary={report.data} readOnly={showLegacy} />}
+          {report.data && <CountForm key={`${userId}-${day}`} businessId={businessId} day={day} summary={report.data} readOnly={showDailyCount && (!dailyCountPilot || day !== businessDay)} daily={showDailyCount} />}
         </section>
       )}
 
@@ -76,7 +80,7 @@ export function RestaurantCashier({ businessId, userId, businessName, view = "cl
   );
 }
 
-function CountForm({ businessId, day, summary, readOnly }: { businessId: string; day: string; summary: CashierDay; readOnly: boolean }) {
+function CountForm({ businessId, day, summary, readOnly, daily }: { businessId: string; day: string; summary: CashierDay; readOnly: boolean; daily: boolean }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const [cash, setCash] = useState(summary.counted_cash?.toString() ?? "");
@@ -126,7 +130,7 @@ function CountForm({ businessId, day, summary, readOnly }: { businessId: string;
       </div>
       {countsMatch && <p>{t("cashier.countSaved")}</p>}
       {!readOnly && <Button type="button" disabled={countsMatch || !cash || !orange || save.isPending} onClick={() => save.mutate()}>
-        {t("cashier.saveCount")}
+        {daily ? t("cashierOpening.confirmDailyCount", { defaultValue: "Confirmar contagem do dia" }) : t("cashier.saveCount")}
       </Button>}
     </div>
   );
