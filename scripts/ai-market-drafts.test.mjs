@@ -1,0 +1,47 @@
+import {PGlite} from "@electric-sql/pglite";
+import {readFile} from "node:fs/promises";
+import assert from "node:assert/strict";
+const [A,B,C,X,Y,P,M,S,r1,r2,r3]=Array.from({length:11},(_,i)=>"00000000-0000-4000-8000-"+String(i+1).padStart(12,"0"));
+const db=new PGlite();
+try{
+ await db.exec(`CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role; CREATE SCHEMA auth; CREATE SCHEMA itudoo_ai_pilot_private;
+ CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS $$SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
+ CREATE FUNCTION public.restaurant_business_day(timestamptz) RETURNS date LANGUAGE sql AS $$SELECT date '2026-12-16'$$;
+ CREATE TABLE public.profiles(id uuid primary key,user_id uuid not null);
+ CREATE FUNCTION public.is_business_owner(uuid) RETURNS boolean LANGUAGE sql SECURITY DEFINER SET search_path='' AS $$SELECT EXISTS (SELECT 1 FROM public.profiles WHERE id=$1 AND user_id=auth.uid())$$;
+ CREATE TABLE public.restaurant_purchases(id uuid primary key);
+ CREATE TABLE public.restaurant_suppliers(id uuid primary key,business_id uuid,name text);
+ CREATE TABLE public.restaurant_products(id uuid primary key,business_id uuid,name text,unit text,purchase_by_weight boolean,menu_item_id uuid,kind text,track_inventory boolean,inventory_qty numeric);
+ CREATE TABLE public.menu_items(id uuid primary key,business_id uuid,track_stock boolean,stock_qty integer);
+ CREATE TABLE itudoo_ai_pilot_private.owners(business_id uuid,owner_id uuid,enabled boolean);
+ CREATE FUNCTION itudoo_ai_pilot_private.stock_key(text) RETURNS text LANGUAGE sql IMMUTABLE SET search_path='' AS $$SELECT lower(translate(btrim($1),'Áá','Aa'))$$;
+ CREATE FUNCTION itudoo_ai_pilot_private.require_phase1_owner(p_business_id uuid) RETURNS uuid LANGUAGE plpgsql AS $$BEGIN
+  IF NOT EXISTS(SELECT 1 FROM itudoo_ai_pilot_private.owners WHERE business_id=p_business_id AND owner_id=auth.uid() AND enabled) THEN RAISE EXCEPTION 'Acesso negado' USING ERRCODE='42501'; END IF; RETURN auth.uid(); END$$;
+ CREATE FUNCTION public.get_restaurant_product_sales(uuid,date,date) RETURNS TABLE(product_key text,name text,sold_units numeric,revenue numeric) LANGUAGE sql AS $$SELECT '${M}'::text,'Água'::text,7::numeric,3500::numeric WHERE $1='${X}'::uuid AND $2=date '2026-12-09' AND $3=date '2026-12-15'$$;
+ INSERT INTO public.profiles VALUES ('${X}','${A}'),('${Y}','${B}');
+ INSERT INTO itudoo_ai_pilot_private.owners VALUES ('${X}','${A}',true),('${Y}','${B}',true);
+ INSERT INTO public.restaurant_products VALUES ('${P}','${X}','Água','un',false,'${M}','resale',true,1);
+ INSERT INTO public.menu_items VALUES ('${M}','${X}',true,1);
+ INSERT INTO public.restaurant_suppliers VALUES ('${S}','${X}','Fornecedor');`);
+ const earlier=await readFile('supabase/migrations/20261214215720_restaurant_market_lists.sql','utf8');
+ await db.exec(earlier.slice(0,earlier.indexOf('CREATE FUNCTION public.validate_restaurant_market_list')));
+ await db.exec(await readFile('supabase/migrations/20261216221606_itudoo_ai_market_drafts.sql','utf8'));
+ const use=async(role,sub)=>{await db.exec('RESET ROLE');await db.query("select set_config('request.jwt.claim.sub',$1,false)",[sub]);await db.exec('SET ROLE '+role)};
+ const draft=async(k,{items=[],auto=true,business=X,supplier=null}={})=>(await db.query("select public.itudoo_ai_create_market_draft($1,$2,date '2026-12-17',$3,$4::jsonb,$5) as x",[business,k,auto,JSON.stringify(items),supplier])).rows[0].x;
+ const discard=async(id,business=X)=>(await db.query('select public.itudoo_ai_delete_market_draft($1,$2) as x',[business,id])).rows[0].x;
+ await use('authenticated',A);
+ const first=await draft(r1); assert.equal(first.status,'draft'); assert.equal(first.lines[0].quantity,2); assert.equal(first.criterion.lookback_days,7);
+ assert.equal((await draft(r1)).list_id,first.list_id);
+ const manual=await draft(r2,{auto:false,items:[{name:'agua',quantity:2,unit:'un',category:'bar'}],supplier:'fornecedor'});
+ assert.equal(manual.status,'draft'); assert.equal(manual.supplier,'Fornecedor'); assert.equal(manual.lines[0].category,'bar');
+ assert.equal((await draft(r3,{auto:false,items:[{name:'água falsa',quantity:2}]})).status,'needs_input');
+ await use('authenticated',B);await assert.rejects(()=>draft(r3),/Acesso negado/);assert.equal((await discard(first.list_id,Y)).status,'unavailable');
+ await use('authenticated',C);await assert.rejects(()=>draft(r3),/Acesso negado/);
+ await use('anon','');await assert.rejects(()=>draft(r3),/permission denied/);
+ await use('authenticated',A);assert.equal((await discard(first.list_id)).status,'deleted');assert.equal((await draft(r1)).status,'discarded');
+ await db.exec('RESET ROLE');await db.query('UPDATE public.restaurant_market_lists SET validated_at=now() WHERE id=$1',[manual.list_id]);
+ await use('authenticated',A);assert.equal((await discard(manual.list_id)).status,'unavailable');
+ await db.exec('RESET ROLE');assert.equal((await db.query('SELECT count(*)::int AS n FROM public.restaurant_purchases')).rows[0].n,0);
+ assert.equal((await db.query('SELECT inventory_qty::int AS n FROM public.restaurant_products')).rows[0].n,1);
+ console.log("Rascunho: estimativa 2, sem compra/stock, fornecedor, replay, correção e remoção limitada.");
+}finally{ await db.close(); }

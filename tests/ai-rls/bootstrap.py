@@ -1,0 +1,30 @@
+import pathlib,sys
+root=pathlib.Path(sys.argv[1])/'supabase/migrations'
+r=lambda file:(root/file).read_text()
+print("""
+CREATE TABLE public.profiles(id uuid PRIMARY KEY,user_id uuid REFERENCES auth.users(id) ON DELETE CASCADE,name text,category text,phone text,location text,profile_type text);
+CREATE FUNCTION public.is_business_owner(uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$select exists (select 1 from public.profiles p where p.id=$1 and p.user_id=auth.uid())$$;
+CREATE FUNCTION public.has_role(uuid,text) RETURNS boolean LANGUAGE sql STABLE AS $$select false$$;
+CREATE TABLE public.menu_items(id uuid PRIMARY KEY,business_id uuid,name text,stock_qty integer,track_stock boolean);
+CREATE TABLE public.stock_adjustments(menu_item_id uuid,delta integer,qty_antes integer,qty_depois integer,motivo text,created_by uuid);
+CREATE FUNCTION public.restaurant_business_day(timestamptz) RETURNS date LANGUAGE sql STABLE AS $$select (($1 at time zone 'Africa/Bissau')-interval '8 hours')::date$$;
+CREATE FUNCTION public.get_restaurant_product_sales(uuid,date,date) RETURNS TABLE(product_key text,name text,sold_units numeric,revenue numeric) LANGUAGE sql AS $$SELECT null::text,null::text,null::numeric,null::numeric WHERE false$$;
+""")
+t=r('20261126165518_restaurant_team_permissions.sql')
+print(t[:t.index('CREATE FUNCTION public.list_restaurant_team')])
+print("REVOKE ALL ON FUNCTION public.get_my_restaurant_team_access() FROM PUBLIC,anon; GRANT EXECUTE ON FUNCTION public.get_my_restaurant_team_access() TO authenticated;")
+print(r('20261205175627_restaurant_product_catalog.sql'))
+ops=r('20261205181825_restaurant_operations.sql')
+stop=ops.index('DO $$')
+print(ops[:stop])
+print('ALTER TABLE public.restaurant_products ADD COLUMN purchase_by_weight boolean NOT NULL DEFAULT false;')
+menu=r('20260915160000_fase2_1_stock_atomico_e_numero_de_pedido.sql')
+print(menu[menu.index("CREATE OR REPLACE FUNCTION public.set_menu_item_stock"):menu.index("-- 5. Cancelar devolve o stock")])
+w=r('20261209110538_restaurant_weighted_purchase_inventory.sql')
+print(w[w.index("CREATE FUNCTION public.adjust_restaurant_inventory"):])
+ml=r('20261214215720_restaurant_market_lists.sql')
+print(ml[:ml.index("CREATE FUNCTION public.validate_restaurant_market_list")])
+pilot=r('20261216175614_itudoo_ai_pilot_readonly.sql')
+print(pilot[pilot.index('CREATE SCHEMA IF NOT EXISTS itudoo_ai_pilot_private'):])
+for x in ['20261216184402_itudoo_ai_stock_actions.sql','20261216194725_itudoo_ai_pilot_daily_allowances.sql','20261216195205_itudoo_ai_pilot_owner_daily_limit_opt_out.sql','20261216221518_itudoo_ai_stock_batches.sql','20261216221521_itudoo_ai_monthly_budget.sql','20261216221606_itudoo_ai_market_drafts.sql']:
+ print(r(x))

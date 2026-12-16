@@ -5,12 +5,13 @@ type VoiceIssue="microphone"|"network"|"provider"|"no_reply"|"limit"|"startup"|"
 type VoicePhase="listening"|"hearing"|"thinking"|"speaking";
 export type VoicePdfArgs={from:string|null;to:string|null;language:"pt"|"fr"|"en"};
 type LiveSession={pc?:RTCPeerConnection;channel?:RTCDataChannel;stream?:MediaStream;audio?:HTMLAudioElement;timer?:number;grace?:number;replyTimer?:number;connected?:boolean;seen:Set<string>};
-export function useAssistantLiveVoice(businessId:string,locale:string,onPdf?:(args:VoicePdfArgs)=>Promise<boolean>) {
+export function useAssistantLiveVoice(businessId:string,locale:string,onPdf?:(args:VoicePdfArgs)=>Promise<boolean>,onStockForm?:(lines:unknown)=>boolean) {
  const [status,setStatus]=useState<"idle"|"connecting"|"live"|"error"|"ended">("idle");
  const [phase,setPhase]=useState<VoicePhase>("listening");
  const [soundBlocked,setSoundBlocked]=useState(false);
  const [issue,setIssue]=useState<VoiceIssue|null>(null);
  const pdf=useRef(onPdf);pdf.current=onPdf;
+ const stockForm=useRef(onStockForm);stockForm.current=onStockForm;
  const current=useRef<LiveSession|null>(null);
  const clean=useCallback(()=>{
   const s=current.current;current.current=null;if(!s)return;
@@ -82,10 +83,10 @@ export function useAssistantLiveVoice(businessId:string,locale:string,onPdf?:(ar
       break;
      case "response.function_call_arguments.done":{
       const id=message.call_id;
-      if(!["sales_pdf","restaurant_report"].includes(message.name)||typeof id!=="string"||s.seen.has(id)||s.seen.size>=32)break;
+      if(!["sales_pdf","restaurant_report","prepare_stock_form"].includes(message.name)||typeof id!=="string"||s.seen.has(id)||s.seen.size>=32)break;
       s.seen.add(id);
       pendingTools++;
-      let output:unknown=message.name==="sales_pdf"?{created:false}:{ok:false,error:"report_unavailable"};
+      let output:unknown=message.name==="sales_pdf"?{created:false}:message.name==="prepare_stock_form"?{prepared:false}:{ok:false,error:"report_unavailable"};
       try{
        const args=JSON.parse(message.arguments);
        const date=(v:unknown)=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v);
@@ -94,6 +95,8 @@ export function useAssistantLiveVoice(businessId:string,locale:string,onPdf?:(ar
          pdfCalls++;
          output={created:await pdf.current?.(args)??false};
         }
+       }else if(message.name==="prepare_stock_form"){
+        output={prepared:stockForm.current?.(args.lines)??false};
        }else if(typeof args.topic==="string"&&(args.from===null||date(args.from))&&(args.to===null||date(args.to))&&(args.name===null||typeof args.name==="string"&&args.name.length<=120)){
         const {data,error}=await supabase.functions.invoke("itudoo-ai-ledger",{body:{action:"voice_report",businessId,topic:args.topic,from:args.from,to:args.to,name:args.name}});
         if(!error&&data?.ok===true)output=data;
@@ -120,7 +123,7 @@ export function useAssistantLiveVoice(businessId:string,locale:string,onPdf?:(ar
    if(!active())return;
    await pc.setLocalDescription(offer);
    const {data,error}=await supabase.functions.invoke<{sdp:string}>("itudoo-ai-ledger",{
-     body:{action:"realtime",businessId,locale,reportTools:true,sdp:pc.localDescription?.sdp},
+     body:{action:"realtime",businessId,locale,reportTools:true,stockForm:!!stockForm.current,sdp:pc.localDescription?.sdp},
    });
    if(!active())return;
    if(error){

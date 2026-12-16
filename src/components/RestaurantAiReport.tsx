@@ -1,5 +1,7 @@
 import { ArrowUp, FileDown, Mic, Square, Paperclip, PhoneCall, RotateCcw, SlidersHorizontal, Sparkles } from "lucide-react";
 import { RestaurantAiLedger, fileData, useRestaurantAiPilotStatus, type ReceiptRequest } from "@/components/RestaurantAiLedger";
+import { RestaurantAiPhase1, voiceStockPlan, type Phase1Command, type Phase1Route } from "@/components/RestaurantAiPhase1";
+import { phase1Text } from "@/lib/itudoo-ai-phase1-copy";
 import { RestaurantAiWhatsApp } from "@/components/RestaurantAiWhatsApp";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -47,6 +49,12 @@ export function RestaurantAiReport({ businessId, businessName, embedded = false,
   const queryClient=useQueryClient();
   const { data: pilotStatus } = useRestaurantAiPilotStatus(businessId);
   const pilot=pilotStatus?.enabled;
+  const [phase1Command,setPhase1Command]=useState<Phase1Command|null>(null);
+  const [phase1Busy,setPhase1Busy]=useState(false);
+  const [phase1Pending,setPhase1Pending]=useState(false);
+  const [pauseBusy,setPauseBusy]=useState(false);
+  const [pauseError,setPauseError]=useState(false);
+  const phase1=pilotStatus?.phase1&&!pilotStatus.demo;
   type AgentTurn={question:string;answer:string;locale:AiLanguage};
   const [agentTurns,setAgentTurns]=useState<AgentTurn[]>([]);
   const [agentBusy,setAgentBusy]=useState(false);
@@ -94,7 +102,11 @@ export function RestaurantAiReport({ businessId, businessName, embedded = false,
       await documentRequest.mutateAsync({window:{from,to},locale,question:pdfTerms(locale).example,id:crypto.randomUUID(),epoch:documentGeneration.current});
       return true;
     }catch{return false}
-  });
+  },phase1?(lines)=>{
+    if(phase1Busy||phase1Pending)return false;
+    const plan=voiceStockPlan(lines,day);if(!plan)return false;
+    setPhase1Command({id:crypto.randomUUID(),message:phase1Text("voiceSource",language),locale:language,plan});return true;
+  }:undefined);
   const liveWords={
     pt:["Voz ao vivo","Terminar chamada","A ligar…","Chamada ativa · consulta de vendas e caixa","Não foi possível ligar. Verifica o microfone e tenta novamente.","Disponível depois de ligar a API."],
     fr:["Voix en direct","Terminer l’appel","Connexion…","Appel en cours · ventes et caisse","Connexion impossible. Vérifiez le microphone et réessayez.","Disponible après connexion de l’API."],
@@ -199,10 +211,35 @@ export function RestaurantAiReport({ businessId, businessName, embedded = false,
     },
   });
 
+  const receivePhase1=(result:Phase1Route,command:Phase1Command)=>{
+    const {message:question,locale}=command;
+    if(result.intent==="report"&&result.topic&&result.from&&result.to){
+      const key=result.topic;
+      const topic=key==="product_sales"?"sales":key==="supplier"?"suppliers":key as Topic;
+      if(!["sales","stock","suppliers","cash","expenses","customer_debt","employees","profit","all"].includes(topic))return;
+      lookup.mutate({topic,from:result.from,to:result.to,question,replyLanguage:locale,
+        ...(key==="product_sales"&&result.name?{productName:result.name}:key==="supplier"&&result.name?{supplierName:result.name}:{})});
+      return;
+    }
+    if(result.intent==="pdf"){
+      documentRequest.mutate({window:{from:result.from??null,to:result.to??null},locale,question,id:crypto.randomUUID(),epoch:documentGeneration.current});
+      return;
+    }
+    const answer=result.message?.trim()||phase1Text(result.intent==="unsupported"?"unsupported":"shortClarify",locale);
+    setAgentTurns(rows=>[...rows,{question,answer,locale}].slice(-12));
+  };
   const routeQuestion=(message:string,allowAgent=true)=>{
     const detected=pilot?inferAiLanguage(message,language):language;
     if(pilot&&message.trim())applyLanguage(detected);
     setPdfNotice(null);
+    if(phase1&&allowAgent&&(message.trim()||photo)){
+      if(phase1Busy||agentBusy)return;
+      setPhase1Command({id:crypto.randomUUID(),message:message.trim(),photo,locale:detected});
+      setPhoto(null);setQuestion("");setClarify(false);setAwaitingPhoto("");setReceipt(null);setFollowup(false);
+      if(attachment.current)attachment.current.value="";
+      if(transcriptReady)setVoiceSubmitted(true);
+      return;
+    }
     const manualStock=explicitStockRequest(message);
     const normalized=message.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase();
     const stockIntent=!!manualStock||(/\b(?:stock|estoque|inventario|inventory)\b/.test(normalized)&&
@@ -293,7 +330,7 @@ export function RestaurantAiReport({ businessId, businessName, embedded = false,
   };
   const submitQuestion=(event:React.FormEvent<HTMLFormElement>)=>{
     event.preventDefault();
-    if(transcription.isPending||documentRequest.isPending||agentBusy)return;
+    if(transcription.isPending||documentRequest.isPending||agentBusy||phase1Busy)return;
     if(pilot&&voice.clip&&!transcriptReady&&!voiceSubmitted){
       setVoiceError(false);transcription.mutate({clip:voice.clip,epoch:voiceEpoch.current,send:true});return;
     }
@@ -411,7 +448,7 @@ export function RestaurantAiReport({ businessId, businessName, embedded = false,
         {pilot && <span className="rounded-full border border-orange-200 bg-orange-50 px-3 py-1 text-sm text-orange-950">{pdfTerms(language).auto}</span>}
         {!pilot && <RestaurantAiWhatsApp businessId={businessId} />}
         {(!!answers.length || !!documents.length || !!receipt || !!awaitingPhoto || agentTurns.length>0 || stockChanges.length>0) && <Button type="button" variant="ghost" className="gap-2" disabled={lookup.isPending}
-          onClick={() => { voiceEpoch.current++; documentGeneration.current++;live.stop();agentHistory.current=[];setAgentTurns([]);setStockChanges([]);setAgentBusy(false);setDocuments([]);setPdfNotice(null);voice.reset(); setTranscriptReady(false); setVoiceSubmitted(false); setVoiceError(false); setAnswers([]); setQuestion(""); setReceipt(null); setPhoto(null); setAwaitingPhoto(""); setFollowup(false); if(attachment.current) attachment.current.value=""; setClarify(false); lookup.reset(); }}>
+          onClick={() => { voiceEpoch.current++; documentGeneration.current++;live.stop();agentHistory.current=[];setAgentTurns([]);setStockChanges([]);setPhase1Command(null);setAgentBusy(false);setDocuments([]);setPdfNotice(null);voice.reset(); setTranscriptReady(false); setVoiceSubmitted(false); setVoiceError(false); setAnswers([]); setQuestion(""); setReceipt(null); setPhoto(null); setAwaitingPhoto(""); setFollowup(false); if(attachment.current) attachment.current.value=""; setClarify(false); lookup.reset(); }}>
           <RotateCcw className="h-4 w-4" aria-hidden="true" />{t("itudooAi.newConversation")}
         </Button>}
       </div>
@@ -483,6 +520,23 @@ export function RestaurantAiReport({ businessId, businessName, embedded = false,
           <p className="ml-auto w-fit max-w-[85%] break-words rounded-2xl bg-orange-50 px-4 py-2 text-sm">{turn.question}</p>
           <p className="max-w-[88%] whitespace-pre-wrap rounded-2xl bg-white px-4 py-3 text-sm">{turn.answer}</p>
         </article>)}
+        {phase1&&<RestaurantAiPhase1 key={businessId} businessId={businessId} command={phase1Command} language={language} onBusy={setPhase1Busy} onPending={setPhase1Pending} onRoute={receivePhase1}/>}
+        {phase1&&pilotStatus.providerBudget&&<div className="flex flex-wrap items-center gap-2 px-4 text-sm">
+          {typeof pilotStatus.providerBudget.limit==="number"&&<span>{phase1Text("reserved",language)}: {((pilotStatus.providerBudget.reserved??0)/1e6).toFixed(2)} / {(pilotStatus.providerBudget.limit/1e6).toFixed(2)}</span>}
+          {!pilotStatus.providerBudget.adminPaused&&<Button type="button" size="sm" variant="outline" disabled={pauseBusy} onClick={async()=>{
+            setPauseBusy(true);setPauseError(false);
+            try{
+              const paused=!pilotStatus.providerBudget?.ownerPaused;
+              const r=await supabase.functions.invoke("itudoo-ai-ledger",{body:{action:"phase1_pause",businessId,paused}});
+              if(r.error||!r.data?.ok)throw new Error("pause");
+              if(paused)live.stop();
+              await queryClient.invalidateQueries({queryKey:["itudoo-ai-ledger",businessId]});
+            }catch{setPauseError(true);}finally{setPauseBusy(false);}
+          }}>{phase1Text(pilotStatus.providerBudget.ownerPaused?"resume":"pause",language)}</Button>}
+          {pauseError&&<p role="alert">{phase1Text("failed",language)}</p>}
+        </div>}
+        {phase1&&pilotStatus.providerBudget?.blocked&&<p role="status" className="px-4 text-sm">{phase1Text("paused",language)}</p>}
+        {phase1&&pilotStatus.providerBudget?.warning&&!pilotStatus.providerBudget.blocked&&<p role="status" className="px-4 text-sm">{phase1Text("warning",language)}</p>}
         {agentBusy&&<p role="status" className="px-4 py-2 text-sm">{l("thinking")}</p>}
         {documentRequest.isPending&&<p role="status" className="text-sm">{t("common.loading")}</p>}
         {pdfNotice&&<p role="status" className="text-sm" lang={pdfNotice.locale}>{pdfNotice.text}</p>}

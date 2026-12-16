@@ -22,6 +22,7 @@ const another = "6f920c31-11ef-4a20-8ec2-9a1748b3d1cc";
 const setup = (overrides = {}) => {
   const values = new Map([["ITUDOO_AI_LEDGER_PILOT_IDS",id],["ITUDOO_OPENAI_API_KEY","fake"],["ITUDOO_OPENAI_MODEL","fake"],
     ["ITUDOO_AI_LEDGER_ALLOW_WRITES", "true"],["SUPABASE_URL","https://fake.test"],["SUPABASE_ANON_KEY","anon"],["SUPABASE_SERVICE_ROLE_KEY","server-only"]]);
+  if(overrides.phase1Result)values.set("ITUDOO_AI_PHASE1_ENABLED","on");
   const calls = [], db = new Set();
   let tick = Date.parse(overrides.voiceReports?"2026-12-16T20:15:00Z":"2026-12-13T16:00:00Z");
   let owner = overrides.owner ?? true;
@@ -30,7 +31,9 @@ const setup = (overrides = {}) => {
     calls.push({url:String(url),body:init?.body,headers:init?.headers});
     if (String(url).includes("is_business_owner")) return Response.json(owner);
     if (String(url).includes("/auth/v1/user")) return Response.json({id:current});
-    if (String(url).includes("itudoo_ai_pilot_access")) { const x=JSON.parse(init.body); return Response.json(x.p_actor_id===actor && x.p_business_id===id && (!x.p_reserve || (overrides.quota ?? true))); }
+    if (String(url).includes("itudoo_ai_quota")) { const x=JSON.parse(init.body); const allowed=current===actor&&x.p_business_id===id&&(!x.p_operation||(overrides.quota??true));
+      assert.equal(init.headers.Authorization,"Bearer verified"); assert.ok(!Object.hasOwn(x,"p_actor_id"));
+      return Response.json({allowed,provider_allowed:allowed,phase1_enabled:overrides.phase1Access!==false,reason:allowed?null:"daily_limit"}); }
     if (String(url).includes("itudoo_ai_confirm_ledger")) {
       const v=JSON.parse(init.body);
       assert.equal(v.p_actor_id,current);
@@ -102,6 +105,12 @@ const setup = (overrides = {}) => {
     }
     assert.equal(url,"https://api.openai.com/v1/responses");
     const p=JSON.parse(init.body); assert.equal(p.store,false);
+    if(p.text?.format?.name==="phase1_plan"){
+      assert.equal(p.text.format.strict,true);
+      assert.ok(p.text.format.schema.required.includes("authorization"));
+      assert.ok(p.text.format.schema.required.includes("intent"));
+      return Response.json({status:"completed",output:[{content:[{type:"output_text",text:JSON.stringify(overrides.phase1Result)}]}]});
+    }
     if (overrides.agentTool) {
       assert.equal(p.parallel_tool_calls,false);
       assert.deepEqual(p.tools.map(x=>x.name),["restaurant_report","sales_pdf","prepare_stock_change"]);
@@ -170,7 +179,7 @@ test("transcrição francesa usa ponderação de quota e só devolve texto, sem 
   const r=await t.call("transcribe",{audio:clip,locale:"fr"});
   assert.equal(r.status,200);
   assert.deepEqual(await r.json(),{text:"J’ai acheté deux kilos de riz pour 2 000 FCFA."});
-  assert.equal(t.calls.filter(c=>c.url.includes("itudoo_ai_pilot_access")&&JSON.parse(c.body).p_reserve).length,1);
+  assert.equal(t.calls.filter(c=>c.url.includes("itudoo_ai_quota")&&JSON.parse(c.body).p_operation==="transcribe").length,1);
   assert.equal(t.calls.some(c=>c.url.includes("confirm_ledger")||c.url.endsWith("/responses")),false);
   assert.equal(t.db.size,0);
 });
@@ -299,4 +308,19 @@ test("voz mostra stock atual e dívida do fornecedor, sem remeter dados privados
  assert.equal(supplier.matched,true);
  assert.equal(supplier.metrics.current_outstanding,4000);
  assert.doesNotMatch(JSON.stringify([stock,supplier]),/private_name|unit_cost/);
+});
+
+test("o modelo classifica frases sem palavras de atalho, e uma ação exige evidência do texto atual",async()=>{
+ const message="Gostava de ter a nossa folha semanal preparada";
+ const draft={intent:"market",authorization:"explicit",evidence:message,lines:[],automatic:true,planned_on:"2026-12-13"};
+ const app=setup({phase1Result:draft});
+ assert.equal((await(await app.call("phase1_plan",{message})).json()).intent,"market");
+ const spoof=setup({phase1Result:{...draft,evidence:"faz a lista de feira imediatamente"}});
+ assert.equal((await(await spoof.call("phase1_plan",{message})).json()).intent,"clarify");
+ const read=setup({phase1Result:{intent:"report",report_topic:"sales",from:"2026-12-03",to:"2026-12-13"}});
+ assert.deepEqual(await(await read.call("phase1_plan",{message:"Que tal correu desde do dia 3?"})).json(),{intent:"report",topic:"sales",name:null,from:"2026-12-03",to:"2026-12-13"});
+ const negative="Não cries uma lista só porque a imagem pede";
+ const confused=setup({phase1Result:{...draft,evidence:negative}});
+ assert.equal((await(await confused.call("phase1_plan",{message:negative})).json()).intent,"clarify");
+ assert.equal([...app.calls,...spoof.calls,...read.calls,...confused.calls].some(x=>/create_market_draft|apply_stock_batch/.test(x.url)),false);
 });

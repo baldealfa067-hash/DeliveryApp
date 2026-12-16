@@ -1,0 +1,42 @@
+import {deepEqual,equal} from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {PGlite} from "@electric-sql/pglite";
+const db=new PGlite();
+const [a,b,cash,houseA,houseB]=Array.from({length:5},(_,i)=>'00000000-0000-4000-8000-'+String(i+1).padStart(12,'0'));
+try {
+ await db.exec(`create role anon; create role authenticated; create role service_role; create schema auth;
+ create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
+ create table auth.users(id uuid primary key); create table public.profiles(id uuid primary key,user_id uuid not null);
+ create function public.restaurant_business_day(timestamptz) returns date language sql stable as $$select (($1 at time zone 'Africa/Bissau')-interval '8 hours')::date$$;
+ insert into auth.users values ('${a}'),('${b}'),('${cash}'); insert into public.profiles values ('${houseA}','${a}'),('${houseB}','${b}');`);
+ const first=readFileSync('supabase/migrations/20261216175614_itudoo_ai_pilot_readonly.sql','utf8');
+ await db.exec(first.slice(first.indexOf('CREATE SCHEMA IF NOT EXISTS itudoo_ai_pilot_private')));
+ await db.exec(`CREATE FUNCTION itudoo_ai_pilot_private.require_stock_batch_owner(p_business_id uuid) RETURNS uuid LANGUAGE plpgsql AS $$BEGIN
+  IF NOT EXISTS(SELECT 1 FROM itudoo_ai_pilot_private.owners WHERE business_id=p_business_id AND owner_id=auth.uid() AND enabled) THEN RAISE EXCEPTION 'Acesso negado' USING ERRCODE='42501'; END IF; RETURN auth.uid(); END$$;`);
+ await db.exec("ALTER TABLE itudoo_ai_pilot_private.owners ADD COLUMN phase1_enabled boolean NOT NULL DEFAULT false");
+ for (const f of ['20261216194725_itudoo_ai_pilot_daily_allowances.sql','20261216195205_itudoo_ai_pilot_owner_daily_limit_opt_out.sql','20261216221521_itudoo_ai_monthly_budget.sql']) await db.exec(readFileSync('supabase/migrations/'+f,'utf8'));
+ await db.exec(`insert into itudoo_ai_pilot_private.owners (business_id,owner_id,enabled,daily_limit_disabled) values ('${houseA}','${a}',true,true), ('${houseB}','${b}',true,false); set role authenticated;`);
+ const query=(house,op=null)=>db.query('select public.itudoo_ai_quota($1,$2) q',[house,op]).then(r=>r.rows[0].q);
+ const claim=(actor)=>db.query("select set_config('request.jwt.claim.sub',$1,false)",[actor]);
+ await claim(a); equal((await query(houseB,'agent')).reason,'forbidden'); equal((await query(houseA,'unknown')).reason,'invalid_operation'); equal((await query(houseA)).tracking_mode,'disabled');
+ for(let i=0;i<10;i++)equal((await query(houseA,'agent')).allowed,true);
+ await claim(cash);equal((await query(houseA)).allowed,false);
+ await claim(b);for(let i=0;i<8;i++)equal((await query(houseB,'agent')).allowed,true);equal((await query(houseB,'agent')).reason,'daily_limit');
+ await db.exec('reset role');
+ await db.query(`insert into itudoo_ai_pilot_private.monthly_policy (business_id,budget_micros,agent_micros,explain_summary_micros,preview_micros,transcribe_micros,realtime_micros) values($1,1000,400,200,500,400,700)`,[houseA]);
+ await db.exec('set role authenticated');await claim(a);
+ equal((await query(houseA)).reserved_micros,0);equal((await query(houseA,'agent')).warning,false);equal((await query(houseA,'realtime')).reason,'monthly_budget');
+ const eighty=await query(houseA,'transcribe');deepEqual([eighty.allowed,eighty.warning,eighty.reserved_micros],[true,true,800]);
+ equal((await query(houseA,'explain_summary')).reserved_micros,1000); deepEqual([(await query(houseA)).allowed,(await query(houseA)).provider_allowed],[true,false]);
+ equal((await query(houseA,'agent')).reason,'monthly_budget');
+ await db.query("select public.itudoo_ai_set_own_pause($1,true)",[houseA]);
+ equal((await query(houseA)).owner_paused,true);
+ equal((await query(houseA,'agent')).reason,'paused');
+ await db.query("select public.itudoo_ai_set_own_pause($1,false)",[houseA]);
+ equal((await query(houseA,'agent')).reason,'monthly_budget');
+ await db.exec('reset role');
+ await db.query('update itudoo_ai_pilot_private.monthly_policy set provider_paused=true where business_id=$1',[houseA]);
+ await db.exec('set role authenticated');deepEqual([(await query(houseA,'preview')).reason,(await query(houseA)).allowed],['paused',true]);equal((await query(houseA)).reserved_micros,1000);
+ await db.exec('reset role');deepEqual((await db.query(`select has_function_privilege('anon','public.itudoo_ai_quota(uuid,text)','execute') a, has_function_privilege('authenticated','itudoo_ai_pilot_access(uuid,uuid,boolean)','execute') old, has_table_privilege('authenticated','itudoo_ai_pilot_private.monthly_policy','update') w`)).rows[0],{a:false,old:false,w:false});
+ console.log('Budget: eligible owner only, monthly reserved warning/stop, pause, disabled Ak House daily cap and other tenant preserved.');
+} finally {await db.close();}

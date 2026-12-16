@@ -1,0 +1,34 @@
+import {PGlite} from "@electric-sql/pglite";
+import {readFile} from "node:fs/promises";
+import assert from "node:assert/strict";
+const db=new PGlite();
+try {
+const own="00000000-0000-4000-a000-000000000001", other="00000000-0000-4000-a000-000000000002", restaurant="00000000-0000-4000-a000-000000000003";
+await db.exec(`create role anon; create role authenticated; create role service_role; create schema auth;
+create table auth.users(id uuid primary key);
+create table public.profiles(id uuid primary key,user_id uuid not null);
+create function public.restaurant_business_day(timestamptz) returns date language sql stable as $$select (($1 at time zone 'Africa/Bissau')-interval '8 hours')::date$$;
+insert into auth.users values ('${own}'),('${other}');
+insert into public.profiles values ('${restaurant}','${own}');`);
+const sql=await readFile("supabase/migrations/20261216175614_itudoo_ai_pilot_readonly.sql","utf8");
+await db.exec(sql.slice(sql.indexOf("CREATE SCHEMA IF NOT EXISTS itudoo_ai_pilot_private")));
+const access=async(actor,reserve)=> (await db.query("select public.itudoo_ai_pilot_access($1,$2,$3) as allowed",[restaurant,actor,reserve])).rows[0].allowed;
+assert.equal(await access(own,false),false);
+await db.query("insert into itudoo_ai_pilot_private.owners values ($1,$2,true)",[restaurant,own]);
+const b2="00000000-0000-4000-a000-000000000004";
+await db.query("insert into public.profiles values ($1,$2)",[b2,other]);
+await db.query("insert into itudoo_ai_pilot_private.owners values ($1,$2,true)",[b2,other]);
+await db.exec(await readFile("supabase/migrations/20261216194725_itudoo_ai_pilot_daily_allowances.sql","utf8"));
+await db.query("insert into itudoo_ai_pilot_private.daily_allowances values ($1,public.restaurant_business_day(now()),12),($2,public.restaurant_business_day(now())-1,12)",[restaurant,b2]);
+await db.exec("set role authenticated");
+await assert.rejects(()=>access(own,true),/permission denied/);
+await db.exec("set role service_role");
+assert.equal(await access(other,true),false);
+assert.equal(await access(own,false),true);
+for(let i=0;i<12;i++)assert.equal(await access(own,true),true);
+assert.equal(await access(own,true),false);
+for(let i=0;i<9;i++)assert.equal((await db.query("select public.itudoo_ai_pilot_access($1,$2,true) as a",[b2,other])).rows[0].a,i<8);
+await db.exec("reset role");
+assert.deepEqual((await db.query("select calls from itudoo_ai_pilot_private.usage order by calls")).rows.map(r=>r.calls),[8,12]);
+console.log("Quota 12 only for opted-in owner on scoped day; other business 8 and unauthorized callers denied.");
+} finally { await db.close(); }
