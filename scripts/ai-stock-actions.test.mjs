@@ -1,0 +1,85 @@
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+import {PGlite} from "@electric-sql/pglite";
+const db=new PGlite();
+const ids=Array.from({length:11},(_,i)=>"10000000-0000-4000-a000-"+String(i+1).padStart(12,"0"));
+const [owner,other,business,foreign,water,rice,untracked,menu,foreignWater,duplicate,unused]=ids;
+const migration=process.argv[2]??"supabase/migrations/20261216184402_itudoo_ai_stock_actions.sql";
+const val=async(sql,args=[])=>Object.values((await db.query(sql,args)).rows[0])[0];
+const actor=(id)=>val("select set_config('request.test_uid',$1,false)",[id]);
+const prepare=(name,action,amount=null,unit=null,next=null,b=business)=>val("select public.itudoo_ai_prepare_stock_action($1,$2,$3,$4,$5,$6)",[b,action,name,amount,unit,next]);
+const apply=(id,b=business)=>val("select public.itudoo_ai_apply_stock_action($1,$2)",[b,id]);
+try{
+await db.exec(`
+ create role authenticated; create role anon; create schema auth; create schema itudoo_ai_pilot_private;
+ create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.test_uid',true),'')::uuid$$;
+ create table auth.users(id uuid primary key);
+ create table public.profiles(id uuid primary key,user_id uuid);
+ create function public.is_business_owner(uuid) returns boolean language sql stable as $$select exists(select 1 from public.profiles p where p.id=$1 and p.user_id=auth.uid())$$;
+ create function public.has_role(uuid,text) returns boolean language sql stable as $$select false$$;
+ create table public.restaurant_products(id uuid primary key,business_id uuid,name text,unit text,menu_item_id uuid,track_inventory bool,inventory_qty numeric,purchase_by_weight bool,average_unit_cost numeric);
+ create table public.menu_items(id uuid primary key,business_id uuid,name text,track_stock bool,stock_qty integer);
+ create table public.restaurant_inventory_movements(id uuid primary key,business_id uuid,product_id uuid,purchase_id uuid,delta numeric,reason text,recorded_by uuid);
+ create table public.stock_adjustments(menu_item_id uuid,delta integer,qty_antes integer,qty_depois integer,motivo text,created_by uuid);
+ create table itudoo_ai_pilot_private.owners(business_id uuid,owner_id uuid,enabled bool);
+ insert into auth.users values ('${owner}'),('${other}');
+ insert into public.profiles values ('${business}','${owner}'),('${foreign}','${other}');
+ insert into itudoo_ai_pilot_private.owners values ('${business}','${owner}',true),('${foreign}','${other}',true);
+ insert into public.menu_items values ('${menu}','${business}','Água pública',true,6);
+ insert into public.restaurant_products values
+ ('${water}','${business}','Água','un','${menu}',false,0,false,200),
+ ('${rice}','${business}','Arroz','kg',null,true,4.500,false,800),
+ ('${untracked}','${business}','Sal','kg',null,false,0,false,null),
+ ('${foreignWater}','${foreign}','Água','un',null,true,50,false,null);
+`);
+const menuSql=await readFile("supabase/migrations/20260915160000_fase2_1_stock_atomico_e_numero_de_pedido.sql","utf8");
+await db.exec(menuSql.slice(menuSql.indexOf("CREATE OR REPLACE FUNCTION public.set_menu_item_stock"),menuSql.indexOf("-- 5. Cancelar devolve o stock")).trimEnd());
+const adjustSql=await readFile("supabase/migrations/20261209110538_restaurant_weighted_purchase_inventory.sql","utf8");
+await db.exec(adjustSql.slice(adjustSql.indexOf("CREATE FUNCTION public.adjust_restaurant_inventory")));
+await db.exec(await readFile(migration,"utf8"));
+await actor(owner);
+await db.exec("set role anon");
+await assert.rejects(()=>prepare("água","add_stock",1),/permission denied/);
+await db.exec("set role authenticated");
+assert.equal((await prepare("agua","add_stock",2,"litros")).status,"quantity_unit");
+assert.equal((await prepare("agua","add_stock",1.5,"un")).status,"quantity_unit");
+assert.equal((await prepare("agua","add_stock",-3,"un")).status,"quantity_unit");
+assert.equal((await prepare("Sal","add_stock",1)).status,"untracked");
+assert.equal((await prepare("Não existe","add_stock",1)).status,"product_match");
+assert.equal((await prepare("Água","rename_stock",null,null,"Arroz")).status,"duplicate_name");
+await assert.rejects(()=>prepare("Água","add_stock",2,null,null,foreign),/Acesso negado/);
+const a=await prepare("agua","add_stock",3,"unidades");assert.equal(a.status,"ready");assert.equal(a.before,6);assert.equal(a.after,9);
+const stale=await prepare("Agua","add_stock",2);
+const riceChange=await prepare("Arroz","add_stock",1.125,"kg");
+const rename=await prepare("água","rename_stock",null,null,"Água Mineral");
+const expired=await prepare("Arroz","rename_stock",null,null,"Arroz longo");
+assert.equal(rename.status,"ready");
+await db.exec("reset role");
+assert.equal(await val("select stock_qty from public.menu_items"),6);
+assert.equal(await val("select count(*)::int from public.restaurant_inventory_movements"),0);
+assert.equal(await val("select name from public.restaurant_products where id=$1",[water]),"Água");
+await db.query("update itudoo_ai_pilot_private.stock_actions set expires_at=now()-interval '1 second' where id=$1",[expired.id]);
+await actor(other);await db.exec("set role authenticated");
+await assert.rejects(()=>apply(a.id),/Acesso negado/);
+assert.equal((await apply(a.id,foreign)).status,"not_found");
+await actor(owner);
+assert.equal((await apply(expired.id)).status,"expired");
+assert.equal((await apply(a.id)).status,"applied");
+assert.equal((await apply(a.id)).already,true);
+assert.equal((await apply(stale.id)).status,"changed");
+assert.equal((await apply(riceChange.id)).status,"applied");
+assert.equal((await apply(rename.id)).status,"applied");
+assert.equal((await apply(rename.id)).already,true);
+await db.exec("reset role");
+assert.equal(await val("select stock_qty from public.menu_items"),9);
+assert.equal(await val("select count(*)::int from public.stock_adjustments"),1);
+assert.equal(await val("select count(*)::int from public.restaurant_inventory_movements"),2);
+assert.equal(await val("select inventory_qty::text from public.restaurant_products where id=$1",[rice]),"5.625");
+assert.equal(await val("select inventory_qty::int from public.restaurant_products where id=$1",[foreignWater]),50);
+assert.equal(await val("select name from public.menu_items"),"Água pública");
+assert.equal(await val("select name from public.restaurant_products where id=$1",[water]),"Água Mineral");
+await db.query("insert into public.restaurant_products values ($1,$2,'Água Mineral','un',null,true,0,false,null)",[duplicate,business]);
+await db.exec("set role authenticated");
+assert.equal((await prepare("Água Mineral","add_stock",1)).status,"product_match");
+console.log("Database: preview inert, quantities/units, canonical stock, movement audit, rename, unchanged public menu, stale/replay/expiry and cross-tenant denial.");
+}finally{await db.close()}

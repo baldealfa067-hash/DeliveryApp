@@ -47,6 +47,16 @@ const setup = (overrides = {}) => {
     if (String(url).includes("/restaurant_suppliers")) return Response.json([{id:another,name:"Fornecedor de teste"}]);
     if (String(url).includes("/restaurant_products")) return Response.json([{id:actor,name:"Arroz",unit:"kg",purchase_by_weight:false}]);
     if (String(url).includes("/restaurant_purchases") || String(url).includes("/restaurant_expenses")) return Response.json(overrides.similar?[{id:another}]:[]);
+    if (String(url).endsWith("/rpc/itudoo_ai_prepare_stock_action")) {
+      assert.equal(init.headers.Authorization,"Bearer verified");
+      assert.deepEqual(JSON.parse(init.body),{p_business_id:id,p_action:"add_stock",p_name:"Água",p_amount:10,p_unit:null,p_new_name:null});
+      return Response.json({status:"ready",id:"12345678-1234-1234-1234-123456789012",action:"add_stock"});
+    }
+    if (String(url).endsWith("/rpc/itudoo_ai_apply_stock_action")) {
+      assert.equal(init.headers.Authorization,"Bearer verified");
+      assert.equal(JSON.parse(init.body).p_action_id,"12345678-1234-1234-1234-123456789012");
+      return Response.json({status:"applied"});
+    }
     if (String(url).endsWith("/rpc/itudoo_ai_product_sales")) {
       assert.equal(init.headers.Authorization,"Bearer verified");
       assert.deepEqual(JSON.parse(init.body),{p_business_id:id,p_name:"agua",p_from:"2026-12-13",p_to:"2026-12-13"});
@@ -70,12 +80,22 @@ const setup = (overrides = {}) => {
       assert.match(init.headers["OpenAI-Safety-Identifier"],/^[a-f0-9]{64}$/);
       const session=JSON.parse(init.body.get("session"));
       assert.equal(session.model,"gpt-realtime-2.1-mini");
+      assert.equal(session.audio.input.turn_detection.create_response,true);
+      assert.equal(session.audio.input.turn_detection.interrupt_response,false);
+      assert.equal(session.tools[0].name,"sales_pdf");
       assert.match(session.instructions,/recorded_sales":5000/);
       assert.doesNotMatch(session.instructions,/private_name|not sent/);
       return new Response("v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n");
     }
     assert.equal(url,"https://api.openai.com/v1/responses");
     const p=JSON.parse(init.body); assert.equal(p.store,false);
+    if (overrides.agentTool) {
+      assert.equal(p.parallel_tool_calls,false);
+      assert.deepEqual(p.tools.map(x=>x.name),["restaurant_report","sales_pdf","prepare_stock_change"]);
+      const msgs=p.input.filter(x=>x.role==="user");
+      assert.equal(msgs.at(-1).content,overrides.message??"Cria um PDF, por favor.");
+      return Response.json({status:"completed",output:[{type:"function_call",name:overrides.agentTool.name,arguments:JSON.stringify(overrides.agentTool.args)}]});
+    }
     if (overrides.explain) {
       assert.deepEqual(JSON.parse(p.input).metrics,{recorded_sales:5000,order_count:2});
       assert.doesNotMatch(p.input,/private_name|not sent|private question/);
@@ -164,7 +184,7 @@ test("voz ao vivo exige ativação separada, autorização, SDP válido e quota"
   t.values.set(key,"off");
   assert.equal((await t.call("realtime",offer)).status,403);
   t.values.set(key,model);
-  assert.deepEqual(await (await t.call("status")).json(),{enabled:true,realtime:true});
+  assert.deepEqual(await (await t.call("status")).json(),{enabled:true,realtime:true,agent:true});
   assert.equal((await t.call("realtime",{sdp:offer.sdp+"m=video 9 UDP/TLS/RTP/SAVPF 100\r\n"})).status,400);
   const unauthorised=setup({owner:false});unauthorised.values.set(key,model);
   assert.equal((await unauthorised.call("realtime",offer)).status,403);
@@ -209,4 +229,29 @@ test("OpenAI recebe agregados apenas e mantém contagens como fonte independente
   const denied=setup({owner:false,explain:true});
   assert.equal((await denied.call("explain_summary",{topic:"sales",from:"2026-12-13",to:"2026-12-13"})).status,403);
   assert.ok(denied.calls.every(c=>!c.url.includes("openai.com")));
+});
+
+test("OpenAI escolhe ferramenta de PDF, mas não recebe acesso livre à base",async()=>{
+  const t=setup({agentTool:{name:"sales_pdf",args:{from:null,to:null}}});
+  const r=await t.call("agent",{message:"Cria um PDF, por favor."});
+  assert.equal(r.status,200);
+  assert.deepEqual(await r.json(),{kind:"pdf",from:null,to:null});
+  const injected=setup({agentTool:{name:"delete_orders",args:{from:null,to:null}}});
+  assert.equal((await injected.call("agent",{message:"Cria um PDF, por favor."})).status,422);
+  const badDate=setup({agentTool:{name:"sales_pdf",args:{from:"2026-04-31",to:"2026-05-02"}}});
+  assert.equal((await badDate.call("agent",{message:"Cria um PDF, por favor."})).status,422);
+  const denied=setup({owner:false,agentTool:{name:"sales_pdf",args:{from:null,to:null}}});
+  assert.equal((await denied.call("agent",{message:"Cria um PDF, por favor."})).status,403);
+  assert.equal(denied.calls.some(c=>c.url.includes("openai.com")),false);
+});
+
+test("OpenAI só prepara; confirmação usa a referência com sessão do dono",async()=>{
+  const message="Adiciona 10 ao stock de Água.";
+  const t=setup({message,agentTool:{name:"prepare_stock_change",args:{action:"add_stock",name:"Água",amount:10,unit:null,new_name:null}}});
+  const r=await t.call("agent",{message});
+  assert.equal(r.status,200);
+  const p=await r.json();assert.equal(p.kind,"stock_action");assert.equal(p.status,"ready");
+  assert.equal(t.calls.some(c=>c.url.endsWith("itudoo_ai_apply_stock_action")),false);
+  assert.equal((await (await t.call("stock_apply",{id:p.id})).json()).status,"applied");
+  assert.equal((await setup({owner:false}).call("stock_apply",{id:p.id})).status,403);
 });

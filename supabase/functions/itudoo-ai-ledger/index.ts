@@ -111,6 +111,29 @@ export const createHandler = (get: (key: string) => string | undefined, http: ty
       if(!/^v=0\r?\n/.test(answer)||answer.length>32000)return json({error:"provider"},502);
       return json({sdp:answer});
     }
+    const prepareStock = async (args:Record<string,unknown>) => {
+      if ((args.action!=="add_stock"&&args.action!=="rename_stock") || typeof args.name!=="string" || !args.name.trim() || args.name.length>120)
+        return json({kind:"stock_action",status:"invalid"});
+      const response=await http(base+"/rest/v1/rpc/itudoo_ai_prepare_stock_action", {
+        method:"POST",headers:userHeaders,signal:AbortSignal.timeout(12000),
+        body:JSON.stringify({p_business_id:id,p_action:args.action,p_name:args.name,
+          p_amount:typeof args.amount==="number"&&Number.isFinite(args.amount)?args.amount:null,
+          p_unit:typeof args.unit==="string"?args.unit.slice(0,60):null,
+          p_new_name:typeof args.new_name==="string"?args.new_name.slice(0,121):null})
+      });
+      if(!response.ok)return json({kind:"stock_action",status:"invalid"});
+      return json({kind:"stock_action",...(await response.json())});
+    };
+    if(input.action==="stock_prepare")return prepareStock({...input,action:input.stockAction});
+    if(input.action==="stock_apply"){
+      if(typeof input.id!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.id))return json({status:"invalid"},400);
+      const response=await http(base+"/rest/v1/rpc/itudoo_ai_apply_stock_action",{
+        method:"POST",headers:userHeaders,signal:AbortSignal.timeout(12000),
+        body:JSON.stringify({p_business_id:id,p_action_id:input.id})
+      });
+      if(!response.ok)return json({status:"failed"},409);
+      return json(await response.json());
+    }
     if (input.action === "agent") {
       const message=typeof input.message==="string"?input.message.trim():"";
       if(!message || message.length>1800) return json({error:"message"},400);
@@ -131,10 +154,14 @@ export const createHandler = (get: (key: string) => string | undefined, http: ty
       const response=await http("https://api.openai.com/v1/responses",{method:"POST",
         headers:{Authorization:"Bearer "+apiKey,"Content-Type":"application/json"},signal:AbortSignal.timeout(25000),
         body:JSON.stringify({model,store:false,max_output_tokens:750,parallel_tool_calls:false,
-          instructions:"You are the conversational OpenAI assistant for one authorized iTudoo restaurant. Reply in the user's latest language (Portuguese, French or English), fallback "+locale+". Business date today in Bissau is "+today+"; weeks begin Monday. Ask a short question if needed. For restaurant-specific facts, always call a tool rather than estimating. For units sold of a product, use restaurant_report topic product_sales and name (include size only if asked). Do not infer a product from an ambiguous request. For an explicitly requested sales PDF use sales_pdf with null dates only when all sales were requested. For a follow-up use the previous period/product from conversation. When no time is specified for reports use today. Reports are limited to 31 days. You can read and prepare sales PDFs only; never claim to save data, edit prices, send messages, make purchases or create inventory records. Never request or expose personal identifiers or keys. Output concise text or a single tool call.",
+          instructions:"You are the conversational OpenAI assistant for one authorized iTudoo restaurant. Reply in the user's latest language (Portuguese, French or English), fallback "+locale+". Business date today in Bissau is "+today+"; weeks begin Monday. Ask a short question if needed. For restaurant-specific facts, always call a tool rather than estimating. For units sold of a product, use restaurant_report topic product_sales and name (include size only if asked). Do not infer a product from an ambiguous request. For an explicitly requested sales PDF use sales_pdf with null dates only when all sales were requested. For a follow-up use the previous period/product from conversation. When no time is specified for reports use today. Reports are limited to 31 days. You can read, prepare sales PDFs, and propose adding a positive quantity to an existing tracked inventory product or renaming an existing inventory product. For these explicit requests use prepare_stock_change; preserve the exact product and name requested, never infer quantity or convert units, and do not call it for hypothetical instructions. No action is applied until the owner presses Confirm. Never claim you saved data or change anything else (including prices or public menu names). Never request or expose personal identifiers or keys. Output concise text or a single tool call.",
           tools:[
             {type:"function",name:"restaurant_report",description:"Read a verified, scoped restaurant report. name is required only for product_sales or named supplier.",strict:true,parameters:{type:"object",additionalProperties:false,required:["topic","name","from","to"],properties}},
-            {type:"function",name:"sales_pdf",description:"Create the PDF of recorded sales requested by the owner.",strict:true,parameters:pdfSchema}
+            {type:"function",name:"sales_pdf",description:"Create the PDF of recorded sales requested by the owner.",strict:true,parameters:pdfSchema},
+            {type:"function",name:"prepare_stock_change",description:"Prepare, never apply, adding inventory to an existing product or renaming an inventory product. Null unit means stock unit. Rename does not affect the public menu.",strict:true,
+              parameters:{type:"object",additionalProperties:false,required:["action","name","amount","unit","new_name"],properties:{
+                action:{type:"string",enum:["add_stock","rename_stock"]},name:{type:"string"},amount:{type:["number","null"]},unit:{type:["string","null"]},new_name:{type:["string","null"]}
+              }}}
           ],
           input:[...history,{role:"user",content:message}]})});
       if (!response.ok) return json({error:"provider"},502);
@@ -144,6 +171,7 @@ export const createHandler = (get: (key: string) => string | undefined, http: ty
       if(tool&&typeof tool.arguments==="string"){
         const args=JSON.parse(tool.arguments);
         const date=(value:unknown)=>typeof value==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&new Date(value+"T00:00:00Z").toISOString().slice(0,10)===value;
+        if(tool.name==="prepare_stock_change")return prepareStock(args);
         if(tool.name==="sales_pdf"){
           if(!(args.from===null&&args.to===null || date(args.from)&&date(args.to)&&args.from<=args.to&&args.to<=today))return json({error:"period"},422);
           return json({kind:"pdf",from:args.from,to:args.to});

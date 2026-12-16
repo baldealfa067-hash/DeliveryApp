@@ -2,7 +2,7 @@ import { ArrowUp, FileDown, Mic, Square, Paperclip, PhoneCall, RotateCcw, Slider
 import { RestaurantAiLedger, fileData, useRestaurantAiPilotStatus, type ReceiptRequest } from "@/components/RestaurantAiLedger";
 import { RestaurantAiWhatsApp } from "@/components/RestaurantAiWhatsApp";
 import { useEffect, useRef, useState } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,15 +32,53 @@ type Answer = { id: string; from: string; to: string; topic: Topic; data: Json; 
 function record(value: Json | undefined) {
   return value && typeof value === "object" && !Array.isArray(value) ? value : {};
 }
+type StockChange={id:string;action:"add_stock"|"rename_stock";name:string;newName?:string;unit?:string;amount?:number;before?:number;after?:number;linkedMenuStock?:boolean;question:string;locale:AiLanguage;state?:"applied"|"discarded"|"stale"};
+type StockAttempt={name:string;action:string;amount?:number;unit?:string;new_name?:string};
+function explicitStockRequest(message:string):StockAttempt|undefined {
+ const add=message.match(/^adiciona\s+(\d{1,6}(?:[,.]\d{1,3})?)\s+ao\s+stock\s+de\s+[«"“]([^»"”]{1,120})[»"”][.!]?$/iu);
+ if(add)return {action:"add_stock",amount:Number(add[1].replace(",",".")),name:add[2]};
+ const rename=message.match(/^muda\s+o\s+nome\s+de\s+[«"“]([^»"”]{1,120})[»"”]\s+para\s+[«"“]([^»"”]{1,120})[»"”][.!]?$/iu);
+ return rename ? {action:"rename_stock",name:rename[1],new_name:rename[2]}:undefined;
+}
 const dayMs = 86_400_000;
 
 export function RestaurantAiReport({ businessId, businessName, embedded = false, language: controlled, onLanguageChange }: { businessId: string; businessName?: string; embedded?: boolean; language?: AiLanguage; onLanguageChange?: (language: AiLanguage) => void }) {
   const { t: baseT, i18n } = useTranslation();
+  const queryClient=useQueryClient();
   const { data: pilotStatus } = useRestaurantAiPilotStatus(businessId);
   const pilot=pilotStatus?.enabled;
   type AgentTurn={question:string;answer:string;locale:AiLanguage};
   const [agentTurns,setAgentTurns]=useState<AgentTurn[]>([]);
   const [agentBusy,setAgentBusy]=useState(false);
+  const [stockChanges,setStockChanges]=useState<StockChange[]>([]);
+  const [stockApplying,setStockApplying]=useState<string|null>(null);
+  const applying=useRef(false);
+  const promptedStatus=(status:string):keyof typeof aiCopy=>({
+    product_match:"stockMatch",untracked:"stockUntracked",quantity_unit:"stockUnit",duplicate_name:"stockDuplicate",changed:"stockFresh",expired:"stockFresh",
+  } as Record<string,keyof typeof aiCopy>)[status]??"stockFail";
+  const presentStock=(v:Record<string,unknown>,question:string,locale:AiLanguage)=>{
+    if(v.status==="ready"&&typeof v.id==="string"&&(v.action==="add_stock"||v.action==="rename_stock")&&typeof v.name==="string"){
+      setStockChanges(p=>[...p,{...v,question,locale} as StockChange].slice(-8));
+    }else{
+      setAgentTurns(p=>[...p,{question,answer:aiText(locale,promptedStatus(String(v.status)))+(typeof v.unit==="string"?" ("+v.unit+")":""),locale}].slice(-12));
+    }
+  };
+  const applyStock=async(p:StockChange)=>{
+    if(applying.current||p.state)return;
+    applying.current=true;setStockApplying(p.id);
+    try{
+      const r=await supabase.functions.invoke("itudoo-ai-ledger",{body:{action:"stock_apply",businessId,id:p.id}});
+      if(r.error||!r.data)throw new Error("stock");
+      if(r.data.status==="applied"){
+        setStockChanges(rows=>rows.map(row=>row.id===p.id?{...row,state:"applied"}:row));
+        ["restaurant-products","restaurant-inventory","restaurant-stock","restaurant-movements","menu-items","restaurant-product-menu","restaurant-recipe","menu-para-manual","business"].forEach(key=>{void queryClient.invalidateQueries({queryKey:[key]});});
+      }else{
+        setStockChanges(rows=>rows.map(row=>row.id===p.id?{...row,state:"stale"}:row));
+        setAgentTurns(rows=>[...rows,{question:p.question,answer:aiText(p.locale,promptedStatus(r.data.status)),locale:p.locale}].slice(-12));
+      }
+    }catch{setAgentTurns(rows=>[...rows,{question:p.question,answer:aiText(p.locale,"stockFail"),locale:p.locale}].slice(-12));}
+    finally{applying.current=false;setStockApplying(null);}
+  };
   const agentHistory=useRef<{role:"user"|"assistant";content:string}[]>([]);
   const [selectedLanguage,setSelectedLanguage]=useState<AiLanguage|null>(null);
   const [pdfNotice,setPdfNotice]=useState<{text:string;locale:AiLanguage}|null>(null);
@@ -165,7 +203,12 @@ export function RestaurantAiReport({ businessId, businessName, embedded = false,
     const detected=pilot?inferAiLanguage(message,language):language;
     if(pilot&&message.trim())applyLanguage(detected);
     setPdfNotice(null);
-    if(pilotStatus?.agent&&allowAgent&&!photo&&!followup&&!awaitingPhoto&&message.trim()&&receiptMessage(message,false)==="report"){
+    const manualStock=explicitStockRequest(message);
+    const normalized=message.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase();
+    const stockIntent=!!manualStock||(/\b(?:stock|estoque|inventario|inventory)\b/.test(normalized)&&
+      /\b(?:adiciona\w*|acrescenta\w*|somar|ajout\w*|add|increase)\b/.test(normalized)&&
+      !/\b(?:recibo|nota fiscal|fatura|receipt|invoice|facture|comprovativo|comprei|paid|achete)\b/.test(normalized));
+    if(pilotStatus?.agent&&allowAgent&&!photo&&!followup&&!awaitingPhoto&&message.trim()&&(stockIntent||receiptMessage(message,false)==="report")){
       if(agentBusy||lookup.isPending||documentRequest.isPending)return;
       setAgentBusy(true);setClarify(false);setQuestion("");
       if(transcriptReady)setVoiceSubmitted(true);
@@ -181,6 +224,8 @@ export function RestaurantAiReport({ businessId, businessName, embedded = false,
           if(v.kind==="pdf"){
             remember("sales_pdf; from "+String(v.from)+"; to "+String(v.to));
             documentRequest.mutate({window:{from:v.from,to:v.to},question:message,locale:detected,id:crypto.randomUUID(),epoch});
+          }else if(v.kind==="stock_action"){
+            presentStock(v,message,detected);
           }else if(v.kind==="report"){
             const named=v.topic==="product_sales"||v.topic==="supplier";
             if(named&&!v.name)throw new Error("agent");
@@ -195,6 +240,15 @@ export function RestaurantAiReport({ businessId, businessName, embedded = false,
           }else throw new Error("agent");
         }catch{
           if(epoch===documentGeneration.current){
+            const explicit=explicitStockRequest(message);
+            if(explicit){
+              try{
+                const prepared=await supabase.functions.invoke("itudoo-ai-ledger",{body:{...explicit,action:"stock_prepare",stockAction:explicit.action,businessId}});
+                if(prepared.error||!prepared.data)throw new Error("stock");
+                if(epoch===documentGeneration.current)presentStock(prepared.data,message,detected);
+              }catch{if(epoch===documentGeneration.current)setAgentTurns(prev=>[...prev,{question:message,answer:aiText(detected,"stockFail"),locale:detected}].slice(-12));}
+              return;
+            }
             const known=!!soldProductQuestion(message)||!!salesPdfWindow(message,day)||!!resolveQuestion(message,day,{topic:"all",from,to});
             if(known)routeQuestion(message,false);
             else setAgentTurns(prev=>[...prev,{question:message,answer:aiText(detected,"agentUnavailable"),locale:detected}].slice(-12));
@@ -280,19 +334,36 @@ export function RestaurantAiReport({ businessId, businessName, embedded = false,
     </section>;
   };
 
+  const firstFacts=(answer:Answer)=>{
+    if(answer.topic==="all"||answer.productName||answer.supplierName)return null;
+    const source=record(answer.data);
+    const labels=i18n.getFixedT(answer.replyLanguage??language);
+    const fields=Object.entries(modules[answer.topic]).flatMap(([key,format])=>{
+      const value=source[key];
+      return typeof value==="number" ? [labels(`itudooAi.${key}`)+": "+(format==="money"?formatCFA(value):formatCount.format(value))]:[];
+    });
+    return fields.length ? fields.slice(0,2).join(" · ")+ "." : null;
+  };
   const display = (answer: Answer, topic: keyof typeof modules) => {
     const data = record(answer.topic === "all" ? record(answer.data)[topic] : answer.data);
     if (answer.productName) {
       const own=(key:keyof typeof aiCopy)=>aiText(answer.replyLanguage??language,key);
       const items=Array.isArray(data.items)?data.items.map(record):[];
-      return <section className="rounded-lg border bg-card p-3 text-sm" key={topic}>
-        <h3 className="font-semibold">{own("soldUnits")} · {answer.productName}</h3>
-        {!items.length ? <p className="mt-2">{own("missingProduct")}</p> :
-          <dl className="mt-2 space-y-1">{items.slice(0,20).map((item,i)=><div key={i} className="flex justify-between gap-3">
-            <dt>{String(item.name)}</dt><dd>{typeof item.quantity==="number"?formatCount.format(item.quantity):own("quantityUnknown")}</dd>
-          </div>)}</dl>}
-        {items.length>20 && <p>{own("askProduct")}</p>}
-        <p className="mt-2 text-xs text-muted-foreground">{own("soldUnitsNote")}</p>
+      const separate=items.filter(item=>!String(item.name).includes("+"));
+      const combo=items.filter(item=>String(item.name).includes("+"));
+      const reliable=items.length<=20&&items.every(item=>typeof item.quantity==="number");
+      const sum=(rows:typeof items)=>rows.reduce((acc,row)=>acc+Number(row.quantity),0);
+      return <section className="text-sm leading-relaxed" key={topic}>
+        {!items.length ? <p>{own("missingProduct")}</p> :
+          <><p>{reliable?<><strong>{formatCount.format(sum(separate))}</strong> {own("saleUnitsSentence")} <strong>{answer.productName}</strong>{combo.length>0&&<>. <strong>{formatCount.format(sum(combo))}</strong> {own("saleCombosSentence")}</>}.</>:own("saleNoCompleteTotal")}</p>
+          <details className="mt-3 rounded-xl border bg-white/65 px-3 py-2">
+            <summary className="cursor-pointer font-medium">{own("showDetails")}</summary>
+            <dl className="mt-2 space-y-1">{items.slice(0,20).map((item,i)=><div key={i} className="flex justify-between gap-3">
+              <dt>{String(item.name)}</dt><dd>{typeof item.quantity==="number"?formatCount.format(item.quantity):own("quantityUnknown")}</dd>
+            </div>)}</dl>
+            {items.length>20 && <p>{own("askProduct")}</p>}
+            <p className="mt-2 text-xs text-muted-foreground">{own("soldUnitsNote")}</p>
+          </details></>}
       </section>;
     }
     if (answer.supplierName && data.matched !== true) return <p className="text-sm" role="status">{l("missingSupplier")} «{answer.supplierName}».</p>;
@@ -321,9 +392,9 @@ export function RestaurantAiReport({ businessId, businessName, embedded = false,
   useEffect(() => {
     const thread = conversation.current;
     if (thread) thread.scrollTop = thread.scrollHeight;
-  }, [answers, documents, agentTurns, agentBusy, documentRequest.isPending, pdfNotice, lookup.isPending, lookup.isError, clarify, receipt, awaitingPhoto, followup]);
+  }, [answers, documents, agentTurns, stockChanges, agentBusy, documentRequest.isPending, pdfNotice, lookup.isPending, lookup.isError, clarify, receipt, awaitingPhoto, followup]);
 
-  const hasConversation=!!(answers.length || documents.length || documentRequest.isPending || receipt || awaitingPhoto || lookup.isPending || agentBusy || agentTurns.length || pdfNotice);
+  const hasConversation=!!(answers.length || documents.length || documentRequest.isPending || receipt || awaitingPhoto || lookup.isPending || agentBusy || agentTurns.length || stockChanges.length || pdfNotice);
   const centered=pilot&&!hasConversation;
   const suggestions = [
     { topic: "sales", key: "suggestSales" },
@@ -339,8 +410,8 @@ export function RestaurantAiReport({ businessId, businessName, embedded = false,
       <div className="flex flex-wrap items-center gap-2">
         {pilot && <span className="rounded-full border border-orange-200 bg-orange-50 px-3 py-1 text-sm text-orange-950">{pdfTerms(language).auto}</span>}
         {!pilot && <RestaurantAiWhatsApp businessId={businessId} />}
-        {(!!answers.length || !!documents.length || !!receipt || !!awaitingPhoto || agentTurns.length>0) && <Button type="button" variant="ghost" className="gap-2" disabled={lookup.isPending}
-          onClick={() => { voiceEpoch.current++; documentGeneration.current++;live.stop();agentHistory.current=[];setAgentTurns([]);setAgentBusy(false);setDocuments([]);setPdfNotice(null);voice.reset(); setTranscriptReady(false); setVoiceSubmitted(false); setVoiceError(false); setAnswers([]); setQuestion(""); setReceipt(null); setPhoto(null); setAwaitingPhoto(""); setFollowup(false); if(attachment.current) attachment.current.value=""; setClarify(false); lookup.reset(); }}>
+        {(!!answers.length || !!documents.length || !!receipt || !!awaitingPhoto || agentTurns.length>0 || stockChanges.length>0) && <Button type="button" variant="ghost" className="gap-2" disabled={lookup.isPending}
+          onClick={() => { voiceEpoch.current++; documentGeneration.current++;live.stop();agentHistory.current=[];setAgentTurns([]);setStockChanges([]);setAgentBusy(false);setDocuments([]);setPdfNotice(null);voice.reset(); setTranscriptReady(false); setVoiceSubmitted(false); setVoiceError(false); setAnswers([]); setQuestion(""); setReceipt(null); setPhoto(null); setAwaitingPhoto(""); setFollowup(false); if(attachment.current) attachment.current.value=""; setClarify(false); lookup.reset(); }}>
           <RotateCcw className="h-4 w-4" aria-hidden="true" />{t("itudooAi.newConversation")}
         </Button>}
       </div>
@@ -350,7 +421,7 @@ export function RestaurantAiReport({ businessId, businessName, embedded = false,
       {pilot && !centered && <h2 className="sr-only">{l("conversation")}</h2>}
       <div ref={conversation} className={centered ? "flex min-h-[24dvh] flex-col justify-end px-3 pb-4 pt-8 sm:min-h-[37dvh] sm:px-6" : pilot ? "max-h-[54dvh] min-h-32 space-y-5 overflow-y-auto px-3 py-5 sm:px-6" : "max-h-[55dvh] min-h-72 space-y-5 overflow-y-auto px-4 py-6 sm:min-h-96 sm:px-8"}
         aria-live="polite">
-        {!answers.length && !agentTurns.length && !agentBusy && !documents.length && !documentRequest.isPending && !receipt && !awaitingPhoto && <div className={pilot?"mx-auto flex max-w-3xl flex-col items-center justify-center gap-3 text-center":"mx-auto flex min-h-56 max-w-lg flex-col items-center justify-center gap-4 text-center sm:min-h-72"}>
+        {!answers.length && !agentTurns.length && !stockChanges.length && !agentBusy && !documents.length && !documentRequest.isPending && !receipt && !awaitingPhoto && <div className={pilot?"mx-auto flex max-w-3xl flex-col items-center justify-center gap-3 text-center":"mx-auto flex min-h-56 max-w-lg flex-col items-center justify-center gap-4 text-center sm:min-h-72"}>
           <div className="rounded-2xl bg-primary/10 p-3 text-primary"><Sparkles className="h-6 w-6" aria-hidden="true" /></div>
           <h3 className={pilot?"text-balance text-[clamp(1.7rem,5vw,3rem)] font-semibold leading-[1.12] tracking-tight":"text-xl font-semibold sm:text-2xl"}>{pilot?l("assistantWelcome")+(businessName?" "+businessName+"?":"?"):t("itudooAi.greeting")}</h3>
           {!pilot && <div className="flex flex-wrap justify-center gap-2">
@@ -373,11 +444,14 @@ export function RestaurantAiReport({ businessId, businessName, embedded = false,
           {Number(record(record(answer.data).alerts).sales_without_cost) > 0 && <p>{t("itudooAi.costAlert")}</p>}
         </div>}
         {answer.topic === "all" && salesBreakdown(answer)}
-        {answer.explanation && <p className="whitespace-pre-line rounded-lg border bg-muted/40 p-3 text-sm">{answer.explanation}</p>}
-        <div className={answer.topic === "all" ? "grid gap-2 md:grid-cols-2" : "max-w-xl"}>
+        {answer.explanation ? <p className={pilot?"whitespace-pre-line text-sm leading-relaxed":"whitespace-pre-line rounded-lg border bg-muted/40 p-3 text-sm"}>{answer.explanation}</p> : pilot && firstFacts(answer) && <p className="text-sm leading-relaxed">{firstFacts(answer)}</p>}
+        {pilot && !answer.productName && !!(answer.explanation||firstFacts(answer)) ? <details className="max-w-xl rounded-xl border bg-white/65 p-3">
+          <summary className="cursor-pointer text-sm font-medium">{aiText(answer.replyLanguage??language,"showDetails")}</summary>
+          <div className="mt-2">{answer.topic === "all" ? (Object.keys(modules) as (keyof typeof modules)[]).map(topic=>display(answer,topic)):display(answer,answer.topic)}</div>
+        </details> : <div className={answer.topic === "all" ? "grid gap-2 md:grid-cols-2" : "max-w-xl"}>
           {answer.topic === "all" ? (Object.keys(modules) as (keyof typeof modules)[]).map((topic) => display(answer, topic))
             : display(answer, answer.topic)}
-        </div>
+        </div>}
       </article>)}
         {documents.map(doc=><article key={doc.id} lang={doc.locale} className="space-y-2">
           <p className="ml-auto w-fit max-w-[85%] break-words rounded-2xl bg-orange-50 px-4 py-2 text-sm">{doc.question}</p>
@@ -389,6 +463,20 @@ export function RestaurantAiReport({ businessId, businessName, embedded = false,
               link.href=url;link.download=(doc.fictitious?"iTudoo-demo-":"iTudoo-")+({pt:"vendas",fr:"ventes",en:"sales"}[doc.locale])+".pdf";
               document.body.append(link);link.click();link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),10000);
             }}><FileDown className="mr-2 size-4" aria-hidden="true"/>{pdfTerms(doc.locale).download}</Button>
+          </div>
+        </article>)}
+        {stockChanges.map(p=><article key={p.id} lang={p.locale} className="space-y-3">
+          <p className="ml-auto w-fit max-w-[85%] break-words rounded-2xl bg-orange-50 px-4 py-2 text-sm">{p.question}</p>
+          <div className="max-w-xl rounded-2xl border border-orange-200 bg-white px-4 py-3 text-sm space-y-2">
+            <h3 className="font-semibold">{aiText(p.locale,p.action==="add_stock"?"stockReview":"stockRename")}</h3>
+            <p>{p.action==="add_stock"?<>{p.name}: <strong>{p.before} → {p.after} {p.unit}</strong> (+{p.amount})</>:<><strong>{p.name} → {p.newName}</strong></>}</p>
+            <p>{aiText(p.locale,p.action==="add_stock"?"stockOnlyAdjustment":"stockOnlyName")}</p>
+            {p.linkedMenuStock && <p className="text-orange-900">{aiText(p.locale,"stockLinked")}</p>}
+            {p.state ? <p role="status" className="font-medium">{aiText(p.locale,p.state==="applied"?"stockApplied":p.state==="discarded"?"stockDiscarded":"stockFresh")}</p>
+              : <div className="flex flex-wrap gap-2 pt-1">
+                <Button type="button" size="sm" onClick={()=>void applyStock(p)} disabled={!!stockApplying}>{aiText(p.locale,"confirm")}</Button>
+                <Button type="button" size="sm" variant="ghost" disabled={!!stockApplying} onClick={()=>setStockChanges(rows=>rows.map(row=>row.id===p.id?{...row,state:"discarded"}:row))}>{aiText(p.locale,"remove")}</Button>
+              </div>}
           </div>
         </article>)}
         {agentTurns.map(turn=><article key={turn.question+turn.answer} lang={turn.locale} className="space-y-2">

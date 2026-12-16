@@ -7,11 +7,13 @@ import i18n from "@/i18n";
 const { invoke, rpc } = vi.hoisted(() => ({ invoke: vi.fn(), rpc: vi.fn() }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc, functions:{ invoke } } }));
 vi.mock("@/components/RestaurantAiWhatsApp",()=>({RestaurantAiWhatsApp:()=>null}));
-const make = (enabled=true, agent=false) => {
+const make = (enabled=true, agent=false, stock=false) => {
   const calls:string[]=[];
   invoke.mockImplementation(async (_: string, {body}: {body:{action:string}}) => {
     calls.push(body.action);
     if(body.action==="status") return {data:{enabled,agent}};
+    if(body.action==="agent"&&stock) return {data:{kind:"stock_action",status:"ready",action:"add_stock",id:"stock-proposal",name:"Água",unit:"un",amount:10,before:2,after:12,linkedMenuStock:false}};
+    if(body.action==="stock_apply") return {data:{status:"applied"}};
     if(body.action==="agent") return {data:{kind:"pdf",from:null,to:null}};
     if(body.action==="product_sales") return {data:{items:[{name:"Água 50 cl",quantity:3}]}};
     if(body.action==="sales_export") return {data:{rows:[{month:"2026-12",amount:5000,orders:2}],first_day:"2026-12-01",last_day:"2026-12-13",from:null,to:null}};
@@ -113,8 +115,10 @@ it("responde ao exemplo do Ak House com unidades em vez das vendas gerais",async
  const field=await screen.findByPlaceholderText("Pergunta, escreve uma compra ou anexa uma foto");
  fireEvent.change(field,{target:{value:"quantos de agua eu vende hoje"}});
  fireEvent.submit(field.closest("form")!);
- expect(await screen.findByText("Água 50 cl")).toBeVisible();
- expect(await screen.findByText("3")).toBeVisible();
+ expect(await screen.findByText(/unidades vendidas de/)).toBeVisible();
+ expect(screen.getByText("3",{selector:"strong"})).toBeVisible();
+ fireEvent.click(screen.getByText("Ver detalhes"));
+ expect(screen.getByText("Água 50 cl")).toBeVisible();
  expect(calls).toContain("product_sales");
  expect(calls).not.toContain("explain_summary");
  expect(rpc).not.toHaveBeenCalled();
@@ -128,4 +132,17 @@ it("envia a conversa para a OpenAI e executa só a ferramenta de PDF devolvida",
  fireEvent.submit(field.closest("form")!);
  expect(await screen.findByRole("button",{name:/descarregar.*pdf/i})).toBeVisible();
  expect(calls.filter(x=>["agent","sales_export","confirm"].includes(x))).toEqual(["agent","sales_export"]);
+});
+
+it("só aplica uma alteração de stock depois do botão de confirmação",async()=>{
+ await i18n.changeLanguage("pt");
+ const {calls}=make(true,true,true);
+ const field=await screen.findByPlaceholderText("Pergunta, escreve uma compra ou anexa uma foto");
+ fireEvent.change(field,{target:{value:"Adiciona 10 ao stock de «Água»."}});
+ fireEvent.submit(field.closest("form")!);
+ expect(await screen.findByText("2 → 12 un")).toBeVisible();
+ expect(calls).not.toContain("stock_apply");
+ fireEvent.click(screen.getByRole("button",{name:"Confirmar e guardar"}));
+ expect(await screen.findByText("Alteração registada.")).toBeVisible();
+ expect(invoke).toHaveBeenCalledWith("itudoo-ai-ledger",{body:{action:"stock_apply",businessId:"fake-pilot",id:"stock-proposal"}});
 });
