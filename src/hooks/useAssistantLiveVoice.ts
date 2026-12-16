@@ -1,39 +1,93 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
-export function useAssistantLiveVoice(businessId:string,locale:string) {
- const [status,setStatus]=useState<"idle"|"connecting"|"live"|"error">("idle");
- const current=useRef<{pc?:RTCPeerConnection;stream?:MediaStream;audio?:HTMLAudioElement;timer?:number}|null>(null);
+type VoicePhase="listening"|"hearing"|"thinking"|"speaking";
+export type VoicePdfArgs={from:string|null;to:string|null;language:"pt"|"fr"|"en"};
+type LiveSession={pc?:RTCPeerConnection;channel?:RTCDataChannel;stream?:MediaStream;audio?:HTMLAudioElement;timer?:number;grace?:number;replyTimer?:number;connected?:boolean;seen:Set<string>};
+export function useAssistantLiveVoice(businessId:string,locale:string,onPdf?:(args:VoicePdfArgs)=>Promise<boolean>) {
+ const [status,setStatus]=useState<"idle"|"connecting"|"live"|"error"|"ended">("idle");
+ const [phase,setPhase]=useState<VoicePhase>("listening");
+ const [soundBlocked,setSoundBlocked]=useState(false);
+ const [issue,setIssue]=useState<"microphone"|"network"|"provider"|"no_reply"|null>(null);
+ const pdf=useRef(onPdf);pdf.current=onPdf;
+ const current=useRef<LiveSession|null>(null);
  const clean=useCallback(()=>{
   const s=current.current;current.current=null;if(!s)return;
-  if(s.timer)window.clearTimeout(s.timer);
-  if(s.pc){s.pc.onconnectionstatechange=null;s.pc.close()}
+  [s.timer,s.grace,s.replyTimer].forEach(t=>{if(t!==undefined)window.clearTimeout(t)});
+  if(s.channel){s.channel.onmessage=null;s.channel.close();}
+  if(s.pc){s.pc.onconnectionstatechange=null;s.pc.ontrack=null;s.pc.close()}
   s.stream?.getTracks().forEach(track=>track.stop());
   if(s.audio){s.audio.pause();s.audio.srcObject=null}
  },[]);
- const stop=useCallback(()=>{clean();setStatus("idle")},[clean]);
- useEffect(()=>{ setStatus("idle");return clean; },[clean,businessId,locale]);
+ const stop=useCallback(()=>{clean();setStatus("idle");setIssue(null);setSoundBlocked(false)},[clean]);
+ useEffect(()=>{setStatus("idle");setIssue(null);setSoundBlocked(false);return clean;},[clean,businessId]);
+ const enableSound=async()=>{const audio=current.current?.audio;if(!audio)return;
+   try{await audio.play();setSoundBlocked(false)}catch{setSoundBlocked(true)}};
  const start=async()=>{
   if(current.current)return;
-  const s:NonNullable<typeof current.current>={};current.current=s;setStatus("connecting");
+  if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection){setIssue("microphone");setStatus("error");return}
+  const s:LiveSession={seen:new Set()};current.current=s;setStatus("connecting");setPhase("listening");setIssue(null);setSoundBlocked(false);
   const active=()=>current.current===s;
-  const fail=()=>{if(active()){clean();setStatus("error")}};
-  s.timer=window.setTimeout(fail,25000);
+  const fail=(reason:"microphone"|"network"|"provider")=>{if(active()){clean();setIssue(reason);setStatus("error")}};
+  const clearReply=()=>{if(s.replyTimer!==undefined)window.clearTimeout(s.replyTimer);s.replyTimer=undefined;};
+  s.timer=window.setTimeout(()=>fail("network"),25000);
   try{
-   const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:false});
+   const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
    if(!active()){stream.getTracks().forEach(track=>track.stop());return}
    s.stream=stream;
    const pc=new RTCPeerConnection();s.pc=pc;
    const audio=new Audio();audio.autoplay=true;s.audio=audio;
-   pc.ontrack=(ev)=>{if(active()){audio.srcObject=ev.streams[0]??new MediaStream([ev.track]);void audio.play().catch(fail)}};
+   pc.ontrack=(ev)=>{if(active()){audio.srcObject=ev.streams[0]??new MediaStream([ev.track]);void enableSound()}};
    pc.onconnectionstatechange=()=>{
     if(!active())return;
     if(pc.connectionState==="connected"){
-     window.clearTimeout(s.timer);s.timer=window.setTimeout(stop,120000);setStatus("live");
-    }else if(["failed","disconnected","closed"].includes(pc.connectionState)) fail();
+     if(s.grace!==undefined)window.clearTimeout(s.grace);
+     if(!s.connected){s.connected=true;window.clearTimeout(s.timer);s.timer=window.setTimeout(()=>{if(active()){clean();setStatus("ended");}},120000);}
+     setStatus("live");
+    }else if(pc.connectionState==="disconnected"){
+     if(s.grace!==undefined)window.clearTimeout(s.grace);
+     s.grace=window.setTimeout(()=>fail("network"),10000);
+    }else if(pc.connectionState==="failed"||pc.connectionState==="closed")fail("network");
    };
    stream.getAudioTracks().forEach(track=>pc.addTrack(track,stream));
-   pc.createDataChannel("oai-events");
+   const channel=pc.createDataChannel("oai-events");s.channel=channel;
+   let working=false, queuedResult=false;
+   const answerTool=()=>{if(active()&&!working&&queuedResult&&channel.readyState==="open"){
+      queuedResult=false;channel.send(JSON.stringify({type:"response.create"}));
+   }};
+   channel.onmessage=async(ev)=>{
+    if(!active()||typeof ev.data!=="string")return;
+    let message;try{message=JSON.parse(ev.data)}catch{return}
+    if(!message||typeof message.type!=="string")return;
+    switch(message.type){
+     case "input_audio_buffer.speech_started": clearReply();setIssue(null);setPhase("hearing");break;
+     case "input_audio_buffer.speech_stopped":
+      clearReply();setPhase("thinking");s.replyTimer=window.setTimeout(()=>{if(active())setIssue("no_reply")},18000);break;
+     case "response.created":working=true;setIssue(null);setPhase("thinking");break;
+     case "output_audio_buffer.started": case "response.output_audio.delta": case "response.audio.delta":
+      clearReply();setIssue(null);setPhase("speaking");break;
+     case "output_audio_buffer.stopped":case "output_audio_buffer.cleared":setPhase("listening");break;
+     case "response.done":
+      working=false;answerTool();clearReply();if(message.response?.status==="failed"||message.response?.status==="incomplete"){setIssue("provider");setPhase("listening");}
+      else if(message.response?.status==="cancelled")setPhase("listening");
+      break;
+     case "response.function_call_arguments.done":{
+      const id=message.call_id;
+      if(message.name!=="sales_pdf"||typeof id!=="string"||s.seen.has(id)||s.seen.size>=3)break;
+      s.seen.add(id);
+      let ok=false;
+      try{const args=JSON.parse(message.arguments) as VoicePdfArgs;const date=(v:unknown)=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v);
+       if((args.from===null&&args.to===null||date(args.from)&&date(args.to))&&["pt","fr","en"].includes(args.language))ok=await pdf.current?.(args)??false;
+      }catch{/* A failed tool never claims the file was produced. */}
+      if(active()&&channel.readyState==="open"){
+        channel.send(JSON.stringify({type:"conversation.item.create",item:{type:"function_call_output",call_id:id,output:JSON.stringify({created:ok})}}));
+        queuedResult=true;answerTool();
+      }
+      break;
+     }
+     case "error":clearReply();setIssue("provider");setPhase("listening");break;
+    }
+   };
    const offer=await pc.createOffer();
    if(!active())return;
    await pc.setLocalDescription(offer);
@@ -41,9 +95,9 @@ export function useAssistantLiveVoice(businessId:string,locale:string) {
      body:{action:"realtime",businessId,locale,sdp:pc.localDescription?.sdp},
    });
    if(!active())return;
-   if(error||!data?.sdp)throw new Error("session");
+   if(error||!data?.sdp){fail("provider");return}
    await pc.setRemoteDescription({type:"answer",sdp:data.sdp});
-  }catch{fail()}
+  }catch(error){fail(error instanceof DOMException&&["NotAllowedError","NotFoundError","NotReadableError","SecurityError"].includes(error.name)?"microphone":"network")}
  };
- return {status,start,stop};
+ return {status,phase,issue,soundBlocked,start,stop,enableSound};
 }

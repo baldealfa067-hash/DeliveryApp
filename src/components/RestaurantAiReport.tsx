@@ -34,10 +34,14 @@ function record(value: Json | undefined) {
 }
 const dayMs = 86_400_000;
 
-export function RestaurantAiReport({ businessId, embedded = false, language: controlled, onLanguageChange }: { businessId: string; embedded?: boolean; language?: AiLanguage; onLanguageChange?: (language: AiLanguage) => void }) {
+export function RestaurantAiReport({ businessId, businessName, embedded = false, language: controlled, onLanguageChange }: { businessId: string; businessName?: string; embedded?: boolean; language?: AiLanguage; onLanguageChange?: (language: AiLanguage) => void }) {
   const { t: baseT, i18n } = useTranslation();
   const { data: pilotStatus } = useRestaurantAiPilotStatus(businessId);
   const pilot=pilotStatus?.enabled;
+  type AgentTurn={question:string;answer:string;locale:AiLanguage};
+  const [agentTurns,setAgentTurns]=useState<AgentTurn[]>([]);
+  const [agentBusy,setAgentBusy]=useState(false);
+  const agentHistory=useRef<{role:"user"|"assistant";content:string}[]>([]);
   const [selectedLanguage,setSelectedLanguage]=useState<AiLanguage|null>(null);
   const [pdfNotice,setPdfNotice]=useState<{text:string;locale:AiLanguage}|null>(null);
   const [documents,setDocuments]=useState<{id:string;question:string;locale:AiLanguage;file:Blob;fictitious:boolean}[]>([]);
@@ -47,7 +51,12 @@ export function RestaurantAiReport({ businessId, embedded = false, language: con
   const t=pilot?i18n.getFixedT(language):baseT;
   const l=(k:keyof typeof aiCopy)=>aiText(language,k);
   const voice=useAssistantVoice();
-  const live=useAssistantLiveVoice(businessId,language);
+  const live=useAssistantLiveVoice(businessId,language,async ({from,to,language:locale})=>{
+    try{
+      await documentRequest.mutateAsync({window:{from,to},locale,question:pdfTerms(locale).example,id:crypto.randomUUID(),epoch:documentGeneration.current});
+      return true;
+    }catch{return false}
+  });
   const liveWords={
     pt:["Voz ao vivo","Terminar chamada","A ligar…","Chamada ativa · consulta de vendas e caixa","Não foi possível ligar. Verifica o microfone e tenta novamente.","Disponível depois de ligar a API."],
     fr:["Voix en direct","Terminer l’appel","Connexion…","Appel en cours · ventes et caisse","Connexion impossible. Vérifiez le microphone et réessayez.","Disponible après connexion de l’API."],
@@ -152,10 +161,48 @@ export function RestaurantAiReport({ businessId, embedded = false, language: con
     },
   });
 
-  const routeQuestion=(message:string)=>{
+  const routeQuestion=(message:string,allowAgent=true)=>{
     const detected=pilot?inferAiLanguage(message,language):language;
     if(pilot&&message.trim())applyLanguage(detected);
     setPdfNotice(null);
+    if(pilotStatus?.agent&&allowAgent&&!photo&&!followup&&!awaitingPhoto&&message.trim()&&receiptMessage(message,false)==="report"){
+      if(agentBusy||lookup.isPending||documentRequest.isPending)return;
+      setAgentBusy(true);setClarify(false);setQuestion("");
+      if(transcriptReady)setVoiceSubmitted(true);
+      const epoch=documentGeneration.current;
+      const remember=(answer:string)=>{agentHistory.current=[...agentHistory.current,
+        {role:"user" as const,content:message.trim()},{role:"assistant" as const,content:answer}].slice(-8);};
+      void (async()=>{
+        try{
+          const result=await supabase.functions.invoke("itudoo-ai-ledger",{body:{action:"agent",businessId,locale:detected,message:message.trim(),history:agentHistory.current}});
+          if(epoch!==documentGeneration.current)return;
+          const v=result.data;
+          if(result.error||!v)throw new Error("agent");
+          if(v.kind==="pdf"){
+            remember("sales_pdf; from "+String(v.from)+"; to "+String(v.to));
+            documentRequest.mutate({window:{from:v.from,to:v.to},question:message,locale:detected,id:crypto.randomUUID(),epoch});
+          }else if(v.kind==="report"){
+            const named=v.topic==="product_sales"||v.topic==="supplier";
+            if(named&&!v.name)throw new Error("agent");
+            const topic:Topic=v.topic==="product_sales"?"sales":v.topic==="supplier"?"suppliers":v.topic;
+            remember("restaurant_report; topic "+String(v.topic)+"; from "+String(v.from)+"; to "+String(v.to)+"; name "+String(v.name??""));
+            lookup.mutate({topic,from:v.from,to:v.to,question:message,replyLanguage:detected,
+              ...(v.topic==="product_sales"?{productName:v.name}:v.topic==="supplier"?{supplierName:v.name}:{})});
+          }else if(v.kind==="reply"&&typeof v.text==="string"){
+            remember(v.text);setAgentTurns(prev=>[...prev,{question:message,answer:v.text,locale:detected}].slice(-12));
+          }else if(v.kind==="clarify"){
+            const answer=aiText(detected,"clarify");remember(answer);setAgentTurns(prev=>[...prev,{question:message,answer,locale:detected}].slice(-12));
+          }else throw new Error("agent");
+        }catch{
+          if(epoch===documentGeneration.current){
+            const known=!!soldProductQuestion(message)||!!salesPdfWindow(message,day)||!!resolveQuestion(message,day,{topic:"all",from,to});
+            if(known)routeQuestion(message,false);
+            else setAgentTurns(prev=>[...prev,{question:message,answer:aiText(detected,"agentUnavailable"),locale:detected}].slice(-12));
+          }
+        }finally{if(epoch===documentGeneration.current)setAgentBusy(false);}
+      })();
+      return;
+    }
     if(pilot){
       const pdf=!photo&&salesPdfWindow(message,day);
       if(pdf==="clarify"){setClarify(false);setPdfNotice({text:pdfTerms(detected).dateError,locale:detected});return}
@@ -192,7 +239,7 @@ export function RestaurantAiReport({ businessId, embedded = false, language: con
   };
   const submitQuestion=(event:React.FormEvent<HTMLFormElement>)=>{
     event.preventDefault();
-    if(transcription.isPending||documentRequest.isPending)return;
+    if(transcription.isPending||documentRequest.isPending||agentBusy)return;
     if(pilot&&voice.clip&&!transcriptReady&&!voiceSubmitted){
       setVoiceError(false);transcription.mutate({clip:voice.clip,epoch:voiceEpoch.current,send:true});return;
     }
@@ -274,44 +321,46 @@ export function RestaurantAiReport({ businessId, embedded = false, language: con
   useEffect(() => {
     const thread = conversation.current;
     if (thread) thread.scrollTop = thread.scrollHeight;
-  }, [answers, documents, documentRequest.isPending, pdfNotice, lookup.isPending, lookup.isError, clarify, receipt, awaitingPhoto, followup]);
+  }, [answers, documents, agentTurns, agentBusy, documentRequest.isPending, pdfNotice, lookup.isPending, lookup.isError, clarify, receipt, awaitingPhoto, followup]);
 
+  const hasConversation=!!(answers.length || documents.length || documentRequest.isPending || receipt || awaitingPhoto || lookup.isPending || agentBusy || agentTurns.length || pdfNotice);
+  const centered=pilot&&!hasConversation;
   const suggestions = [
     { topic: "sales", key: "suggestSales" },
     { topic: "stock", key: "suggestStock" },
     { topic: "customer_debt", key: "suggestDebts" },
   ] as const;
 
-  return <section lang={pilot?language:undefined} className={pilot ? "mx-auto max-w-[1280px] space-y-3 text-stone-950" : "mx-auto max-w-5xl space-y-3"}>
-    <header className="flex flex-wrap items-center justify-between gap-3 px-1 pb-2">
+  return <section lang={pilot?language:undefined} className={pilot ? "mx-auto max-w-[840px] space-y-3 text-stone-950" : "mx-auto max-w-5xl space-y-3"}>
+    <header className="flex flex-wrap items-center justify-between gap-3 px-1 pb-1">
       {!embedded && <h2 className="flex items-center gap-2 text-2xl font-semibold">
         <Sparkles className="h-5 w-5 text-primary" aria-hidden="true" />iTudoo AI
       </h2>}
       <div className="flex flex-wrap items-center gap-2">
         {pilot && <span className="rounded-full border border-orange-200 bg-orange-50 px-3 py-1 text-sm text-orange-950">{pdfTerms(language).auto}</span>}
         {!pilot && <RestaurantAiWhatsApp businessId={businessId} />}
-        {(!!answers.length || !!documents.length || !!receipt || !!awaitingPhoto) && <Button type="button" variant="ghost" className="gap-2" disabled={lookup.isPending}
-          onClick={() => { voiceEpoch.current++; documentGeneration.current++;setDocuments([]);setPdfNotice(null);voice.reset(); setTranscriptReady(false); setVoiceSubmitted(false); setVoiceError(false); setAnswers([]); setQuestion(""); setReceipt(null); setPhoto(null); setAwaitingPhoto(""); setFollowup(false); if(attachment.current) attachment.current.value=""; setClarify(false); lookup.reset(); }}>
+        {(!!answers.length || !!documents.length || !!receipt || !!awaitingPhoto || agentTurns.length>0) && <Button type="button" variant="ghost" className="gap-2" disabled={lookup.isPending}
+          onClick={() => { voiceEpoch.current++; documentGeneration.current++;live.stop();agentHistory.current=[];setAgentTurns([]);setAgentBusy(false);setDocuments([]);setPdfNotice(null);voice.reset(); setTranscriptReady(false); setVoiceSubmitted(false); setVoiceError(false); setAnswers([]); setQuestion(""); setReceipt(null); setPhoto(null); setAwaitingPhoto(""); setFollowup(false); if(attachment.current) attachment.current.value=""; setClarify(false); lookup.reset(); }}>
           <RotateCcw className="h-4 w-4" aria-hidden="true" />{t("itudooAi.newConversation")}
         </Button>}
       </div>
     </header>
-    <div className={pilot ? "grid gap-3 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,.85fr)]" : "overflow-hidden rounded-2xl border bg-card shadow-sm"}>
-      <div className={pilot?"min-w-0 rounded-2xl border border-orange-100 bg-white lg:col-start-1 lg:row-start-1":"min-w-0"}>
-      {pilot && <h2 className="border-b border-orange-100 px-4 py-3 text-xl font-semibold">{l("conversation")}</h2>}
-      <div ref={conversation} className="max-h-[55dvh] min-h-72 space-y-5 overflow-y-auto px-4 py-6 sm:min-h-96 sm:px-8"
+    <div className={pilot ? "flex min-w-0 flex-col gap-3" : "overflow-hidden rounded-2xl border bg-card shadow-sm"}>
+      <div className={pilot?centered?"min-w-0":"min-w-0 rounded-3xl bg-white/70":"min-w-0"}>
+      {pilot && !centered && <h2 className="sr-only">{l("conversation")}</h2>}
+      <div ref={conversation} className={centered ? "flex min-h-[24dvh] flex-col justify-end px-3 pb-4 pt-8 sm:min-h-[37dvh] sm:px-6" : pilot ? "max-h-[54dvh] min-h-32 space-y-5 overflow-y-auto px-3 py-5 sm:px-6" : "max-h-[55dvh] min-h-72 space-y-5 overflow-y-auto px-4 py-6 sm:min-h-96 sm:px-8"}
         aria-live="polite">
-        {!answers.length && !documents.length && !documentRequest.isPending && !receipt && !awaitingPhoto && <div className="mx-auto flex min-h-56 max-w-lg flex-col items-center justify-center gap-4 text-center sm:min-h-72">
+        {!answers.length && !agentTurns.length && !agentBusy && !documents.length && !documentRequest.isPending && !receipt && !awaitingPhoto && <div className={pilot?"mx-auto flex max-w-3xl flex-col items-center justify-center gap-3 text-center":"mx-auto flex min-h-56 max-w-lg flex-col items-center justify-center gap-4 text-center sm:min-h-72"}>
           <div className="rounded-2xl bg-primary/10 p-3 text-primary"><Sparkles className="h-6 w-6" aria-hidden="true" /></div>
-          <h3 className="text-xl font-semibold sm:text-2xl">{t("itudooAi.greeting")}</h3>
-          <div className="flex flex-wrap justify-center gap-2">
+          <h3 className={pilot?"text-balance text-[clamp(1.7rem,5vw,3rem)] font-semibold leading-[1.12] tracking-tight":"text-xl font-semibold sm:text-2xl"}>{pilot?l("assistantWelcome")+(businessName?" "+businessName+"?":"?"):t("itudooAi.greeting")}</h3>
+          {!pilot && <div className="flex flex-wrap justify-center gap-2">
             {suggestions.map(({ topic, key }) => <Button key={topic} type="button" variant="outline" size="sm"
               className="h-auto min-h-9 whitespace-normal" disabled={lookup.isPending} onClick={() => {
                 setClarify(false);
                 lookup.mutate({ topic, from: day, to: day, question: t(`itudooAi.${key}`) });
               }}>{t(`itudooAi.${key}`)}</Button>)}
             {pilot && <Button type="button" variant="outline" size="sm" onClick={()=>routeQuestion(pdfTerms(language).example)}><FileDown className="mr-2 size-4" aria-hidden="true"/>{pdfTerms(language).example}</Button>}
-          </div>
+          </div>}
         </div>}
       {[...answers].reverse().map((answer) => <article key={answer.id} className="space-y-2">
         {answer.question && <p className="ml-auto w-fit max-w-[85%] break-words rounded-2xl rounded-br-sm bg-primary/10 px-4 py-2 text-sm">{answer.question}</p>}
@@ -342,6 +391,11 @@ export function RestaurantAiReport({ businessId, embedded = false, language: con
             }}><FileDown className="mr-2 size-4" aria-hidden="true"/>{pdfTerms(doc.locale).download}</Button>
           </div>
         </article>)}
+        {agentTurns.map(turn=><article key={turn.question+turn.answer} lang={turn.locale} className="space-y-2">
+          <p className="ml-auto w-fit max-w-[85%] break-words rounded-2xl bg-orange-50 px-4 py-2 text-sm">{turn.question}</p>
+          <p className="max-w-[88%] whitespace-pre-wrap rounded-2xl bg-white px-4 py-3 text-sm">{turn.answer}</p>
+        </article>)}
+        {agentBusy&&<p role="status" className="px-4 py-2 text-sm">{l("thinking")}</p>}
         {documentRequest.isPending&&<p role="status" className="text-sm">{t("common.loading")}</p>}
         {pdfNotice&&<p role="status" className="text-sm" lang={pdfNotice.locale}>{pdfNotice.text}</p>}
         {pilot && voiceSubmitted && voiceUrl && <div className="ml-auto max-w-[92%] space-y-2 rounded-xl bg-orange-50 p-3 text-sm">
@@ -359,16 +413,21 @@ export function RestaurantAiReport({ businessId, embedded = false, language: con
         {clarify && <p role="status" className="text-sm">{pilot ? l("clarify") : t("itudooAi.clarify")}</p>}
         {lookup.isPending && <p role="status" className="text-sm text-muted-foreground">{t("common.loading")}</p>}
         {lookup.isError && <p role="alert" className="text-sm text-destructive">{t("cashier.loadFailed")}</p>}
+        {pilot && receipt && <RestaurantAiLedger businessId={businessId} request={receipt} language={language}
+          onFollowup={setFollowup} onCorrect={()=>{setFollowup(true);questionField.current?.focus()}} />}
       </div>
       </div>
-      <div className={pilot?"order-last min-w-0 rounded-xl border border-orange-100 bg-white lg:col-start-1 lg:row-start-2":"min-w-0"}>
+      <div className={pilot?"min-w-0 rounded-3xl border border-stone-200 bg-white shadow-[0_12px_30px_rgba(70,43,18,.09)]":"min-w-0"}>
       {photo && <p className="px-3 pt-2 text-xs">{l("photo")}: {photo.name}. {l("photoDisclosure")} <Button type="button" size="sm" variant="ghost" onClick={()=>{setPhoto(null);if(attachment.current) attachment.current.value="";}}>{l("remove")}</Button></p>}
       {(pilotStatus?.realtime||pilotStatus?.demo) && <div className="flex flex-wrap items-center gap-2 px-4 pt-2">
         <Button type="button" variant="outline" size="sm" disabled={!!pilotStatus?.demo||voice.status!=="idle"}
           onClick={()=>{if(live.status==="live"||live.status==="connecting")live.stop();else void live.start()}}>
           <PhoneCall className="mr-2 size-4" aria-hidden="true"/>{live.status==="live"||live.status==="connecting"?liveWords[1]:liveWords[0]}
         </Button>
-        <span role="status" className="text-sm text-stone-700">{pilotStatus?.demo?liveWords[5]:live.status==="connecting"?liveWords[2]:live.status==="live"?liveWords[3]:live.status==="error"?liveWords[4]:""}</span>
+        <span role="status" className="text-sm text-stone-700">{pilotStatus?.demo?liveWords[5]:live.status==="connecting"?liveWords[2]:live.status==="live"?l(live.phase):live.status==="ended"?l("voiceEnded"):live.status==="error"?liveWords[4]:""}</span>
+        {live.soundBlocked && <Button type="button" size="sm" variant="outline" onClick={()=>void live.enableSound()}>{l("enableSpeaker")}</Button>}
+        {live.issue==="no_reply" && <p role="status" className="text-xs text-orange-900">{l("voiceNoReply")}</p>}
+        {live.issue==="provider" && <p role="status" className="text-xs text-orange-900">{l("voiceProvider")}</p>}
       </div>}
       {pilotStatus?.realtime && !pilotStatus.demo && <p className="px-4 pt-1 text-xs text-stone-600">{l("liveDisclosure")}</p>}
       {pilot && voice.status==="recording" && <p className="px-4 py-2 text-sm font-medium" role="status"><span aria-hidden="true">● </span>{l("recording")}</p>}
@@ -384,29 +443,31 @@ export function RestaurantAiReport({ businessId, embedded = false, language: con
         <p>{transcriptReady?l("editTranscript"):l("audioDisclosure")}</p>
       </div>}
       {pilot && (voice.problem || voiceError) && <p role="status" className="px-4 py-2 text-sm">{l(voice.problem??"transcriptionError")}</p>}
-      <form className="flex items-center gap-2 border-t bg-muted/25 p-3 sm:p-4" onSubmit={submitQuestion}>
+      {pilotStatus?.agent && <p className="px-4 pt-1 text-[11px] text-stone-500">{l("agentDisclosure")}</p>}
+      <form className={pilot?"flex flex-wrap items-center gap-2 p-3 sm:p-4":"flex items-center gap-2 border-t bg-muted/25 p-3 sm:p-4"} onSubmit={submitQuestion}>
         {pilot && <>
           <input type="file" ref={attachment} className="hidden" accept="image/jpeg,image/png,image/webp" onChange={e=>setPhoto(e.target.files?.[0]??null)} />
           <Button type="button" size="icon" variant="outline" className="h-11 w-11 shrink-0" aria-label={l("attach")}
             onClick={()=>attachment.current?.click()}><Paperclip className="h-5 w-5" aria-hidden="true" /></Button>
         </>}
-        <Input ref={questionField} className="h-11 min-w-0 rounded-xl bg-background" aria-label={pilot&&transcriptReady&&!voiceSubmitted?l("transcription"):t("itudooAi.question")}
+        <Input ref={questionField} className={pilot?"order-first h-11 w-full basis-full border-0 bg-transparent px-1 shadow-none focus-visible:ring-0":"h-11 min-w-0 rounded-xl bg-background"} aria-label={pilot&&transcriptReady&&!voiceSubmitted?l("transcription"):t("itudooAi.question")}
           placeholder={pilot?l("composer"):t("itudooAi.question")} maxLength={pilot?2500:300} value={question} onChange={(event) => setQuestion(event.target.value)} />
         {pilot && <Button type="button" variant="outline" className="h-11 shrink-0 gap-2 px-3" aria-label={l(voice.status==="recording"?"stop":"record")}
           disabled={voice.status==="requesting"||transcription.isPending||live.status==="live"||live.status==="connecting"}
           onClick={()=>{if(voice.status==="recording")voice.stop();else{voiceEpoch.current++;setTranscriptReady(false);setVoiceSubmitted(false);setVoiceError(false);void voice.start()}}}>
           {voice.status==="recording"?<Square className="size-4"/>:<Mic className="size-4"/>}<span className="hidden xl:inline">{l(voice.status==="recording"?"stop":"record")}</span>
         </Button>}
-        <Button type="submit" size="icon" className={pilot?"h-11 w-11 shrink-0 rounded-xl bg-[#ff7a00] text-stone-950 hover:bg-orange-400":"h-11 w-11 shrink-0 rounded-xl"} aria-label={t("itudooAi.ask")}
-          disabled={(!question.trim() && !photo && !(pilot&&voice.clip&&!voiceSubmitted&&!transcriptReady)) || lookup.isPending || documentRequest.isPending || voice.status!=="idle" || transcription.isPending}><ArrowUp className="h-5 w-5" aria-hidden="true" /></Button>
+        <Button type="submit" size="icon" className={pilot?"ml-auto h-11 w-11 shrink-0 rounded-xl bg-[#ff7a00] text-stone-950 hover:bg-orange-400":"h-11 w-11 shrink-0 rounded-xl"} aria-label={t("itudooAi.ask")}
+          disabled={(!question.trim() && !photo && !(pilot&&voice.clip&&!voiceSubmitted&&!transcriptReady)) || lookup.isPending || agentBusy || documentRequest.isPending || voice.status!=="idle" || transcription.isPending}><ArrowUp className="h-5 w-5" aria-hidden="true" /></Button>
       </form>
       </div>
-      {pilot && <div className="min-w-0 lg:col-start-2 lg:row-start-1 lg:row-span-2">
-        <RestaurantAiLedger businessId={businessId} request={receipt} language={language}
-          onFollowup={setFollowup} onCorrect={()=>{setFollowup(true);questionField.current?.focus()}} />
+      {centered && <div className="grid gap-2 sm:grid-cols-2">
+        {[...suggestions.map(({key})=>t(`itudooAi.${key}`)),pdfTerms(language).example].map((prompt)=><button
+          type="button" key={prompt} className="flex min-h-14 items-center gap-3 rounded-2xl border border-stone-200/80 bg-white/75 px-4 py-3 text-left text-sm font-medium transition hover:border-orange-300 hover:bg-white"
+          onClick={()=>routeQuestion(prompt)}><Sparkles className="size-4 shrink-0 text-orange-700" aria-hidden="true"/>{prompt}</button>)}
       </div>}
     </div>
-    <details className="rounded-xl border bg-card px-4 py-3">
+    <details className={pilot?"rounded-xl px-3 py-2 text-sm text-stone-600":"rounded-xl border bg-card px-4 py-3"}>
       <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-medium">
         <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />{t("itudooAi.reportsAndDates")}
         <span aria-hidden="true" className="ml-auto text-muted-foreground">⌄</span>

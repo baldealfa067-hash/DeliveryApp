@@ -15,7 +15,7 @@ export function useRestaurantAiPilotStatus(businessId: string) {
     queryKey: ["itudoo-ai-ledger", businessId], retry: false, staleTime: 60_000,
     queryFn: async () => {
       const { data } = await supabase.functions.invoke("itudoo-ai-ledger", { body: { action: "status", businessId } });
-      return {enabled:data?.enabled === true,realtime:data?.realtime === true,demo:data?.demo === true};
+      return {enabled:data?.enabled === true,realtime:data?.realtime === true,agent:data?.agent === true,demo:data?.demo === true};
     },
   });
 }

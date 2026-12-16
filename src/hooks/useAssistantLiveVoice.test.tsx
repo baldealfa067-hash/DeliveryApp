@@ -1,0 +1,86 @@
+import {act, renderHook} from "@testing-library/react";
+import {afterEach,expect,it,vi} from "vitest";
+import {useAssistantLiveVoice} from "./useAssistantLiveVoice";
+const {invoke}=vi.hoisted(()=>({invoke:vi.fn()}));
+vi.mock("@/integrations/supabase/client",()=>({supabase:{functions:{invoke}}}));
+const media=Object.getOwnPropertyDescriptor(navigator,"mediaDevices");
+class Channel {
+  readyState="open";
+  onmessage: ((event:{data:string})=>Promise<void>)|null=null;
+  send=vi.fn();
+  close=vi.fn();
+  emit(type:string,data:object={}){return this.onmessage?.({data:JSON.stringify({type,...data})})}
+}
+class Peer {
+  static current:Peer;
+  channel=new Channel();
+  connectionState="new";
+  onconnectionstatechange:(()=>void)|null=null;
+  ontrack:unknown;
+  localDescription={sdp:"v=0\r\nm=audio 9 x\r\n"};
+  addTrack=vi.fn();
+  close=vi.fn();
+  createOffer=vi.fn(async()=>this.localDescription);
+  setLocalDescription=vi.fn(async()=>{});
+  setRemoteDescription=vi.fn(async()=>{});
+  createDataChannel(){return this.channel}
+  constructor(){Peer.current=this}
+  state(state:string){this.connectionState=state;this.onconnectionstatechange?.();}
+}
+afterEach(()=>{
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  if(media)Object.defineProperty(navigator,"mediaDevices",media);else Reflect.deleteProperty(navigator,"mediaDevices");
+});
+function setup(){
+  const track={stop:vi.fn()};
+  const stream={getTracks:()=>[track],getAudioTracks:()=>[track]};
+  Object.defineProperty(navigator,"mediaDevices",{configurable:true,value:{getUserMedia:vi.fn(async()=>stream)}});
+  vi.stubGlobal("RTCPeerConnection",Peer);
+  vi.stubGlobal("Audio",class{autoplay=false;srcObject=null;pause=vi.fn();play=vi.fn(async()=>{})});
+  invoke.mockResolvedValue({data:{sdp:"v=0\r\n"}});
+  const pdf=vi.fn(async()=>true);
+  const hook=renderHook(({locale}:{locale:string})=>useAssistantLiveVoice("house",locale,pdf),{initialProps:{locale:"pt"}});
+  return {hook,pdf,track};
+}
+it("keeps two turns and a brief disconnect on the same call, and allows a language change",async()=>{
+ const {hook,track}=setup();
+ await act(async()=>hook.result.current.start());
+ const pc=Peer.current;
+ act(()=>pc.state("connected"));
+ expect(hook.result.current.status).toBe("live");
+ for(let i=0;i<2;i++){
+   await act(async()=>{await pc.channel.emit("input_audio_buffer.speech_started")});
+   expect(hook.result.current.phase).toBe("hearing");
+   await act(async()=>{await pc.channel.emit("input_audio_buffer.speech_stopped")});
+   expect(hook.result.current.phase).toBe("thinking");
+   await act(async()=>{await pc.channel.emit("response.created");await pc.channel.emit("output_audio_buffer.started")});
+   expect(hook.result.current.phase).toBe("speaking");
+   await act(async()=>{await pc.channel.emit("response.done",{response:{status:"completed"}});await pc.channel.emit("output_audio_buffer.stopped")});
+   expect(hook.result.current.phase).toBe("listening");
+ }
+ act(()=>pc.state("disconnected"));act(()=>pc.state("connected"));
+ hook.rerender({locale:"fr"});
+ expect(hook.result.current.status).toBe("live");
+ expect(pc.close).not.toHaveBeenCalled();
+ act(()=>hook.result.current.stop());
+ expect(track.stop).toHaveBeenCalledTimes(1);
+});
+it("joins a completed PDF tool result to the conversation once and only once",async()=>{
+ const {hook,pdf}=setup();
+ await act(async()=>hook.result.current.start());
+ const pc=Peer.current;
+ act(()=>pc.state("connected"));
+ await act(async()=>{
+   await pc.channel.emit("response.created");
+   const payload={name:"sales_pdf",call_id:"call_unique",arguments:JSON.stringify({from:null,to:null,language:"fr"})};
+   await pc.channel.emit("response.function_call_arguments.done",payload);
+   await pc.channel.emit("response.function_call_arguments.done",payload);
+ });
+ expect(pdf).toHaveBeenCalledTimes(1);
+ expect(pc.channel.send).toHaveBeenCalledTimes(1);
+ expect(JSON.parse(pc.channel.send.mock.calls[0][0]).item).toMatchObject({call_id:"call_unique",output:'{"created":true}'});
+ await act(async()=>{await pc.channel.emit("response.done",{response:{status:"completed"}})});
+ expect(JSON.parse(pc.channel.send.mock.calls[1][0]).type).toBe("response.create");
+ hook.unmount();
+});

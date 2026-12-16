@@ -2,6 +2,10 @@ export const aiLanguages = { pt:"Português", fr:"Français", en:"English" } as 
 export type AiLanguage=keyof typeof aiLanguages;
 export const toAiLanguage=(locale:string):AiLanguage=>locale.startsWith("fr")?"fr":locale.startsWith("en")?"en":"pt";
 export const aiCopy = {
+  agentDisclosure:["As tuas mensagens são processadas pela OpenAI.","Tes messages sont traités par OpenAI.","Your messages are processed by OpenAI."],
+  agentUnavailable:["Não consegui obter uma resposta da OpenAI. Tenta novamente ou usa um atalho.","OpenAI n’a pas répondu. Réessaie ou utilise un raccourci.","OpenAI did not reply. Try again or use a shortcut."],
+  openaiAssistant:["Assistente OpenAI","Assistant OpenAI","OpenAI assistant"],
+  assistantWelcome:["Em que posso ajudar no","Comment puis-je aider","How can I help at"],
   composer:["Pergunta, escreve uma compra ou anexa uma foto","Pose une question, saisis un achat ou joins une photo","Ask a question, enter a purchase or attach a photo"],
   attach:["Anexar foto do recibo","Joindre une photo du reçu","Attach a receipt photo"],
   conversation:["Conversa","Conversation","Conversation"], review:["A rever","À vérifier","To review"],
@@ -11,6 +15,13 @@ export const aiCopy = {
   clarify:["Indica o período ou escreve o nome do fornecedor tal como aparece no painel.","Indique la période ou saisis le nom exact du fournisseur.","Enter the period or the supplier’s exact name."],
   photo:["Foto","Photo","Photo"], remove:["Retirar","Retirer","Remove"],
   photoDisclosure:["Ao enviar, a foto segue para a OpenAI para leitura.","À l’envoi, la photo est transmise à OpenAI pour être lue.","When sent, the photo goes to OpenAI for reading."],
+  listening:["À escuta","À l’écoute","Listening"], hearing:["Estou a ouvir…","Je vous écoute…","Hearing you…"],
+  thinking:["A preparar a resposta…","Préparation de la réponse…","Preparing a reply…"],
+  speaking:["A responder…","Réponse en cours…","Speaking…"],
+  voiceEnded:["A chamada terminou. Podes iniciar outra ou continuar por escrito.","L’appel est terminé. Relance-le ou continue par écrit.","Call ended. Start another or continue in writing."],
+  enableSpeaker:["Ativar som","Activer le son","Enable sound"],
+  voiceNoReply:["A resposta está a demorar. Podes tentar novamente ou escrever a pergunta.","La réponse tarde. Réessaie ou écris ta question.","The reply is taking a while. Try again or type your question."],
+  voiceProvider:["A OpenAI não terminou a resposta. Podes tentar novamente ou escrever.","OpenAI n’a pas terminé la réponse. Réessaie ou écris.","OpenAI did not finish the reply. Try again or type."],
   liveDisclosure:["A voz e os totais do dia são enviados à OpenAI nesta chamada.","Ta voix et les totaux du jour sont transmis à OpenAI pendant cet appel.","This call sends your voice and the day’s totals to OpenAI."],
   audioDisclosure:["O áudio só é enviado para transcrição quando tocas em «Enviar» ou «Transcrever».","L’audio est transcrit uniquement si tu cliques sur «Envoyer» ou «Transcrire».","Audio is sent for transcription only when you click “Send” or “Transcribe”."],
   record:["Gravar voz","Enregistrer","Record voice"], stop:["Parar gravação","Arrêter","Stop recording"],

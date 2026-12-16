@@ -53,7 +53,7 @@ export const createHandler = (get: (key: string) => string | undefined, http: ty
     const reserve=()=>pilotAccess(true);
     const realtimeConfig = get("ITUDOO_OPENAI_REALTIME_MODEL");
     const realtimeModel = realtimeConfig === "off" ? undefined : (realtimeConfig ?? "gpt-realtime-2.1-mini");
-    if (input.action === "status") return json({ enabled: true, realtime: Boolean(realtimeModel) });
+    if (input.action === "status") return json({ enabled: true, realtime: Boolean(realtimeModel), agent:true });
     if (input.action === "realtime") {
       if (!realtimeModel) return json({error:"realtime_disabled"},403);
       const sdp = input.sdp;
@@ -91,12 +91,16 @@ export const createHandler = (get: (key: string) => string | undefined, http: ty
       const form = new FormData();
       form.set("sdp",sdp);
       form.set("session",JSON.stringify({type:"realtime",model:realtimeModel,
-        audio:{output:{voice:"marin"}},max_output_tokens:256,
+        audio:{input:{noise_reduction:{type:"near_field"},turn_detection:{type:"server_vad",threshold:0.58,prefix_padding_ms:300,silence_duration_ms:670,create_response:true,interrupt_response:false}},output:{voice:"marin"}},
+        max_output_tokens:512, tool_choice:"auto",
+        tools:[{type:"function",name:"sales_pdf",description:"Create a downloadable PDF of recorded restaurant sales. Use only when asked. Null dates mean all sales.",parameters:{type:"object",additionalProperties:false,required:["from","to","language"],properties:{from:{type:["string","null"]},to:{type:["string","null"]},language:{type:"string",enum:["pt","fr","en"]}}}}],
         instructions:"You are the iTudoo restaurant voice pilot. Default to "+lang+
           ". Reply in the language the user actually speaks (Portuguese, French or English). Read only. Use exclusively the verified numeric snapshot below for business answers. "+
           "Do not guess missing data or imply you saved, verified or changed anything. "+
           "Distinguish recorded sales from cash receipts. Snapshot covers the business day from 08:00 Bissau; it is not a live open-shift total. "+
-          "For receipts, other days, stock or edits, direct the owner to the written panel. "+
+          "For a sales PDF, call sales_pdf. Dates are Bissau business dates; use business_day for today, and null dates if all sales. Wait for the result. Only tell the owner to download from the chat if created is true. " +
+          "For receipts, other days of spoken totals, stock or edits, direct the owner to the written panel. " +
+          "Do not proactively greet while waiting for speech. After each user turn keep responding until the owner ends the session. "+
           "Keep every answer brief. Verified snapshot: "+JSON.stringify(snapshot)}));
       const response = await http("https://api.openai.com/v1/realtime/calls",{
         method:"POST",headers:{Authorization:"Bearer "+apiKey,"OpenAI-Safety-Identifier":userHash},body:form,
@@ -107,11 +111,60 @@ export const createHandler = (get: (key: string) => string | undefined, http: ty
       if(!/^v=0\r?\n/.test(answer)||answer.length>32000)return json({error:"provider"},502);
       return json({sdp:answer});
     }
+    if (input.action === "agent") {
+      const message=typeof input.message==="string"?input.message.trim():"";
+      if(!message || message.length>1800) return json({error:"message"},400);
+      const today = new Date(now()-8*3600000).toISOString().slice(0,10);
+      const supported=["sales","cash","stock","expenses","suppliers","customer_debt","employees","profit","all","product_sales","supplier"];
+      const properties={
+        topic:{type:"string",enum:supported}, name:{type:["string","null"]},
+        from:{type:["string","null"]},to:{type:["string","null"]},
+      };
+      const pdfSchema={type:"object",additionalProperties:false,required:["from","to"],properties:{from:properties.from,to:properties.to}};
+      const history=Array.isArray(input.history)?input.history.slice(-4).flatMap((v:unknown)=>{
+        if(!v||typeof v!=="object")return [];
+        const item=v as {role?:string;content?:string};
+        return (item.role==="user"||item.role==="assistant")&&typeof item.content==="string"&&item.content.trim()
+          ? [{role:item.role,content:item.content.slice(0,400)}]:[];
+      }):[];
+      if (!await reserve()) return json({error:"limit"},429);
+      const response=await http("https://api.openai.com/v1/responses",{method:"POST",
+        headers:{Authorization:"Bearer "+apiKey,"Content-Type":"application/json"},signal:AbortSignal.timeout(25000),
+        body:JSON.stringify({model,store:false,max_output_tokens:750,parallel_tool_calls:false,
+          instructions:"You are the conversational OpenAI assistant for one authorized iTudoo restaurant. Reply in the user's latest language (Portuguese, French or English), fallback "+locale+". Business date today in Bissau is "+today+"; weeks begin Monday. Ask a short question if needed. For restaurant-specific facts, always call a tool rather than estimating. For units sold of a product, use restaurant_report topic product_sales and name (include size only if asked). Do not infer a product from an ambiguous request. For an explicitly requested sales PDF use sales_pdf with null dates only when all sales were requested. For a follow-up use the previous period/product from conversation. When no time is specified for reports use today. Reports are limited to 31 days. You can read and prepare sales PDFs only; never claim to save data, edit prices, send messages, make purchases or create inventory records. Never request or expose personal identifiers or keys. Output concise text or a single tool call.",
+          tools:[
+            {type:"function",name:"restaurant_report",description:"Read a verified, scoped restaurant report. name is required only for product_sales or named supplier.",strict:true,parameters:{type:"object",additionalProperties:false,required:["topic","name","from","to"],properties}},
+            {type:"function",name:"sales_pdf",description:"Create the PDF of recorded sales requested by the owner.",strict:true,parameters:pdfSchema}
+          ],
+          input:[...history,{role:"user",content:message}]})});
+      if (!response.ok) return json({error:"provider"},502);
+      const result=await response.json();
+      if (result.status!=="completed" || !Array.isArray(result.output)) return json({error:"agent"},422);
+      const tool=result.output.find((x:{type?:string})=>x.type==="function_call");
+      if(tool&&typeof tool.arguments==="string"){
+        const args=JSON.parse(tool.arguments);
+        const date=(value:unknown)=>typeof value==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&new Date(value+"T00:00:00Z").toISOString().slice(0,10)===value;
+        if(tool.name==="sales_pdf"){
+          if(!(args.from===null&&args.to===null || date(args.from)&&date(args.to)&&args.from<=args.to&&args.to<=today))return json({error:"period"},422);
+          return json({kind:"pdf",from:args.from,to:args.to});
+        }
+        if(tool.name==="restaurant_report"&&supported.includes(args.topic)){
+          const from=args.from??today,to=args.to??(args.from??today);
+          if(!date(from)||!date(to)||from>to||to>today||Date.parse(to)-Date.parse(from)>30*86400000)return json({error:"period"},422);
+          const name=typeof args.name==="string"?args.name.trim().slice(0,120):null;
+          if((args.topic==="product_sales"||args.topic==="supplier")&&!name)return json({kind:"clarify"});
+          return json({kind:"report",topic:args.topic,name,from,to});
+        }
+        return json({error:"tool"},422);
+      }
+      const value=result.output.flatMap((x:{content?:{type:string;text?:string}[]})=>x.content??[]).find((x:{type:string})=>x.type==="output_text")?.text;
+      return json(typeof value==="string"&&value.trim()?{kind:"reply",text:value.slice(0,1800)}:{kind:"clarify"});
+    }
     if (input.action === "explain_summary") {
       const reports:Record<string,[string,string[]]> = {
         sales:["itudoo_ai_sales_summary",["recorded_sales","order_count","average_order_value","credit_sales","credit_received_for_period_sales"]],
         cash:["itudoo_ai_cash_summary",["cash_receipts","orange_money_receipts","closed_days","cash_difference"]],
-        expenses:["itudoo_ai_expenses_summary",["operating_expenses","total_expenses","expense_count"]],
+        expenses:["itudoo_ai_expenses_summary",["operational_expenses","personal_expenses","total_expenses","expense_count"]],
       };
       const topic=typeof input.topic==="string" && Object.hasOwn(reports,input.topic)?input.topic:"";
       if (!topic || typeof input.from!=="string" || typeof input.to!=="string" ||

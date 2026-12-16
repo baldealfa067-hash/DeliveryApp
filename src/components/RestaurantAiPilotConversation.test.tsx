@@ -7,11 +7,12 @@ import i18n from "@/i18n";
 const { invoke, rpc } = vi.hoisted(() => ({ invoke: vi.fn(), rpc: vi.fn() }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc, functions:{ invoke } } }));
 vi.mock("@/components/RestaurantAiWhatsApp",()=>({RestaurantAiWhatsApp:()=>null}));
-const make = (enabled=true) => {
+const make = (enabled=true, agent=false) => {
   const calls:string[]=[];
   invoke.mockImplementation(async (_: string, {body}: {body:{action:string}}) => {
     calls.push(body.action);
-    if(body.action==="status") return {data:{enabled}};
+    if(body.action==="status") return {data:{enabled,agent}};
+    if(body.action==="agent") return {data:{kind:"pdf",from:null,to:null}};
     if(body.action==="product_sales") return {data:{items:[{name:"Água 50 cl",quantity:3}]}};
     if(body.action==="sales_export") return {data:{rows:[{month:"2026-12",amount:5000,orders:2}],first_day:"2026-12-01",last_day:"2026-12-13",from:null,to:null}};
     if(body.action==="transcribe") return {data:{text:"J’ai acheté du riz."}};
@@ -117,4 +118,14 @@ it("responde ao exemplo do Ak House com unidades em vez das vendas gerais",async
  expect(calls).toContain("product_sales");
  expect(calls).not.toContain("explain_summary");
  expect(rpc).not.toHaveBeenCalled();
+});
+
+it("envia a conversa para a OpenAI e executa só a ferramenta de PDF devolvida",async()=>{
+ await i18n.changeLanguage("pt");
+ const {calls}=make(true,true);
+ const field=await screen.findByPlaceholderText("Pergunta, escreve uma compra ou anexa uma foto");
+ fireEvent.change(field,{target:{value:"Podes juntar as minhas vendas num ficheiro?"}});
+ fireEvent.submit(field.closest("form")!);
+ expect(await screen.findByRole("button",{name:/descarregar.*pdf/i})).toBeVisible();
+ expect(calls.filter(x=>["agent","sales_export","confirm"].includes(x))).toEqual(["agent","sales_export"]);
 });
