@@ -81,12 +81,26 @@ try{
  ok(await addProduct(b,B,"  FÍXTURE A CAIXA  "),"same normalized name in the other restaurant");
  sql("UPDATE itudoo_ai_pilot_private.owners SET phase1_enabled=false WHERE business_id=:'ba';",{ba:A});
  deny(await prep(a,A,[add(n1,1)]),"owner with Phase 1 off");
+ deny(await receipts(a,A),"receipt history is also off for the owner");
  sql("UPDATE itudoo_ai_pilot_private.owners SET phase1_enabled=true WHERE business_id=:'ba';",{ba:A});
  const batch=ok(await prep(a,A,[add(n1,2),add(n2,4)]),"prepare stock batch");assert.equal(batch.status,"ready");
  let rows=ok(await products(a,A),"unapplied preview");assert.deepEqual([qty(rows,p1),qty(rows,p2)],[10,20]);
  assert.equal(ok(await apply(b,B,batch.id),"foreign reference").status,"not_found");
  assert.equal(ok(await apply(a,A,batch.id),"confirm").status,"applied");
  assert.equal(ok(await apply(a,A,batch.id),"replay").already,true);
+ const reversible=ok(await prep(a,A,[add(n1,2)]),"prepare independent undo fixture");
+ assert.equal(ok(await apply(a,A,reversible.id),"apply undo fixture").status,"applied");
+ assert.equal(qty(ok(await products(a,A),"temporary stock"),p1),14);
+ const visible=ok(await receipts(a,A),"read-only history shows confirmed batch");
+ assert.equal(visible.find(x=>x.id===reversible.id)?.can_undo,true);
+ const undoBody={p_business_id:A,p_batch_id:reversible.id};
+ deny(await rpc(b,"itudoo_ai_undo_stock_batch",undoBody),"other owner cannot undo");
+ assert.equal(ok(await rpc(a,"itudoo_ai_undo_stock_batch",undoBody),"undo visible batch").status,"undone");
+ assert.equal(qty(ok(await products(a,A),"stock after undo"),p1),12);
+ const reverted=ok(await receipts(a,A),"read-only history after undo").find(x=>x.id===reversible.id);
+ assert.ok(reverted.undone_at);
+ assert.equal(reverted.can_undo,false);
+ assert.equal(ok(await rpc(a,"itudoo_ai_undo_stock_batch",undoBody),"undo retry").already,true);
  const stale=ok(await prep(a,A,[add(n1,3),add(n2,5)]),"stale batch");
  const trigger=ok(await prep(a,A,[add(n2,1)]),"intervening change");
  assert.equal(ok(await apply(a,A,trigger.id),"confirm intervening").status,"applied");
@@ -127,7 +141,7 @@ try{
  deny(await rpc(a,"itudoo_ai_pilot_access",{p_business_id:A,p_actor_id:a.id,p_reserve:true}),"legacy quota cannot be invoked by signed-in owner");
  assert.equal((await req("/rest/v1/monthly_policy?select=business_id",{token:a.token})).ok,false,"private budget table unreachable");
  console.log(full?"FULL_SCHEMA=true":"FULL_SCHEMA=false");
- console.log("PASS: GoTrue + JWTs normais, dois donos e caixa, isolamento HTTP, lote atómico, rascunho e orçamento mensal.");
+ console.log("PASS: GoTrue + JWTs normais, dois donos e caixa, isolamento HTTP, comprovativo só de leitura, reversão de lote, lote atómico, rascunho e orçamento mensal.");
 }finally{
  // Audit records are append-only. The caller must drop the entire disposable
  // database after this run, not deactivate audit guards to delete fixtures.
