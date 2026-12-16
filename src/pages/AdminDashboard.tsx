@@ -2,6 +2,7 @@ import { AdminItudooAi } from "@/components/AdminItudooAi";
 import { AdminOrderIntegrations } from "@/components/AdminOrderIntegrations";
 import { CancelReadyOrder, canCancelReadyOrder } from "@/components/CancelReadyOrder";
 import { AdminDeliveryTariff } from "@/components/AdminDeliveryTariff";
+import { AdminRestaurantOnlineAccounts } from "@/components/AdminRestaurantOnlineAccounts";
 import { AdminPartnerOnboarding } from "@/components/AdminPartnerOnboarding";
 import { useQuery } from "@tanstack/react-query";
 import { LoadError } from "@/components/LoadError";
@@ -111,6 +112,7 @@ type MenuKey =
   | "send_notification"
   | "commissions"
   | "onboarding"
+  | "online-accounts"
   | "integrations"
   | "settings";
 
@@ -712,6 +714,7 @@ const AdminDashboard = () => {
     { key: "food-orders", label: t("admin.foodOrders"), icon: <ClipboardList className="h-4 w-4" /> },
     { key: "shipments", label: t("admin.shipments"), icon: <Send className="h-4 w-4" /> },
     { key: "providers", label: t("admin.restaurants"), icon: <Store className="h-4 w-4" /> },
+    { key: "online-accounts", label: t("onlineRestaurant.title"), icon: <ClipboardList className="h-4 w-4" /> },
     { key: "onboarding", label: t("admin.addPartner"), icon: <BadgeCheck className="h-4 w-4" /> },
     { key: "verifications", label: t("admin.verifications"), icon: <ShieldCheck className="h-4 w-4" />, count: pendingVerifications.length },
     { key: "complaints", label: t("admin.complaints"), icon: <ShieldAlert className="h-4 w-4" />, count: pendingComplaints.length },
@@ -1259,6 +1262,8 @@ const AdminDashboard = () => {
             busy={notifSending}
             onConfirm={() => void sendBulkNotification()}
           />
+
+          {menu === "online-accounts" && user && isAdmin && <AdminRestaurantOnlineAccounts restaurants={restaurants} />}
 
           {menu === "onboarding" && user && (
             <section className="space-y-4">

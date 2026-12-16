@@ -2225,6 +2225,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      review_restaurant_online_payment: { Args: { p_order_id: string; p_status: string }; Returns: undefined }
+      admin_list_restaurant_online_accounts: { Args: never; Returns: { user_id: string; business_name: string; email: string; active: boolean }[] }
+      admin_set_restaurant_online_access: { Args: { p_user_id: string; p_active: boolean }; Returns: undefined }
+      get_my_restaurant_online_account: { Args: never; Returns: { business_name: string; active: boolean }[] }
+      get_my_restaurant_online_orders: {
+        Args: { p_day?: string | null; p_offset?: number }
+        Returns: { id: string; order_number: number; status: string; consumption_option: string; total: number; payment_method: string; payment_status: string; created_at: string; items: { name: string; qty: number }[]; payment_proof_ref: string | null }[]
+      }
       get_driver_restaurant_callback: { Args: never; Returns: boolean }
       get_restaurant_driver_callbacks: { Args: { p_order_id: string }; Returns: Json }
       prepare_restaurant_driver_callback: { Args: { p_order_id: string; p_driver_id: string }; Returns: Json }

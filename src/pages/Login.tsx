@@ -63,6 +63,10 @@ const Login = () => {
     if (signingUp.current) return;
     if (loading || !rolesLoaded) return;
     if (!user) return;
+    if (user.app_metadata?.itudoo_account === "orders_only") {
+      navigate("/painel-pedidos-online", { replace: true });
+      return;
+    }
 
     if (staffLogin || restaurantStaffPhone(user.email ?? "") || searchParams.get("next") === "restaurant") {
       navigate("/painel-loja", { replace: true });

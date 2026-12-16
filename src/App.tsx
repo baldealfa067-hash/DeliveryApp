@@ -27,6 +27,7 @@ const Login = lazy(() => import("./pages/Login"));
 const ForgotPassword = lazy(() => import("./pages/ForgotPassword"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 const AdminDashboard = lazy(() => import("./pages/AdminDashboard"));
+const RestaurantOnlineDashboard = lazy(() => import("./pages/RestaurantOnlineDashboard"));
 const BusinessDashboard = lazy(() => import("./pages/BusinessDashboard"));
 const BusinessEdit = lazy(() => import("./pages/BusinessEdit"));
 const BusinessDetail = lazy(() => import("./pages/BusinessDetail"));
@@ -88,6 +89,7 @@ const App = () => (
               {/* Painéis de restaurante fechados ao papel business. A verificação
                   dentro do próprio ecrã chegava tarde: o componente montava e
                   corria as queries antes de redirecionar. */}
+              <Route path="/painel-pedidos-online" element={<RestaurantOnlineDashboard />} />
               <Route path="/painel-loja" element={<RequireRole roles={["business"]} allowRestaurantTeam><BusinessDashboard /></RequireRole>} />
               <Route path="/painel-loja/menu" element={<RequireRole roles={["business"]}><BusinessEdit menuOnly /></RequireRole>} />
               <Route path="/painel-loja/editar" element={<RequireRole roles={["business"]}><BusinessEdit /></RequireRole>} />
