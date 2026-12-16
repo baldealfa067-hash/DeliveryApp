@@ -512,10 +512,12 @@ export function RestaurantAiReport({ businessId, businessName, embedded = false,
           onClick={()=>{if(live.status==="live"||live.status==="connecting")live.stop();else void live.start()}}>
           <PhoneCall className="mr-2 size-4" aria-hidden="true"/>{live.status==="live"||live.status==="connecting"?liveWords[1]:liveWords[0]}
         </Button>
-        <span role="status" className="text-sm text-stone-700">{pilotStatus?.demo?liveWords[5]:live.status==="connecting"?liveWords[2]:live.status==="live"?l(live.phase):live.status==="ended"?l("voiceEnded"):live.status==="error"?liveWords[4]:""}</span>
+        <span role="status" className="text-sm text-stone-700">{pilotStatus?.demo?liveWords[5]:live.status==="connecting"?liveWords[2]:live.status==="live"&&!live.issue?l(live.phase):live.status==="ended"?l("voiceEnded"):""}</span>
         {live.soundBlocked && <Button type="button" size="sm" variant="outline" onClick={()=>void live.enableSound()}>{l("enableSpeaker")}</Button>}
-        {live.issue==="no_reply" && <p role="status" className="text-xs text-orange-900">{l("voiceNoReply")}</p>}
-        {live.issue==="provider" && <p role="status" className="text-xs text-orange-900">{l("voiceProvider")}</p>}
+        {live.issue && <p role={live.status==="error"?"alert":"status"} className="text-xs text-orange-900">{l(({
+          limit:"voiceLimit", microphone:"voiceMicrophone", network:"voiceNetwork", startup:"voiceStartup",
+          no_reply:"voiceNoReply", provider:"voiceProvider",
+        } as const)[live.issue])}</p>}
       </div>}
       {pilotStatus?.realtime && !pilotStatus.demo && <p className="px-4 pt-1 text-xs text-stone-600">{l("liveDisclosure")}</p>}
       {pilot && voice.status==="recording" && <p className="px-4 py-2 text-sm font-medium" role="status"><span aria-hidden="true">● </span>{l("recording")}</p>}

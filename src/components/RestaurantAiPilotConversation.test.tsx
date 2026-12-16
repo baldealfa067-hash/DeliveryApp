@@ -7,11 +7,12 @@ import i18n from "@/i18n";
 const { invoke, rpc } = vi.hoisted(() => ({ invoke: vi.fn(), rpc: vi.fn() }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc, functions:{ invoke } } }));
 vi.mock("@/components/RestaurantAiWhatsApp",()=>({RestaurantAiWhatsApp:()=>null}));
-const make = (enabled=true, agent=false, stock=false) => {
+const make = (enabled=true, agent=false, stock=false, realtime=false) => {
   const calls:string[]=[];
   invoke.mockImplementation(async (_: string, {body}: {body:{action:string}}) => {
     calls.push(body.action);
-    if(body.action==="status") return {data:{enabled,agent}};
+    if(body.action==="status") return {data:{enabled,agent,realtime}};
+    if(body.action==="realtime")return {error:{context:{status:429,json:async()=>({error:"limit"})}}};
     if(body.action==="agent"&&stock) return {data:{kind:"stock_action",status:"ready",action:"add_stock",id:"stock-proposal",name:"Água",unit:"un",amount:10,before:2,after:12,linkedMenuStock:false}};
     if(body.action==="stock_apply") return {data:{status:"applied"}};
     if(body.action==="agent") return {data:{kind:"pdf",from:null,to:null}};
@@ -145,4 +146,30 @@ it("só aplica uma alteração de stock depois do botão de confirmação",async
  fireEvent.click(screen.getByRole("button",{name:"Confirmar e guardar"}));
  expect(await screen.findByText("Alteração registada.")).toBeVisible();
  expect(invoke).toHaveBeenCalledWith("itudoo-ai-ledger",{body:{action:"stock_apply",businessId:"fake-pilot",id:"stock-proposal"}});
+});
+
+it("mostra só o aviso correto quando a voz ao vivo atinge o limite do piloto",async()=>{
+ await i18n.changeLanguage("pt");
+ const prior=Object.getOwnPropertyDescriptor(navigator,"mediaDevices");
+ const track={stop:vi.fn()};
+ Object.defineProperty(navigator,"mediaDevices",{configurable:true,value:{getUserMedia:async()=>({getTracks:()=>[track],getAudioTracks:()=>[track]})}});
+ vi.stubGlobal("RTCPeerConnection",class {
+  localDescription={sdp:"v=0\r\nm=audio 9 x\r\n"};
+  addTrack(){}
+  close(){}
+  createOffer(){return Promise.resolve(this.localDescription)}
+  setLocalDescription(){return Promise.resolve()}
+  createDataChannel(){return {close(){}}}
+ });
+ try{
+  make(true,false,false,true);
+  fireEvent.click(await screen.findByRole("button",{name:"Voz ao vivo"}));
+  expect(await screen.findByRole("alert")).toHaveTextContent("O limite diário do piloto foi atingido. Volta a tentar depois das 08:00, hora de Bissau.");
+  expect(screen.queryByText(/verifica o microfone|OpenAI não terminou/i)).not.toBeInTheDocument();
+  expect(track.stop).toHaveBeenCalledTimes(1);
+ }finally{
+  cleanup();
+  vi.unstubAllGlobals();
+  if(prior)Object.defineProperty(navigator,"mediaDevices",prior);else Reflect.deleteProperty(navigator,"mediaDevices");
+ }
 });

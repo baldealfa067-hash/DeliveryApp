@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
+type VoiceIssue="microphone"|"network"|"provider"|"no_reply"|"limit"|"startup";
 type VoicePhase="listening"|"hearing"|"thinking"|"speaking";
 export type VoicePdfArgs={from:string|null;to:string|null;language:"pt"|"fr"|"en"};
 type LiveSession={pc?:RTCPeerConnection;channel?:RTCDataChannel;stream?:MediaStream;audio?:HTMLAudioElement;timer?:number;grace?:number;replyTimer?:number;connected?:boolean;seen:Set<string>};
@@ -8,7 +9,7 @@ export function useAssistantLiveVoice(businessId:string,locale:string,onPdf?:(ar
  const [status,setStatus]=useState<"idle"|"connecting"|"live"|"error"|"ended">("idle");
  const [phase,setPhase]=useState<VoicePhase>("listening");
  const [soundBlocked,setSoundBlocked]=useState(false);
- const [issue,setIssue]=useState<"microphone"|"network"|"provider"|"no_reply"|null>(null);
+ const [issue,setIssue]=useState<VoiceIssue|null>(null);
  const pdf=useRef(onPdf);pdf.current=onPdf;
  const current=useRef<LiveSession|null>(null);
  const clean=useCallback(()=>{
@@ -28,7 +29,7 @@ export function useAssistantLiveVoice(businessId:string,locale:string,onPdf?:(ar
   if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection){setIssue("microphone");setStatus("error");return}
   const s:LiveSession={seen:new Set()};current.current=s;setStatus("connecting");setPhase("listening");setIssue(null);setSoundBlocked(false);
   const active=()=>current.current===s;
-  const fail=(reason:"microphone"|"network"|"provider")=>{if(active()){clean();setIssue(reason);setStatus("error")}};
+  const fail=(reason:VoiceIssue)=>{if(active()){clean();setIssue(reason);setStatus("error")}};
   const clearReply=()=>{if(s.replyTimer!==undefined)window.clearTimeout(s.replyTimer);s.replyTimer=undefined;};
   s.timer=window.setTimeout(()=>fail("network"),25000);
   try{
@@ -103,7 +104,15 @@ export function useAssistantLiveVoice(businessId:string,locale:string,onPdf?:(ar
      body:{action:"realtime",businessId,locale,sdp:pc.localDescription?.sdp},
    });
    if(!active())return;
-   if(error||!data?.sdp){fail("provider");return}
+   if(error){
+    const context=(error as {context?:Response}).context;
+    if(context?.status===429){
+     const result=await context.json().catch(()=>null);
+     fail(result?.error==="limit"?"limit":"startup");
+    }else fail("startup");
+    return;
+   }
+   if(!data?.sdp){fail("startup");return}
    await pc.setRemoteDescription({type:"answer",sdp:data.sdp});
   }catch(error){fail(error instanceof DOMException&&["NotAllowedError","NotFoundError","NotReadableError","SecurityError"].includes(error.name)?"microphone":"network")}
  };

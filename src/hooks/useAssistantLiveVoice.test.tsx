@@ -94,3 +94,28 @@ it("joins a completed PDF tool result to the conversation once and only once",as
  expect(JSON.parse(pc.channel.send.mock.calls[1][0]).type).toBe("response.create");
  hook.unmount();
 });
+
+it.each([
+  [429, "limit", "limit"],
+  [429, "gateway", "startup"],
+  [502, "provider", "startup"],
+])("classifies an HTTP %s startup error with body %s",async(status,reason,issue)=>{
+ const {hook,track}=setup();
+ const context={status,json:async()=>({error:reason})};
+ invoke.mockResolvedValueOnce({error:{context}});
+ await act(async()=>hook.result.current.start());
+ expect(hook.result.current.status).toBe("error");
+ expect(hook.result.current.issue).toBe(issue);
+ expect(track.stop).toHaveBeenCalledTimes(1);
+ expect(Peer.current.setRemoteDescription).not.toHaveBeenCalled();
+ hook.unmount();
+});
+it("only reports the microphone when browser permission fails",async()=>{
+ const {hook}=setup();
+ vi.mocked(navigator.mediaDevices.getUserMedia).mockRejectedValueOnce(new DOMException("denied","NotAllowedError"));
+ invoke.mockClear();
+ await act(async()=>hook.result.current.start());
+ expect(hook.result.current.issue).toBe("microphone");
+ expect(invoke).not.toHaveBeenCalled();
+ hook.unmount();
+});
