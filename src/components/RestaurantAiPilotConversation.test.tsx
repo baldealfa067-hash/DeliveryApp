@@ -1,0 +1,106 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { expect, it, vi } from "vitest";
+import { RestaurantAiReport } from "@/components/RestaurantAiReport";
+import i18n from "@/i18n";
+
+const { invoke, rpc } = vi.hoisted(() => ({ invoke: vi.fn(), rpc: vi.fn() }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc, functions:{ invoke } } }));
+vi.mock("@/components/RestaurantAiWhatsApp",()=>({RestaurantAiWhatsApp:()=>null}));
+const make = (enabled=true) => {
+  const calls:string[]=[];
+  invoke.mockImplementation(async (_: string, {body}: {body:{action:string}}) => {
+    calls.push(body.action);
+    if(body.action==="status") return {data:{enabled}};
+    if(body.action==="sales_export") return {data:{rows:[{month:"2026-12",amount:5000,orders:2}],first_day:"2026-12-01",last_day:"2026-12-13",from:null,to:null}};
+    if(body.action==="transcribe") return {data:{text:"J’ai acheté du riz."}};
+    if(body.action==="preview") return {data:{draft:{kind:"purchase",date:"2026-12-13",supplier:"Sako",amount:2000,payment:"unpaid",description:null,
+      lines:[{name:"Arroz",quantity:2,unit:"kg",total:2000}]},token:"test-token"}};
+    if(body.action==="confirm") return {data:{status:"saved"}};
+    return {data:{entries:[]}};
+  });
+  const tree=render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}>
+    <RestaurantAiReport businessId="fake-pilot" embedded />
+  </QueryClientProvider>);
+  return { ...tree,calls };
+};
+
+it("aguarda a foto, mostra a prévia na mesma conversa e só confirma após clique", async () => {
+  await i18n.changeLanguage("pt");
+  const {container,calls}=make();
+  await screen.findByRole("button",{name:"Anexar foto do recibo"});
+  const field=screen.getByPlaceholderText("Pergunta, escreve uma compra ou anexa uma foto");
+  fireEvent.change(field,{target:{value:"Vou-te mandar uma foto para dar entrada no stock."}});
+  fireEvent.submit(field.closest("form")!);
+  expect(await screen.findByText("Anexa a foto aqui. Vou mostrar-te a prévia antes de registar.")).toBeVisible();
+  expect(calls).not.toContain("preview");
+  fireEvent.change(container.querySelector('input[type=file]')!,{target:{files:[new File(["ficção"],"exemplo.png",{type:"image/png"})]}});
+  fireEvent.submit(field.closest("form")!);
+  await screen.findByText("Sako",{exact:true});
+  expect(invoke).toHaveBeenCalledWith("itudoo-ai-ledger",{
+    body:expect.objectContaining({action:"preview",businessId:"fake-pilot",note:"Vou-te mandar uma foto para dar entrada no stock.",
+      photo:expect.stringContaining("data:image/png;base64,"),locale:"pt"}),
+  });
+  expect(calls).not.toContain("confirm");
+  fireEvent.click(screen.getByRole("button",{name:"Confirmar e guardar"}));
+  await screen.findByText("Registo confirmado. Podes consultá-lo no painel.");
+  expect(invoke).toHaveBeenCalledWith("itudoo-ai-ledger",{body:{action:"confirm",businessId:"fake-pilot",token:"test-token"}});
+});
+it("não mostra anexos quando o piloto está desligado",async()=>{
+  make(false);
+  await waitFor(()=>expect(invoke).toHaveBeenCalledWith("itudoo-ai-ledger",{body:{action:"status",businessId:"fake-pilot"}}));
+  expect(screen.queryByRole("button",{name:"Anexar foto do recibo"})).not.toBeInTheDocument();
+});
+
+it("grava, mostra a transcrição francesa editável e não grava uma compra sozinha", async () => {
+  await i18n.changeLanguage("pt");
+  const stop=vi.fn();
+  const oldMedia=Object.getOwnPropertyDescriptor(navigator,"mediaDevices");
+  const oldCreate=URL.createObjectURL, oldRevoke=URL.revokeObjectURL;
+  const getUserMedia=vi.fn().mockResolvedValue({getTracks:()=>[{stop}]});
+  Object.defineProperty(navigator,"mediaDevices",{configurable:true,value:{getUserMedia}});
+  URL.createObjectURL=vi.fn().mockReturnValue("blob:preview"); URL.revokeObjectURL=vi.fn();
+  class Recorder {
+    static isTypeSupported(){return true}
+    state="inactive";
+    mimeType="audio/webm";
+    ondataavailable?: (e:{data:Blob})=>void;
+    onstop?: ()=>void;
+    start(){this.state="recording"}
+    stop(){this.state="inactive";this.ondataavailable?.({data:new Blob(["voice"],{type:"audio/webm"})});this.onstop?.()}
+  }
+  vi.stubGlobal("MediaRecorder",Recorder);
+  try {
+    const {calls}=make();
+    const record=await screen.findByRole("button",{name:"Gravar voz"});
+    await act(async()=>{fireEvent.click(record)});
+    fireEvent.click(await screen.findByRole("button",{name:"Parar gravação"}));
+    expect(stop).toHaveBeenCalled();
+    expect(calls).not.toContain("transcribe");
+    fireEvent.click(await screen.findByRole("button",{name:"Transcrever"}));
+    const input=await screen.findByLabelText("Transcription") as HTMLInputElement;
+    expect(input.value).toBe("J’ai acheté du riz.");
+    expect(invoke).toHaveBeenCalledWith("itudoo-ai-ledger",{body:{action:"transcribe",businessId:"fake-pilot",audio:expect.stringContaining("data:audio/webm;base64,"),locale:"auto"}});
+    expect(calls).not.toContain("preview");
+    expect(calls).not.toContain("confirm");
+    expect(await screen.findByPlaceholderText("Pose une question, saisis un achat ou joins une photo")).toBeVisible();
+  }finally{
+    cleanup(); vi.unstubAllGlobals(); URL.createObjectURL=oldCreate;URL.revokeObjectURL=oldRevoke;
+    if(oldMedia)Object.defineProperty(navigator,"mediaDevices",oldMedia);else Reflect.deleteProperty(navigator,"mediaDevices");
+  }
+});
+
+it.each([
+ ["Cria um PDF com todas as minhas vendas","Descarregar PDF"],
+ ["Génère un PDF de toutes mes ventes","Télécharger le PDF"],
+ ["Create a PDF of all my sales","Download PDF"],
+])("gera o PDF no idioma da mensagem sem seletor (%s)",async(question,button)=>{
+ await i18n.changeLanguage("pt");
+ make();
+ const field=await screen.findByPlaceholderText("Pergunta, escreve uma compra ou anexa uma foto");
+ fireEvent.change(field,{target:{value:question}});
+ fireEvent.submit(field.closest("form")!);
+ expect(await screen.findByRole("button",{name:button},{timeout:2500})).toBeVisible();
+ expect(invoke).toHaveBeenCalledWith("itudoo-ai-ledger",{body:{action:"sales_export",businessId:"fake-pilot",from:null,to:null}});
+ expect(screen.queryByRole("button",{name:"Français"})).not.toBeInTheDocument();
+});

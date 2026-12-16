@@ -39,3 +39,25 @@ export function resolveQuestion(text: string, today: string, selected: QuestionI
   const topic = topics.find(([, match]) => match.test(question))?.[0] ?? (period ? previous?.topic : undefined);
   return topic ? { ...(period ?? selected), topic } : null;
 }
+
+/** Named queries must state the supplier explicitly; never guess who “este fornecedor” means. */
+export function namedSupplier(question: string) {
+  const raw = question.trim().replace(/\s+(?:ontem|hoje|esta semana|semana passada|este m[eê]s|m[eê]s passado|today|yesterday|this week|last week|this month|last month|hier|aujourd[’']hui|cette semaine|ce mois)\s*\??$/iu,"").replace(/[?!.]+$/,"");
+  const match = raw.match(/\b(?:fornecedor|fournisseur|supplier)\s*[:“"«]?\s+(.+)$/iu) ??
+    raw.match(/\b(?:pag[aá]mos|deve(?:mos)?)\s+(?:a|ao|à)\s+(.+)$/iu);
+  const name = match?.[1]?.trim().replace(/^["“«:]+|["”»]+$/gu,"").trim();
+  return name && name.length <= 120 ? name : undefined;
+}
+
+export function receiptMessage(text: string, attached: boolean, hasPending = false): "receipt" | "wait_for_photo" | "report" {
+  if (attached) return "receipt";
+  const value = text.normalize("NFD").replace(/\p{M}/gu, "").replace(/[’‘]/g,"'").toLowerCase();
+  if (/\b(?:i will|i'll|can i|i want to|je vais|je veux|puis-je)\b.{0,32}\b(?:send|attach|upload|envoyer|joindre)\b.{0,40}\b(?:photo|receipt|invoice|recu|facture)\b/.test(value)) return "wait_for_photo";
+  if (/\b(?:i bought|i've bought|i paid|i've paid|j'ai achete|j'ai paye|add to stock|record (?:this|an?|the) (?:purchase|expense)|ajout\w*.{0,22}stock|enregistr\w*.{0,22}(?:achat|depense))\b/.test(value)) return "receipt";
+  if (/\b(vou|quero|posso|pretendo)(?:\s+|-(?:te|lhe)\s+)(?:te\s+|lhe\s+)?(?:mandar|enviar|anexar)\b/.test(value) &&
+      /\b(foto|recibo|comprovativo|fatura|tal[aã]o)\b/.test(value)) return "wait_for_photo";
+  if (/\b(comprei|paguei|regista|registe|lanca|lance|anota|entrada no stock|adiciona(?:r)?\b.{0,35}\b(?:stock|despesa|compra))\b/.test(value) &&
+      !/^(?:ja\s+)?(?:quanto|quando|qual|quais|onde|ja pagamos)\b/.test(value.trim())) return "receipt";
+  if (hasPending && !/^(?:quanto|quando|qual|quais|onde|ja pagamos|o que|mostra|consulta|how much|what|when|which|where|combien|quel|quand|ou se)\b/.test(value.trim())) return "receipt";
+  return "report";
+}

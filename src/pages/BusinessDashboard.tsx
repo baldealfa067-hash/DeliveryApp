@@ -325,7 +325,7 @@ const BusinessDashboard = () => {
         )}
       />
 
-      {owner && profile && <RestaurantAiAssistant key={profile.id} businessId={profile.id} />}
+      {owner && profile && <RestaurantAiAssistant key={profile.id} businessId={profile.id} businessName={profile.name} onNavigate={setSelectedTab} />}
 
       <RestaurantPrintContext.Provider value={{ name: profile?.name, phone: profile?.phone, id: profile?.id }}>
       <main className="w-full px-3 pt-3 sm:px-5 2xl:px-8 pb-[calc(5rem+env(safe-area-inset-bottom))]">

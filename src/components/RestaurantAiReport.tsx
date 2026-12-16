@@ -1,4 +1,5 @@
-import { ArrowUp, RotateCcw, SlidersHorizontal, Sparkles } from "lucide-react";
+import { ArrowUp, FileDown, Mic, Square, Paperclip, PhoneCall, RotateCcw, SlidersHorizontal, Sparkles } from "lucide-react";
+import { RestaurantAiLedger, fileData, useRestaurantAiPilotStatus, type ReceiptRequest } from "@/components/RestaurantAiLedger";
 import { RestaurantAiWhatsApp } from "@/components/RestaurantAiWhatsApp";
 import { useEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
@@ -8,9 +9,14 @@ import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
 import { formatCFA } from "@/lib/format";
+import { useAssistantLiveVoice } from "@/hooks/useAssistantLiveVoice";
+import { useAssistantVoice } from "@/hooks/useAssistantVoice";
+import { aiText, toAiLanguage, type AiLanguage, type aiCopy } from "@/lib/itudoo-ai-pilot-locale";
 import { useRestaurantBusinessDay } from "@/hooks/useRestaurantBusinessDay";
 
-import { resolveQuestion, type QuestionIntent, type Topic } from "../../supabase/functions/_shared/itudoo-ai-conversation";
+import { namedSupplier, receiptMessage, resolveQuestion, type QuestionIntent, type Topic } from "../../supabase/functions/_shared/itudoo-ai-conversation";
+
+import { inferAiLanguage, pdfTerms, salesPdf, salesPdfWindow, type PdfWindow, type SalesExport } from "@/lib/itudoo-ai-sales-pdf";
 
 const modules = {
   sales: { recorded_sales: "money", order_count: "count" },
@@ -22,27 +28,96 @@ const modules = {
   cash: { cash_receipts: "money", orange_money_receipts: "money", closed_days: "count", cash_difference: "money" },
   profit: { gross_profit: "money", estimated_operating_result: "money", sales_without_cost: "count" },
 } as const;
-type Answer = { id: string; from: string; to: string; topic: Topic; data: Json; question?: string; explanation?: string };
+type Answer = { id: string; from: string; to: string; topic: Topic; data: Json; question?: string; explanation?: string; supplierName?: string; replyLanguage?: AiLanguage };
 function record(value: Json | undefined) {
   return value && typeof value === "object" && !Array.isArray(value) ? value : {};
 }
 const dayMs = 86_400_000;
 
-export function RestaurantAiReport({ businessId, embedded = false }: { businessId: string; embedded?: boolean }) {
-  const { t, i18n } = useTranslation();
+export function RestaurantAiReport({ businessId, embedded = false, language: controlled, onLanguageChange }: { businessId: string; embedded?: boolean; language?: AiLanguage; onLanguageChange?: (language: AiLanguage) => void }) {
+  const { t: baseT, i18n } = useTranslation();
+  const { data: pilotStatus } = useRestaurantAiPilotStatus(businessId);
+  const pilot=pilotStatus?.enabled;
+  const [selectedLanguage,setSelectedLanguage]=useState<AiLanguage|null>(null);
+  const [pdfNotice,setPdfNotice]=useState<{text:string;locale:AiLanguage}|null>(null);
+  const [documents,setDocuments]=useState<{id:string;question:string;locale:AiLanguage;file:Blob;fictitious:boolean}[]>([]);
+  const documentGeneration=useRef(0);
+  const applyLanguage=(value:AiLanguage)=>{setSelectedLanguage(value);onLanguageChange?.(value);};
+  const language=controlled??selectedLanguage??toAiLanguage(i18n.resolvedLanguage??i18n.language);
+  const t=pilot?i18n.getFixedT(language):baseT;
+  const l=(k:keyof typeof aiCopy)=>aiText(language,k);
+  const voice=useAssistantVoice();
+  const live=useAssistantLiveVoice(businessId,language);
+  const liveWords={
+    pt:["Voz ao vivo","Terminar chamada","A ligar…","Chamada ativa · consulta de vendas e caixa","Não foi possível ligar. Verifica o microfone e tenta novamente.","Disponível depois de ligar a API."],
+    fr:["Voix en direct","Terminer l’appel","Connexion…","Appel en cours · ventes et caisse","Connexion impossible. Vérifiez le microphone et réessayez.","Disponible après connexion de l’API."],
+    en:["Live voice","End call","Connecting…","Call in progress · sales and cash","Couldn’t connect. Check your microphone and try again.","Available after the API is connected."],
+  }[language];
+  const [voiceUrl,setVoiceUrl]=useState<string|null>(null);
+  const [voiceError,setVoiceError]=useState(false);
+  const [transcriptReady,setTranscriptReady]=useState(false);
+  const [voiceText,setVoiceText]=useState("");
+  const [voiceSubmitted,setVoiceSubmitted]=useState(false);
+  const questionField=useRef<HTMLInputElement>(null);
+  const voiceEpoch=useRef(0);
+  useEffect(()=>{
+    if (!voice.clip) {setVoiceUrl(null);return}
+    const url=URL.createObjectURL(voice.clip);setVoiceUrl(url);
+    return ()=>URL.revokeObjectURL?.(url);
+  },[voice.clip]);
+  const transcription=useMutation({
+    mutationFn:async ({clip,epoch,send}:{clip:Blob;epoch:number;send?:boolean})=>{
+      const audio=await fileData(clip);
+      const {data,error}=await supabase.functions.invoke<{text:string}>("itudoo-ai-ledger",{body:{action:"transcribe",businessId,audio,locale:"auto"}});
+      if(error||!data?.text)throw new Error("transcription");
+      return {text:data.text,epoch,send};
+    },
+    onSuccess:({text,epoch,send})=>{
+      if(epoch!==voiceEpoch.current)return;
+      const message=[question.trim(),text].filter(Boolean).join(" ").slice(0,2500);
+      setVoiceText(text);setTranscriptReady(true);
+      if(send){setVoiceSubmitted(true); routeQuestion(message);}else{setQuestion(message);applyLanguage(inferAiLanguage(text,language));}
+      questionField.current?.focus();
+    },
+    onError:()=>setVoiceError(true),
+  });
   const day = useRestaurantBusinessDay();
   const [from, setFrom] = useState(day);
   const [to, setTo] = useState(day);
   const [answers, setAnswers] = useState<Answer[]>([]);
   const [question, setQuestion] = useState("");
+  const [photo, setPhoto] = useState<File|null>(null);
+  const [receipt, setReceipt] = useState<ReceiptRequest|null>(null);
+  const [awaitingPhoto, setAwaitingPhoto] = useState("");
+  const [followup, setFollowup] = useState(false);
+  const attachment = useRef<HTMLInputElement>(null);
+  const receiptId = useRef(0);
   const [clarify, setClarify] = useState(false);
   const [reportTopic, setReportTopic] = useState<Topic>("all");
   const conversation = useRef<HTMLDivElement>(null);
-  const formatCount = new Intl.NumberFormat(i18n.language === "kri" ? "pt" : i18n.language);
+  const formatCount = new Intl.NumberFormat(pilot ? language : i18n.language === "kri" ? "pt" : i18n.language);
   const cfaOrUnavailable = (value: Json | undefined) => typeof value === "number" ? formatCFA(value) : t("itudooAi.unavailable");
   const valid = !!from && !!to && from <= to && to <= day && Date.parse(to) - Date.parse(from) <= 30 * dayMs;
+  const documentRequest=useMutation({
+    mutationFn:async ({window,locale,question,id,epoch}:{window:PdfWindow;locale:AiLanguage;question:string;id:string;epoch:number})=>{
+      const {data,error}=await supabase.functions.invoke<SalesExport>("itudoo-ai-ledger",{
+        body:{action:"sales_export",businessId,from:window.from,to:window.to}
+      });
+      if(error||!data)throw new Error("export");
+      return {file:await salesPdf(data,locale,!!pilotStatus?.demo),locale,question,id,epoch,fictitious:!!pilotStatus?.demo};
+    },
+    onSuccess:({epoch,...doc})=>{if(epoch===documentGeneration.current)setDocuments(old=>[...old,doc].slice(-8));},
+    onError:(_,args)=>{if(args.epoch===documentGeneration.current)setPdfNotice({text:pdfTerms(args.locale).failure,locale:args.locale});}
+  });
   const lookup = useMutation({
-    mutationFn: async ({ topic, from, to, question }: QuestionIntent & { question?: string }) => {
+    mutationFn: async ({ topic, from, to, question, supplierName, replyLanguage }: QuestionIntent & { question?: string; supplierName?: string; replyLanguage?: AiLanguage }) => {
+      if (supplierName && pilot) {
+        const response = await supabase.functions.invoke<Json>("itudoo-ai-ledger", {
+          body: { action:"supplier", businessId,name:supplierName,from,to },
+        });
+        if (response.error) throw response.error;
+        return {id:crypto.randomUUID(),topic,from,to,question,data:response.data,supplierName,replyLanguage};
+      }
       const args = { p_business_id: businessId, p_from: from, p_to: to };
       let result;
       switch (topic) {
@@ -62,29 +137,64 @@ export function RestaurantAiReport({ businessId, embedded = false }: { businessI
         case "all": result = await supabase.rpc("itudoo_ai_business_report", args); break;
       }
       if (result.error) throw result.error;
-      return { id: crypto.randomUUID(), topic, from, to, question, data: result.data };
+      return { id: crypto.randomUUID(), topic, from, to, question, data: result.data, replyLanguage };
     },
     onSuccess: (answer) => {
       setAnswers((previous) => [answer, ...previous].slice(0, 25));
-      if (answer.question) explain.mutate(answer);
+      if (answer.question && !answer.supplierName) explain.mutate(answer);
     },
   });
 
-  const submitQuestion = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!valid || lookup.isPending || !question.trim()) return;
-    const intent = resolveQuestion(question, day, { topic: "all", from, to }, answers[0]);
+  const routeQuestion=(message:string)=>{
+    const detected=pilot?inferAiLanguage(message,language):language;
+    if(pilot&&message.trim())applyLanguage(detected);
+    setPdfNotice(null);
+    if(pilot){
+      const pdf=!photo&&salesPdfWindow(message,day);
+      if(pdf==="clarify"){setClarify(false);setPdfNotice({text:pdfTerms(detected).dateError,locale:detected});return}
+      if(pdf){
+        setClarify(false);setQuestion("");
+        documentRequest.mutate({window:pdf,question:message,locale:detected,id:crypto.randomUUID(),epoch:documentGeneration.current});
+        return;
+      }
+      const route = receiptMessage(message, !!photo, followup && !!receipt);
+      if (route === "wait_for_photo") {
+        setAwaitingPhoto(message.trim()); setQuestion(""); setFollowup(false); setClarify(false);
+        return;
+      }
+      if (route === "receipt") {
+        const detail = [awaitingPhoto,followup ? receipt?.note : "",message.trim()].filter(Boolean).join("\n").slice(0,2500);
+        if(transcriptReady)setVoiceSubmitted(true);
+        setReceipt({id:++receiptId.current,note:detail,photo:photo ?? (followup ? receipt?.photo ?? null : null),locale:detected});
+        setPhoto(null); if (attachment.current) attachment.current.value="";
+        setAwaitingPhoto(""); setFollowup(false); setClarify(false); setQuestion("");
+        return;
+      }
+    }
+    if (!valid || lookup.isPending || !message.trim()) return;
+    const supplierName=pilot?namedSupplier(message):undefined;
+    const intent=resolveQuestion(supplierName?"fornecedor "+message:message,day,{topic:"all",from,to},answers[0]);
+    if(pilot&&!supplierName&&/\b(?:(?:este|esse) fornecedor|ce fournisseur|this supplier)\b/i.test(message)){setClarify(true);return}
     setClarify(!intent);
-    if (!intent) return;
-    lookup.mutate({ ...intent, question: question.trim() });
+    if(!intent)return;
+    if(transcriptReady)setVoiceSubmitted(true);
+    lookup.mutate({...intent,question:message.trim(),supplierName,replyLanguage:detected});
     setQuestion("");
+  };
+  const submitQuestion=(event:React.FormEvent<HTMLFormElement>)=>{
+    event.preventDefault();
+    if(transcription.isPending||documentRequest.isPending)return;
+    if(pilot&&voice.clip&&!transcriptReady&&!voiceSubmitted){
+      setVoiceError(false);transcription.mutate({clip:voice.clip,epoch:voiceEpoch.current,send:true});return;
+    }
+    routeQuestion(question);
   };
 
   const explain = useMutation({
     mutationFn: async (answer: Answer) => {
       const { topic, from, to } = answer;
       const { data, error } = await supabase.functions.invoke<{ text?: string }>("itudoo-ai-explain", {
-        body: { businessId, topic, from, to, locale: i18n.resolvedLanguage ?? i18n.language },
+        body: { businessId, topic, from, to, locale: pilot ? (answer.replyLanguage??language) : i18n.resolvedLanguage ?? i18n.language },
       });
       if (error) throw error;
       return { id: answer.id, text: data?.text };
@@ -116,8 +226,10 @@ export function RestaurantAiReport({ businessId, embedded = false }: { businessI
 
   const display = (answer: Answer, topic: keyof typeof modules) => {
     const data = record(answer.topic === "all" ? record(answer.data)[topic] : answer.data);
+    if (answer.supplierName && data.matched !== true) return <p className="text-sm" role="status">{l("missingSupplier")} «{answer.supplierName}».</p>;
+    const outOfStock = topic === "stock" && Array.isArray(data.out_of_stock_items) ? data.out_of_stock_items : [];
     return <section key={topic} className="rounded-lg border bg-card p-3">
-      <h3 className="font-semibold">{t(`itudooAi.${topic}`)}</h3>
+      <h3 className="font-semibold">{typeof data.supplier_name === "string" ? data.supplier_name : t(`itudooAi.${topic}`)}</h3>
       <dl className="mt-2 space-y-1 text-sm">
         {Object.entries(modules[topic]).map(([metric, kind]) => {
           const value = data[metric];
@@ -128,6 +240,10 @@ export function RestaurantAiReport({ businessId, embedded = false }: { businessI
           </div>;
         })}
       </dl>
+      {!!outOfStock.length && <div className="mt-2 text-sm"><p className="font-medium">{l("stockList")}</p>
+        <ul className="list-inside list-disc">{outOfStock.map(record).filter(item=>typeof item.name === "string").map((item,i)=><li key={i}>{String(item.name)}</li>)}</ul>
+        {data.out_of_stock_list_truncated === true && <p>{l("stockLimit")}</p>}
+      </div>}
       {topic === "cash" && <p className="mt-2 text-xs text-muted-foreground">{t("itudooAi.cashNote")}</p>}
       {topic === "stock" && <p className="mt-2 text-xs text-muted-foreground">{t("itudooAi.stockNote")}</p>}
     </section>;
@@ -136,7 +252,7 @@ export function RestaurantAiReport({ businessId, embedded = false }: { businessI
   useEffect(() => {
     const thread = conversation.current;
     if (thread) thread.scrollTop = thread.scrollHeight;
-  }, [answers, lookup.isPending, lookup.isError, clarify]);
+  }, [answers, documents, documentRequest.isPending, pdfNotice, lookup.isPending, lookup.isError, clarify, receipt, awaitingPhoto, followup]);
 
   const suggestions = [
     { topic: "sales", key: "suggestSales" },
@@ -144,23 +260,26 @@ export function RestaurantAiReport({ businessId, embedded = false }: { businessI
     { topic: "customer_debt", key: "suggestDebts" },
   ] as const;
 
-  return <section className="mx-auto max-w-5xl space-y-3">
+  return <section lang={pilot?language:undefined} className={pilot ? "mx-auto max-w-[1280px] space-y-3 text-stone-950" : "mx-auto max-w-5xl space-y-3"}>
     <header className="flex flex-wrap items-center justify-between gap-3 px-1 pb-2">
       {!embedded && <h2 className="flex items-center gap-2 text-2xl font-semibold">
         <Sparkles className="h-5 w-5 text-primary" aria-hidden="true" />iTudoo AI
       </h2>}
       <div className="flex flex-wrap items-center gap-2">
-        <RestaurantAiWhatsApp businessId={businessId} />
-        {!!answers.length && <Button type="button" variant="ghost" className="gap-2" disabled={lookup.isPending}
-          onClick={() => { setAnswers([]); setQuestion(""); setClarify(false); lookup.reset(); }}>
+        {pilot && <span className="rounded-full border border-orange-200 bg-orange-50 px-3 py-1 text-sm text-orange-950">{pdfTerms(language).auto}</span>}
+        {!pilot && <RestaurantAiWhatsApp businessId={businessId} />}
+        {(!!answers.length || !!documents.length || !!receipt || !!awaitingPhoto) && <Button type="button" variant="ghost" className="gap-2" disabled={lookup.isPending}
+          onClick={() => { voiceEpoch.current++; documentGeneration.current++;setDocuments([]);setPdfNotice(null);voice.reset(); setTranscriptReady(false); setVoiceSubmitted(false); setVoiceError(false); setAnswers([]); setQuestion(""); setReceipt(null); setPhoto(null); setAwaitingPhoto(""); setFollowup(false); if(attachment.current) attachment.current.value=""; setClarify(false); lookup.reset(); }}>
           <RotateCcw className="h-4 w-4" aria-hidden="true" />{t("itudooAi.newConversation")}
         </Button>}
       </div>
     </header>
-    <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
+    <div className={pilot ? "grid gap-3 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,.85fr)]" : "overflow-hidden rounded-2xl border bg-card shadow-sm"}>
+      <div className={pilot?"min-w-0 rounded-2xl border border-orange-100 bg-white lg:col-start-1 lg:row-start-1":"min-w-0"}>
+      {pilot && <h2 className="border-b border-orange-100 px-4 py-3 text-xl font-semibold">{l("conversation")}</h2>}
       <div ref={conversation} className="max-h-[55dvh] min-h-72 space-y-5 overflow-y-auto px-4 py-6 sm:min-h-96 sm:px-8"
         aria-live="polite">
-        {!answers.length && <div className="mx-auto flex min-h-56 max-w-lg flex-col items-center justify-center gap-4 text-center sm:min-h-72">
+        {!answers.length && !documents.length && !documentRequest.isPending && !receipt && !awaitingPhoto && <div className="mx-auto flex min-h-56 max-w-lg flex-col items-center justify-center gap-4 text-center sm:min-h-72">
           <div className="rounded-2xl bg-primary/10 p-3 text-primary"><Sparkles className="h-6 w-6" aria-hidden="true" /></div>
           <h3 className="text-xl font-semibold sm:text-2xl">{t("itudooAi.greeting")}</h3>
           <div className="flex flex-wrap justify-center gap-2">
@@ -169,6 +288,7 @@ export function RestaurantAiReport({ businessId, embedded = false }: { businessI
                 setClarify(false);
                 lookup.mutate({ topic, from: day, to: day, question: t(`itudooAi.${key}`) });
               }}>{t(`itudooAi.${key}`)}</Button>)}
+            {pilot && <Button type="button" variant="outline" size="sm" onClick={()=>routeQuestion(pdfTerms(language).example)}><FileDown className="mr-2 size-4" aria-hidden="true"/>{pdfTerms(language).example}</Button>}
           </div>
         </div>}
       {[...answers].reverse().map((answer) => <article key={answer.id} className="space-y-2">
@@ -188,16 +308,81 @@ export function RestaurantAiReport({ businessId, embedded = false }: { businessI
             : display(answer, answer.topic)}
         </div>
       </article>)}
-        {clarify && <p role="status" className="text-sm">{t("itudooAi.clarify")}</p>}
+        {documents.map(doc=><article key={doc.id} lang={doc.locale} className="space-y-2">
+          <p className="ml-auto w-fit max-w-[85%] break-words rounded-2xl bg-orange-50 px-4 py-2 text-sm">{doc.question}</p>
+          <div className="rounded-xl border border-orange-200 bg-orange-50/40 p-4">
+            <p className="font-medium">{pdfTerms(doc.locale).ready}</p>
+            {doc.fictitious && <p className="mt-1 text-xs text-stone-600">{pdfTerms(doc.locale).demo}</p>}
+            <Button variant="outline" className="mt-3" type="button" onClick={()=>{
+              const url=URL.createObjectURL(doc.file);const link=document.createElement("a");
+              link.href=url;link.download=(doc.fictitious?"iTudoo-demo-":"iTudoo-")+({pt:"vendas",fr:"ventes",en:"sales"}[doc.locale])+".pdf";
+              document.body.append(link);link.click();link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),10000);
+            }}><FileDown className="mr-2 size-4" aria-hidden="true"/>{pdfTerms(doc.locale).download}</Button>
+          </div>
+        </article>)}
+        {documentRequest.isPending&&<p role="status" className="text-sm">{t("common.loading")}</p>}
+        {pdfNotice&&<p role="status" className="text-sm" lang={pdfNotice.locale}>{pdfNotice.text}</p>}
+        {pilot && voiceSubmitted && voiceUrl && <div className="ml-auto max-w-[92%] space-y-2 rounded-xl bg-orange-50 p-3 text-sm">
+          <audio controls preload="metadata" className="w-full" src={voiceUrl} aria-label={l("record")} />
+          <p className="break-words"><strong>{l("transcription")}: </strong>{voiceText}</p>
+        </div>}
+        {pilot && receipt && (receipt.note!==voiceText || !voiceSubmitted || !!receipt.photo) && <article className="ml-auto max-w-[90%] space-y-1 rounded-xl bg-orange-100 px-3 py-2 text-sm break-words">
+          {receipt.note && <p>{receipt.note}</p>}
+          {receipt.photo && <p>{l("photo")}: {receipt.photo.name}</p>}
+        </article>}
+        {awaitingPhoto && <article className="space-y-2 text-sm">
+          <p className="ml-auto w-fit max-w-[85%] rounded-xl bg-primary/10 px-3 py-2">{awaitingPhoto}</p>
+          <p>{l("waitPhoto")}</p>
+        </article>}
+        {clarify && <p role="status" className="text-sm">{pilot ? l("clarify") : t("itudooAi.clarify")}</p>}
         {lookup.isPending && <p role="status" className="text-sm text-muted-foreground">{t("common.loading")}</p>}
         {lookup.isError && <p role="alert" className="text-sm text-destructive">{t("cashier.loadFailed")}</p>}
       </div>
+      </div>
+      <div className={pilot?"order-last min-w-0 rounded-xl border border-orange-100 bg-white lg:col-start-1 lg:row-start-2":"min-w-0"}>
+      {photo && <p className="px-3 pt-2 text-xs">{l("photo")}: {photo.name}. {l("photoDisclosure")} <Button type="button" size="sm" variant="ghost" onClick={()=>{setPhoto(null);if(attachment.current) attachment.current.value="";}}>{l("remove")}</Button></p>}
+      {(pilotStatus?.realtime||pilotStatus?.demo) && <div className="flex flex-wrap items-center gap-2 px-4 pt-2">
+        <Button type="button" variant="outline" size="sm" disabled={!!pilotStatus?.demo||voice.status!=="idle"}
+          onClick={()=>{if(live.status==="live"||live.status==="connecting")live.stop();else void live.start()}}>
+          <PhoneCall className="mr-2 size-4" aria-hidden="true"/>{live.status==="live"||live.status==="connecting"?liveWords[1]:liveWords[0]}
+        </Button>
+        <span role="status" className="text-sm text-stone-700">{pilotStatus?.demo?liveWords[5]:live.status==="connecting"?liveWords[2]:live.status==="live"?liveWords[3]:live.status==="error"?liveWords[4]:""}</span>
+      </div>}
+      {pilotStatus?.realtime && !pilotStatus.demo && <p className="px-4 pt-1 text-xs text-stone-600">{l("liveDisclosure")}</p>}
+      {pilot && voice.status==="recording" && <p className="px-4 py-2 text-sm font-medium" role="status"><span aria-hidden="true">● </span>{l("recording")}</p>}
+      {pilot && !voiceSubmitted && voiceUrl && <div className="space-y-2 bg-orange-50 px-4 py-3 text-sm">
+        <audio controls preload="metadata" className="w-full" src={voiceUrl} aria-label={l("record")} />
+        <div className="flex flex-wrap items-center gap-2">
+          {!transcriptReady && <Button type="button" size="sm" variant="outline" disabled={transcription.isPending||!voice.clip}
+            onClick={()=>{if(voice.clip){setVoiceError(false);transcription.mutate({clip:voice.clip,epoch:voiceEpoch.current})}}}>
+            {transcription.isPending?l("transcribing"):l("transcribe")}</Button>}
+          <Button type="button" size="sm" variant="ghost" onClick={()=>{voiceEpoch.current++;voice.reset();setVoiceError(false);setTranscriptReady(false);setVoiceSubmitted(false)}}>{l("remove")}</Button>
+        </div>
+        {transcriptReady && <div className="rounded-lg bg-white p-2"><strong>{l("transcription")}</strong><p className="break-words">{voiceText}</p></div>}
+        <p>{transcriptReady?l("editTranscript"):l("audioDisclosure")}</p>
+      </div>}
+      {pilot && (voice.problem || voiceError) && <p role="status" className="px-4 py-2 text-sm">{l(voice.problem??"transcriptionError")}</p>}
       <form className="flex items-center gap-2 border-t bg-muted/25 p-3 sm:p-4" onSubmit={submitQuestion}>
-        <Input className="h-11 min-w-0 rounded-xl bg-background" aria-label={t("itudooAi.question")}
-          placeholder={t("itudooAi.question")} maxLength={300} value={question} onChange={(event) => setQuestion(event.target.value)} />
-        <Button type="submit" size="icon" className="h-11 w-11 shrink-0 rounded-xl" aria-label={t("itudooAi.ask")}
-          disabled={!valid || !question.trim() || lookup.isPending}><ArrowUp className="h-5 w-5" aria-hidden="true" /></Button>
+        {pilot && <>
+          <input type="file" ref={attachment} className="hidden" accept="image/jpeg,image/png,image/webp" onChange={e=>setPhoto(e.target.files?.[0]??null)} />
+          <Button type="button" size="icon" variant="outline" className="h-11 w-11 shrink-0" aria-label={l("attach")}
+            onClick={()=>attachment.current?.click()}><Paperclip className="h-5 w-5" aria-hidden="true" /></Button>
+        </>}
+        <Input ref={questionField} className="h-11 min-w-0 rounded-xl bg-background" aria-label={pilot&&transcriptReady&&!voiceSubmitted?l("transcription"):t("itudooAi.question")}
+          placeholder={pilot?l("composer"):t("itudooAi.question")} maxLength={pilot?2500:300} value={question} onChange={(event) => setQuestion(event.target.value)} />
+        {pilot && <Button type="button" variant="outline" className="h-11 shrink-0 gap-2 px-3" aria-label={l(voice.status==="recording"?"stop":"record")}
+          disabled={voice.status==="requesting"||transcription.isPending||live.status==="live"||live.status==="connecting"}
+          onClick={()=>{if(voice.status==="recording")voice.stop();else{voiceEpoch.current++;setTranscriptReady(false);setVoiceSubmitted(false);setVoiceError(false);void voice.start()}}}>
+          {voice.status==="recording"?<Square className="size-4"/>:<Mic className="size-4"/>}<span className="hidden xl:inline">{l(voice.status==="recording"?"stop":"record")}</span>
+        </Button>}
+        <Button type="submit" size="icon" className={pilot?"h-11 w-11 shrink-0 rounded-xl bg-[#ff7a00] text-stone-950 hover:bg-orange-400":"h-11 w-11 shrink-0 rounded-xl"} aria-label={t("itudooAi.ask")}
+          disabled={(!question.trim() && !photo && !(pilot&&voice.clip&&!voiceSubmitted&&!transcriptReady)) || lookup.isPending || documentRequest.isPending || voice.status!=="idle" || transcription.isPending}><ArrowUp className="h-5 w-5" aria-hidden="true" /></Button>
       </form>
+      </div>
+      {pilot && <div className="min-w-0 lg:col-start-2 lg:row-start-1 lg:row-span-2">
+        <RestaurantAiLedger businessId={businessId} request={receipt} language={language}
+          onFollowup={setFollowup} onCorrect={()=>{setFollowup(true);questionField.current?.focus()}} />
+      </div>}
     </div>
     <details className="rounded-xl border bg-card px-4 py-3">
       <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-medium">
