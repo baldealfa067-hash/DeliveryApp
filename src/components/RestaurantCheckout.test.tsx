@@ -46,10 +46,14 @@ it("charges a grouped account directly from confirmed status and shows cash chan
 it("regista só o pedido aberto e permite selecionar artigos, sem cobrar a oferta", async () => {
   await i18n.changeLanguage("pt");
   rpc.mockReset();
-  rpc.mockResolvedValue({ error: null });
-  const order = { ...atTable(485,2,12500), updated_at: "2026-12-16T20:14:31Z", restaurant_group_id:"bill",
+  const updatedAt = "2026-12-16T20:14:31.123456+00:00";
+  // get_business_orders omits updated_at in production.
+  const order = { ...atTable(485,2,12500), restaurant_group_id:"bill",
     customer_name: "Ana", customer_phone: "955111999",
     items: [{name:"Água",price:500,qty:1},{name:"Água",price:0,qty:1,complimentary:true},{name:"Atiéké",price:12000,qty:1}] };
+  rpc.mockImplementation((method)=>method==="get_restaurant_order_credit_snapshot"
+    ? {abortSignal: async()=>({error:null,data:{updated_at:updatedAt,total:order.total,items:order.items}})}
+    : Promise.resolve({error:null}));
   const other = { ...atTable(489,2,500), restaurant_group_id:"bill" };
   render(<QueryClientProvider client={new QueryClient()}>
     <RestaurantCheckout order={order} orders={[order,other]} onOpenOrder={vi.fn()} />
@@ -57,7 +61,7 @@ it("regista só o pedido aberto e permite selecionar artigos, sem cobrar a ofert
   fireEvent.click(screen.getByRole("button",{name:"Registar crédito ou pagamento parcial"}));
   const dialog=screen.getByRole("dialog");
   expect(dialog).toHaveTextContent("#485");
-  fireEvent.change(screen.getByRole("combobox",{name:"O que vai a crédito?"}),{target:{value:"items"}});
+  fireEvent.change(await screen.findByRole("combobox",{name:"O que vai a crédito?"}),{target:{value:"items"}});
   expect(screen.getAllByRole("checkbox")).toHaveLength(2);
   expect(screen.getByText(/Água × 1 · Oferta/)).toBeVisible();
   const confirm=screen.getByRole("button",{name:"Confirmar"});
@@ -71,7 +75,21 @@ it("regista só o pedido aberto e permite selecionar artigos, sem cobrar a ofert
   fireEvent.change(screen.getByRole("combobox",{name:"Meio de pagamento"}),{target:{value:"cash"}});
   fireEvent.click(confirm);
   await waitFor(()=>expect(rpc).toHaveBeenCalledWith("settle_restaurant_order_with_credit",{
-    p_id:expect.any(String),p_business_id:"restaurant",p_order_id:"485",p_expected_updated_at:order.updated_at,
+    p_id:expect.any(String),p_business_id:"restaurant",p_order_id:"485",p_expected_updated_at:updatedAt,
     p_total:12500,p_received:500,p_method:"cash",p_name:"Ana",p_phone:"955111999",p_credit_lines:[{item_index:2,quantity:1}],
   }));
+});
+
+it("não confirma a dívida sem uma versão atual do pedido", async ()=>{
+  await i18n.changeLanguage("pt");
+  rpc.mockReset();
+  rpc.mockReturnValue({abortSignal:async()=>({error:{code:"PT409"},data:null})});
+  const order={...atTable(485,2,12000),customer_name:"Ana",customer_phone:"955111999"};
+  render(<QueryClientProvider client={new QueryClient()}>
+    <RestaurantCheckout order={order} orders={[order]} onOpenOrder={vi.fn()} />
+  </QueryClientProvider>);
+  fireEvent.click(screen.getByRole("button",{name:"Registar crédito ou pagamento parcial"}));
+  await screen.findByRole("alert");
+  expect(screen.getByRole("button",{name:"Confirmar"})).toBeDisabled();
+  expect(rpc.mock.calls.map(([method])=>method)).toEqual(["get_restaurant_order_credit_snapshot"]);
 });

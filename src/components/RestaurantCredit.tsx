@@ -18,7 +18,7 @@ import { useRestaurantPrint } from "@/components/RestaurantPrintContext";
 import type { Database, Json } from "@/integrations/supabase/types";
 
 export function RestaurantCreditAction({ businessId, userId, orderIds, total, initialName, initialPhone, settlement, disabled, onRecorded }: {
-  businessId: string; userId?: string; orderIds: string[]; total: number; initialName?: string | null; initialPhone?: string | null; settlement?: Pick<Order,"id"|"items"|"updated_at"|"order_number">; disabled?: boolean; onRecorded?: () => void;
+  businessId: string; userId?: string; orderIds: string[]; total: number; initialName?: string | null; initialPhone?: string | null; settlement?: Pick<Order,"id"|"order_number">; disabled?: boolean; onRecorded?: () => void;
 }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
@@ -30,6 +30,24 @@ export function RestaurantCreditAction({ businessId, userId, orderIds, total, in
   const [receivedText, setReceivedText] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<"" | "cash" | "orange_money">("");
   const [selectedUnits, setSelectedUnits] = useState<Record<number,string>>({});
+  const [snapshotRequest, setSnapshotRequest] = useState<string>();
+  const snapshot = useQuery({
+    queryKey: ["restaurant-order-credit-snapshot", businessId, userId, settlement?.id, snapshotRequest],
+    enabled: open && !!settlement && !!snapshotRequest, gcTime: 0, retry: false,
+    refetchOnWindowFocus: false, refetchOnReconnect: false, staleTime: Infinity,
+    queryFn: async ({signal}) => {
+      if (!settlement) throw new Error(t("cashier.loadFailed"));
+      const {data,error}=await supabase.rpc("get_restaurant_order_credit_snapshot",{
+        p_business_id:businessId,p_order_id:settlement.id,
+      }).abortSignal(signal);
+      if(error)throw error;
+      const x=data as {updated_at?: string; total?: number; items?: Order["items"]} | null;
+      if (!x || typeof x.updated_at !== "string" || !x.updated_at || typeof x.total !== "number"
+          || !Number.isFinite(x.total) || x.total<=0 || !Array.isArray(x.items)) throw new Error(t("cashier.loadFailed"));
+      return { updated_at:x.updated_at,total:x.total,items:x.items };
+    },
+  });
+  const currentTotal=settlement ? snapshot.data?.total ?? 0 : total;
   const request = useRef<{ key: string; id: string }>();
   const [mode, setMode] = useState<"new" | "existing">("new");
   const [query, setQuery] = useState("");
@@ -61,13 +79,13 @@ export function RestaurantCreditAction({ businessId, userId, orderIds, total, in
   const customerPhone = mode === "existing" ? selected?.phone ?? "" : creditPhone(phone);
   const creditLines = Object.entries(selectedUnits).map(([key, quantity]) => ({ item_index: Number(key), quantity: Number(quantity) }));
   const validItems = creditLines.length > 0 && creditLines.every(({ item_index, quantity }) => {
-    const item = settlement?.items[item_index];
+    const item = snapshot.data?.items[item_index];
     return !!item && !item.complimentary && item.price > 0 && Number.isInteger(quantity) && quantity > 0 && quantity <= item.qty;
   });
-  const selectedValue = validItems ? creditLines.reduce((n, line) => n+line.quantity*(settlement?.items[line.item_index]?.price ?? 0),0) : 0;
-  const receivedNow = split === "items" ? total-selectedValue : split === "amount" ? Number(receivedText) : 0;
-  const debt = total-receivedNow;
-  const splitValid = !settlement || (Number.isInteger(receivedNow) && receivedNow >= 0 && debt > 0 &&
+  const selectedValue = validItems ? creditLines.reduce((n, line) => n+line.quantity*(snapshot.data?.items[line.item_index]?.price ?? 0),0) : 0;
+  const receivedNow = split === "items" ? currentTotal-selectedValue : split === "amount" ? Number(receivedText) : 0;
+  const debt = currentTotal-receivedNow;
+  const splitValid = !settlement || (!!snapshot.data && !snapshot.isError && Number.isInteger(receivedNow) && receivedNow >= 0 && debt > 0 &&
     (split === "full" || (split === "items" && validItems) || (split === "amount" && receivedText !== "" && receivedNow > 0)));
   const valid = splitValid && (receivedNow === 0 || paymentMethod !== "") && !!customerName && validCreditPhone(customerPhone)
     && (mode === "new" || (!customers.isFetching && !customers.isError));
@@ -78,9 +96,10 @@ export function RestaurantCreditAction({ businessId, userId, orderIds, total, in
         p_name: customerName, p_phone: customerPhone, ...(due ? { p_due: due } : {}),
       };
       if (settlement) {
+        if(!valid || !snapshot.data) throw new Error(t("cashier.loadFailed"));
         const payload = {
-          p_business_id: businessId, p_order_id: settlement.id, p_expected_updated_at: settlement.updated_at,
-          p_total: total, p_received: receivedNow, p_method: receivedNow > 0 ? paymentMethod : "",
+          p_business_id: businessId, p_order_id: settlement.id, p_expected_updated_at: snapshot.data.updated_at,
+          p_total: snapshot.data.total, p_received: receivedNow, p_method: receivedNow > 0 ? paymentMethod : "",
           p_name: customerName, p_phone: customerPhone, ...(due ? {p_due:due} : {}),
           ...(split === "items" ? {p_credit_lines:creditLines} : {}),
         };
@@ -122,6 +141,7 @@ export function RestaurantCreditAction({ businessId, userId, orderIds, total, in
       setName(initialName ?? ""); setPhone(initialPhone ?? ""); setDue("");
       setMode("new"); setQuery(""); setSelectedPhone("");
       setSplit("full"); setReceivedText(""); setSelectedUnits({}); setPaymentMethod("");
+      if(settlement)setSnapshotRequest(crypto.randomUUID());
     }
     setOpen(value);
   }}>
@@ -129,13 +149,17 @@ export function RestaurantCreditAction({ businessId, userId, orderIds, total, in
     <DialogContent className="max-h-[90dvh] overflow-y-auto">
       <DialogHeader>
         <DialogTitle>{t(settlement ? "restaurantOps.payOrCreditOrder" : "restaurantOps.recordCredit")}</DialogTitle>
-        <DialogDescription>{settlement && `#${settlement.order_number} · `}{formatCFA(total)}</DialogDescription>
+        <DialogDescription>{settlement && `#${settlement.order_number} · `}{settlement && !snapshot.data ? t("common.loading") : formatCFA(currentTotal)}</DialogDescription>
       </DialogHeader>
       <form className="space-y-3" onSubmit={(e) => {
         e.preventDefault();
         if (valid && !save.isPending) save.mutate();
       }}>
-        {settlement && <fieldset disabled={save.isPending} className="space-y-3 rounded-md border p-3">
+        {settlement && snapshot.isError && <div role="alert" className="space-y-2">
+          <p>{t("cashier.loadFailed")}</p>
+          <Button type="button" variant="outline" onClick={()=>void snapshot.refetch()}>{t("common.tryAgain")}</Button>
+        </div>}
+        {settlement && snapshot.data && <fieldset disabled={save.isPending} className="space-y-3 rounded-md border p-3">
           <legend className="px-1 font-medium">{t("restaurantOps.creditSettlementMode")}</legend>
           <select className="w-full rounded-md border bg-background p-2" aria-label={t("restaurantOps.creditSettlementMode")}
             value={split} onChange={event=>setSplit(event.target.value as typeof split)}>
@@ -145,7 +169,7 @@ export function RestaurantCreditAction({ businessId, userId, orderIds, total, in
           </select>
           {split === "items" && <div className="max-h-52 space-y-2 overflow-auto">
             <p className="text-sm text-muted-foreground">{t("restaurantOps.creditItemsHelp")}</p>
-            {settlement.items.map((item, index) => {
+            {snapshot.data.items.map((item, index) => {
               if (item.complimentary || item.price===0) return <p key={index}>{item.name} × {item.qty} · {t("orderPrint.complimentary")}</p>;
               const creditQty = Number(selectedUnits[index] ?? 0);
               const lineIsValid = Number.isInteger(creditQty) && creditQty >= 0 && creditQty <= item.qty;
