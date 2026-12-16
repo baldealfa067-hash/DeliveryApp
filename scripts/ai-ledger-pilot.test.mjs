@@ -80,8 +80,8 @@ const setup = (overrides = {}) => {
       assert.match(init.headers["OpenAI-Safety-Identifier"],/^[a-f0-9]{64}$/);
       const session=JSON.parse(init.body.get("session"));
       assert.equal(session.model,"gpt-realtime-2.1-mini");
-      assert.equal(session.audio.input.turn_detection.type,"semantic_vad");
-      assert.equal(session.audio.input.turn_detection.eagerness,"low");
+      assert.equal(session.audio.input.turn_detection.type,"server_vad");
+      assert.equal(session.audio.input.turn_detection.silence_duration_ms,5000);
       assert.equal(session.audio.input.turn_detection.create_response,true);
       assert.equal(session.audio.input.turn_detection.interrupt_response,false);
       assert.equal(session.max_output_tokens,1024);
