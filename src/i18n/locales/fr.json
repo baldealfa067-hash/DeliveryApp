@@ -298,6 +298,17 @@
     "unavailable": "Le navigateur n’a pas pu activer le son. Les alertes visuelles restent actives."
   },
   "restaurantOps": {
+    "creditItemsHelp": "Cochez les articles à crédit. Les autres ne seront payés qu’après confirmation de l’encaissement.",
+    "creditUnits": "{{count}} à crédit",
+    "receivedUnits": "{{count}} à confirmer comme payé",
+    "chooseInitialPaymentMethod": "Sélectionner le mode de paiement",
+    "payOrCreditOrder": "Enregistrer un crédit ou un paiement partiel",
+    "creditSettlementMode": "Montant à crédit",
+    "creditWholeOrder": "Commande entière à crédit",
+    "creditItems": "Choisir les articles à crédit",
+    "creditPartial": "Encaisser une partie maintenant",
+    "creditRemaining": "Reste à payer",
+    "creditPartialDisclosure": "Confirmez uniquement si le montant indiqué a déjà été reçu.",
     "supplierOrangeMoney": "Numéro Orange Money",
     "supplierStatement": "Relevé du fournisseur",
     "printSupplierStatement": "Imprimer le relevé",

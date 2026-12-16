@@ -176,6 +176,11 @@ export function RestaurantCheckout({ order, orders, onOpenOrder, focusPayment, o
       {!needsTable && <OrderPrintActions receiptOnly receiptOrderNumbers={members.map((member) => member.order_number)}
         order={{ ...order, items: members.flatMap((member) => member.items), total }} />}
       {!needsTable && canReceive && !showPayment && <Button type="button" size="sm" className="ml-2" onClick={() => setShowPayment(true)}>{t("restaurantCompact.charge")}</Button>}
+      {!needsTable && canReceive && order.total>0 && order.payment_method!=="online" && !order.payment_proof_url && (
+        <RestaurantCreditAction businessId={order.business_id} userId={userId} orderIds={[order.id]}
+          settlement={order} total={order.total} initialName={order.customer_phone ? order.customer_name : ""}
+          initialPhone={order.customer_phone} onRecorded={onCreditRecorded} disabled={payment.isPending || accountChange.isPending} />
+      )}
       {needsTable ? <p>{t("cashier.assignTable")}</p> : !canReceive || !showPayment ? null : (
         <div className="space-y-2 border-t pt-3">
           <fieldset className="flex gap-4">
@@ -197,9 +202,9 @@ export function RestaurantCheckout({ order, orders, onOpenOrder, focusPayment, o
           {method === "cash" && validAmount && <p>{t("cashier.change")} · <strong>{formatCFA(receivedAmount - total)}</strong></p>}
           <Button type="button" className="w-full" disabled={!validAmount || payment.isPending || accountChange.isPending}
             onClick={() => payment.mutate()}>{t("cashier.confirm")}</Button>
-          <RestaurantCreditAction businessId={order.business_id} userId={userId} orderIds={members.map((member) => member.id)}
+          {members.length>1 && <RestaurantCreditAction businessId={order.business_id} userId={userId} orderIds={members.map((member) => member.id)}
             total={total} initialName={order.customer_phone ? order.customer_name : ""}
-            initialPhone={order.customer_phone} onRecorded={onCreditRecorded} disabled={payment.isPending || accountChange.isPending} />
+            initialPhone={order.customer_phone} onRecorded={onCreditRecorded} disabled={payment.isPending || accountChange.isPending} />}
         </div>
       )}
     </section>

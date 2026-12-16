@@ -298,6 +298,17 @@
     "unavailable": "O navegador não conseguiu ativar o som. Os avisos visuais continuam ativos."
   },
   "restaurantOps": {
+    "creditItemsHelp": "Marca os artigos a crédito. Os restantes só ficam pagos quando confirmares o recebimento.",
+    "creditUnits": "{{count}} a crédito",
+    "receivedUnits": "{{count}} a confirmar como pago",
+    "chooseInitialPaymentMethod": "Selecionar forma de pagamento",
+    "payOrCreditOrder": "Registar crédito ou pagamento parcial",
+    "creditSettlementMode": "O que vai a crédito?",
+    "creditWholeOrder": "Pedido inteiro a crédito",
+    "creditItems": "Selecionar artigos a crédito",
+    "creditPartial": "Receber uma parte agora",
+    "creditRemaining": "Fica em dívida",
+    "creditPartialDisclosure": "Confirma apenas se já recebeste o valor indicado.",
     "supplierOrangeMoney": "Número Orange Money",
     "supplierStatement": "Extrato do fornecedor",
     "printSupplierStatement": "Imprimir extrato",

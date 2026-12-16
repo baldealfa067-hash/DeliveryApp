@@ -298,6 +298,17 @@
     "unavailable": "Your browser could not enable sound. Visual alerts remain active."
   },
   "restaurantOps": {
+    "creditItemsHelp": "Mark the items going on credit. The remaining items are only marked paid when you confirm receipt.",
+    "creditUnits": "{{count}} on credit",
+    "receivedUnits": "{{count}} to confirm as paid",
+    "chooseInitialPaymentMethod": "Select payment method",
+    "payOrCreditOrder": "Record credit or part-payment",
+    "creditSettlementMode": "What goes on credit?",
+    "creditWholeOrder": "Whole order on credit",
+    "creditItems": "Choose items on credit",
+    "creditPartial": "Take a part-payment now",
+    "creditRemaining": "Amount still owed",
+    "creditPartialDisclosure": "Confirm only if you have already received this amount.",
     "supplierOrangeMoney": "Orange Money number",
     "supplierStatement": "Supplier statement",
     "printSupplierStatement": "Print statement",

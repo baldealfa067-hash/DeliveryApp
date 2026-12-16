@@ -13,11 +13,12 @@ import { formatCFA } from "@/lib/format";
 import { searchKey } from "@/lib/searchKey";
 import { creditCustomersFromEntries, creditPhone, matchesCreditCustomer, validCreditPhone, type CreditCustomerEntry } from "@/lib/restaurantCreditCustomers";
 import { downloadReceiptPdf } from "@/lib/restaurantPrint";
+import type { Order } from "@/hooks/useOrders";
 import { useRestaurantPrint } from "@/components/RestaurantPrintContext";
 import type { Database, Json } from "@/integrations/supabase/types";
 
-export function RestaurantCreditAction({ businessId, userId, orderIds, total, initialName, initialPhone, disabled, onRecorded }: {
-  businessId: string; userId?: string; orderIds: string[]; total: number; initialName?: string | null; initialPhone?: string | null; disabled?: boolean; onRecorded?: () => void;
+export function RestaurantCreditAction({ businessId, userId, orderIds, total, initialName, initialPhone, settlement, disabled, onRecorded }: {
+  businessId: string; userId?: string; orderIds: string[]; total: number; initialName?: string | null; initialPhone?: string | null; settlement?: Pick<Order,"id"|"items"|"updated_at"|"order_number">; disabled?: boolean; onRecorded?: () => void;
 }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
@@ -25,6 +26,10 @@ export function RestaurantCreditAction({ businessId, userId, orderIds, total, in
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [due, setDue] = useState("");
+  const [split, setSplit] = useState<"full" | "items" | "amount">("full");
+  const [receivedText, setReceivedText] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState<"" | "cash" | "orange_money">("");
+  const [selectedUnits, setSelectedUnits] = useState<Record<number,string>>({});
   const request = useRef<{ key: string; id: string }>();
   const [mode, setMode] = useState<"new" | "existing">("new");
   const [query, setQuery] = useState("");
@@ -54,7 +59,17 @@ export function RestaurantCreditAction({ businessId, userId, orderIds, total, in
   const matches = customers.data?.filter((customer) => matchesCreditCustomer(customer, query)) ?? [];
   const customerName = mode === "existing" ? selected?.name ?? "" : name.trim();
   const customerPhone = mode === "existing" ? selected?.phone ?? "" : creditPhone(phone);
-  const valid = !!customerName && validCreditPhone(customerPhone)
+  const creditLines = Object.entries(selectedUnits).map(([key, quantity]) => ({ item_index: Number(key), quantity: Number(quantity) }));
+  const validItems = creditLines.length > 0 && creditLines.every(({ item_index, quantity }) => {
+    const item = settlement?.items[item_index];
+    return !!item && !item.complimentary && item.price > 0 && Number.isInteger(quantity) && quantity > 0 && quantity <= item.qty;
+  });
+  const selectedValue = validItems ? creditLines.reduce((n, line) => n+line.quantity*(settlement?.items[line.item_index]?.price ?? 0),0) : 0;
+  const receivedNow = split === "items" ? total-selectedValue : split === "amount" ? Number(receivedText) : 0;
+  const debt = total-receivedNow;
+  const splitValid = !settlement || (Number.isInteger(receivedNow) && receivedNow >= 0 && debt > 0 &&
+    (split === "full" || (split === "items" && validItems) || (split === "amount" && receivedText !== "" && receivedNow > 0)));
+  const valid = splitValid && (receivedNow === 0 || paymentMethod !== "") && !!customerName && validCreditPhone(customerPhone)
     && (mode === "new" || (!customers.isFetching && !customers.isError));
   const save = useMutation({
     mutationFn: async () => {
@@ -62,6 +77,19 @@ export function RestaurantCreditAction({ businessId, userId, orderIds, total, in
         p_business_id: businessId, p_order_ids: orderIds, p_total: total,
         p_name: customerName, p_phone: customerPhone, ...(due ? { p_due: due } : {}),
       };
+      if (settlement) {
+        const payload = {
+          p_business_id: businessId, p_order_id: settlement.id, p_expected_updated_at: settlement.updated_at,
+          p_total: total, p_received: receivedNow, p_method: receivedNow > 0 ? paymentMethod : "",
+          p_name: customerName, p_phone: customerPhone, ...(due ? {p_due:due} : {}),
+          ...(split === "items" ? {p_credit_lines:creditLines} : {}),
+        };
+        const key = JSON.stringify(payload);
+        if (request.current?.key !== key) request.current = { key, id: crypto.randomUUID() };
+        const { error } = await supabase.rpc("settle_restaurant_order_with_credit",{p_id:request.current.id,...payload});
+        if (error) throw error;
+        return;
+      }
       const key = JSON.stringify(args);
       if (request.current?.key !== key) request.current = { key, id: crypto.randomUUID() };
       const { error } = await supabase.rpc("record_restaurant_customer_credit", { p_id: request.current.id, ...args });
@@ -76,7 +104,7 @@ export function RestaurantCreditAction({ businessId, userId, orderIds, total, in
           (orders) => orders?.filter((order) => !moved.has(order.id)));
       }
       setOpen(false); request.current = undefined;
-      for (const key of ["restaurant-customer-credit", "restaurant-credit-customer-picker", "business-orders", "restaurant-cashier-queue", "restaurant-tables", "restaurant-pos-sales", "business-sales-stats", "business-daily-sales"]) {
+      for (const key of ["restaurant-customer-credit", "restaurant-credit-customer-picker", "business-orders", "restaurant-cashier-queue", "restaurant-cashier-sessions", "restaurant-cashier", "restaurant-tables", "restaurant-pos-sales", "business-sales-stats", "business-daily-sales"]) {
         void qc.invalidateQueries({ queryKey: [key, businessId] });
       }
       toast.success(t("restaurantOps.saved"));
@@ -93,19 +121,72 @@ export function RestaurantCreditAction({ businessId, userId, orderIds, total, in
     if (value) {
       setName(initialName ?? ""); setPhone(initialPhone ?? ""); setDue("");
       setMode("new"); setQuery(""); setSelectedPhone("");
+      setSplit("full"); setReceivedText(""); setSelectedUnits({}); setPaymentMethod("");
     }
     setOpen(value);
   }}>
-    <DialogTrigger asChild><Button type="button" variant="outline" disabled={disabled}>{t("restaurantOps.recordCredit")}</Button></DialogTrigger>
+    <DialogTrigger asChild><Button type="button" variant="outline" disabled={disabled}>{t(settlement ? "restaurantOps.payOrCreditOrder" : "restaurantOps.recordCredit")}</Button></DialogTrigger>
     <DialogContent className="max-h-[90dvh] overflow-y-auto">
       <DialogHeader>
-        <DialogTitle>{t("restaurantOps.recordCredit")}</DialogTitle>
-        <DialogDescription>{formatCFA(total)}</DialogDescription>
+        <DialogTitle>{t(settlement ? "restaurantOps.payOrCreditOrder" : "restaurantOps.recordCredit")}</DialogTitle>
+        <DialogDescription>{settlement && `#${settlement.order_number} · `}{formatCFA(total)}</DialogDescription>
       </DialogHeader>
       <form className="space-y-3" onSubmit={(e) => {
         e.preventDefault();
         if (valid && !save.isPending) save.mutate();
       }}>
+        {settlement && <fieldset disabled={save.isPending} className="space-y-3 rounded-md border p-3">
+          <legend className="px-1 font-medium">{t("restaurantOps.creditSettlementMode")}</legend>
+          <select className="w-full rounded-md border bg-background p-2" aria-label={t("restaurantOps.creditSettlementMode")}
+            value={split} onChange={event=>setSplit(event.target.value as typeof split)}>
+            <option value="full">{t("restaurantOps.creditWholeOrder")}</option>
+            <option value="items">{t("restaurantOps.creditItems")}</option>
+            <option value="amount">{t("restaurantOps.creditPartial")}</option>
+          </select>
+          {split === "items" && <div className="max-h-52 space-y-2 overflow-auto">
+            <p className="text-sm text-muted-foreground">{t("restaurantOps.creditItemsHelp")}</p>
+            {settlement.items.map((item, index) => {
+              if (item.complimentary || item.price===0) return <p key={index}>{item.name} × {item.qty} · {t("orderPrint.complimentary")}</p>;
+              const creditQty = Number(selectedUnits[index] ?? 0);
+              const lineIsValid = Number.isInteger(creditQty) && creditQty >= 0 && creditQty <= item.qty;
+              return <div key={index} className="flex flex-wrap items-center justify-between gap-2 rounded border p-2">
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" checked={selectedUnits[index] !== undefined} onChange={event => {
+                    const checked=event.target.checked;
+                    setSelectedUnits(previous=>{
+                      const next={...previous};
+                      if(checked) next[index]=String(item.qty); else delete next[index];
+                      return next;
+                    });
+                  }} />{item.name} × {item.qty} · {formatCFA(item.price*item.qty)}
+                </label>
+                {selectedUnits[index] !== undefined && item.qty > 1 && <Input type="number" min={1} max={item.qty} step={1}
+                  aria-label={t("restaurantGroup.quantityForItem",{name:item.name})} className="w-24" value={selectedUnits[index]}
+                  onChange={event=>{const value=event.target.value;setSelectedUnits(previous=>({...previous,[index]:value}));}} />}
+                {lineIsValid && <p className="w-full text-xs text-muted-foreground">
+                  {creditQty>0 && t("restaurantOps.creditUnits",{count:creditQty})}
+                  {creditQty>0 && creditQty<item.qty && " · "}
+                  {creditQty<item.qty && t("restaurantOps.receivedUnits",{count:item.qty-creditQty})}
+                </p>}
+              </div>;
+            })}
+          </div>}
+          {split === "amount" && <label className="block">{t("cashier.received")}
+            <Input inputMode="numeric" maxLength={9} value={receivedText} onChange={event=>setReceivedText(event.target.value.replace(/\D/g,""))} />
+          </label>}
+          {splitValid && receivedNow>0 && <label className="block">{t("cashier.method")}
+            <select className="block w-full rounded-md border bg-background p-2" value={paymentMethod} onChange={event=>setPaymentMethod(event.target.value as typeof paymentMethod)}>
+              <option value="">{t("restaurantOps.chooseInitialPaymentMethod")}</option>
+              <option value="cash">{t("cashier.cash")}</option>
+              <option value="orange_money">{t("cashier.orange_money")}</option>
+            </select>
+          </label>}
+          {splitValid && <dl aria-live="polite" className="grid grid-cols-2 gap-1 text-sm">
+            <dt>{t("cashier.received")}</dt><dd className="text-right">{formatCFA(receivedNow)}</dd>
+            <dt className="font-semibold">{t("restaurantOps.creditRemaining")}</dt><dd className="text-right font-semibold">{formatCFA(debt)}</dd>
+          </dl>}
+          {splitValid && receivedNow>0 && <p className="text-xs text-muted-foreground">{t("restaurantOps.creditPartialDisclosure")}</p>}
+        </fieldset>}
         {!!userId && <div className="grid grid-cols-2 gap-2">
           <Button type="button" disabled={save.isPending} aria-pressed={mode === "existing"}
             variant={mode === "existing" ? "default" : "outline"} onClick={() => setMode("existing")}>
@@ -126,7 +207,7 @@ export function RestaurantCreditAction({ businessId, userId, orderIds, total, in
             <dl className="space-y-1 border-t pt-2">
               <div className="flex justify-between gap-2"><dt>{t("restaurantOps.balance")}</dt><dd>{formatCFA(selected.balance)}</dd></div>
               <div className="flex justify-between gap-2 font-semibold">
-                <dt>{t("restaurantOps.balanceAfterCredit")}</dt><dd>{formatCFA(selected.balance + total)}</dd>
+                <dt>{t("restaurantOps.balanceAfterCredit")}</dt><dd>{formatCFA(selected.balance + debt)}</dd>
               </div>
             </dl>
           </div> : <>

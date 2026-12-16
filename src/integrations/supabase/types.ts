@@ -2988,6 +2988,12 @@ export type Database = {
         }
         Returns: undefined
       }
+      settle_restaurant_order_with_credit: {
+        Args: { p_id: string; p_business_id: string; p_order_id: string;
+          p_expected_updated_at: string; p_total: number; p_received: number; p_method: string;
+          p_name: string; p_phone: string; p_due?: string; p_credit_lines?: Json };
+        Returns: Json;
+      }
       record_restaurant_customer_credit: {
         Args: { p_id: string; p_business_id: string; p_order_ids: string[]; p_total: number; p_name: string; p_phone: string; p_due?: string }
         Returns: undefined
