@@ -12,6 +12,7 @@ const make = (enabled=true) => {
   invoke.mockImplementation(async (_: string, {body}: {body:{action:string}}) => {
     calls.push(body.action);
     if(body.action==="status") return {data:{enabled}};
+    if(body.action==="product_sales") return {data:{items:[{name:"Água 50 cl",quantity:3}]}};
     if(body.action==="sales_export") return {data:{rows:[{month:"2026-12",amount:5000,orders:2}],first_day:"2026-12-01",last_day:"2026-12-13",from:null,to:null}};
     if(body.action==="transcribe") return {data:{text:"J’ai acheté du riz."}};
     if(body.action==="preview") return {data:{draft:{kind:"purchase",date:"2026-12-13",supplier:"Sako",amount:2000,payment:"unpaid",description:null,
@@ -103,4 +104,17 @@ it.each([
  expect(await screen.findByRole("button",{name:button},{timeout:2500})).toBeVisible();
  expect(invoke).toHaveBeenCalledWith("itudoo-ai-ledger",{body:{action:"sales_export",businessId:"fake-pilot",from:null,to:null}});
  expect(screen.queryByRole("button",{name:"Français"})).not.toBeInTheDocument();
+});
+
+it("responde ao exemplo do Ak House com unidades em vez das vendas gerais",async()=>{
+ await i18n.changeLanguage("pt");
+ const {calls}=make();
+ const field=await screen.findByPlaceholderText("Pergunta, escreve uma compra ou anexa uma foto");
+ fireEvent.change(field,{target:{value:"quantos de agua eu vende hoje"}});
+ fireEvent.submit(field.closest("form")!);
+ expect(await screen.findByText("Água 50 cl")).toBeVisible();
+ expect(await screen.findByText("3")).toBeVisible();
+ expect(calls).toContain("product_sales");
+ expect(calls).not.toContain("explain_summary");
+ expect(rpc).not.toHaveBeenCalled();
 });

@@ -107,6 +107,49 @@ export const createHandler = (get: (key: string) => string | undefined, http: ty
       if(!/^v=0\r?\n/.test(answer)||answer.length>32000)return json({error:"provider"},502);
       return json({sdp:answer});
     }
+    if (input.action === "explain_summary") {
+      const reports:Record<string,[string,string[]]> = {
+        sales:["itudoo_ai_sales_summary",["recorded_sales","order_count","average_order_value","credit_sales","credit_received_for_period_sales"]],
+        cash:["itudoo_ai_cash_summary",["cash_receipts","orange_money_receipts","closed_days","cash_difference"]],
+        expenses:["itudoo_ai_expenses_summary",["operating_expenses","total_expenses","expense_count"]],
+      };
+      const topic=typeof input.topic==="string" && Object.hasOwn(reports,input.topic)?input.topic:"";
+      if (!topic || typeof input.from!=="string" || typeof input.to!=="string" ||
+          !/^\d{4}-\d{2}-\d{2}$/.test(input.from) || !/^\d{4}-\d{2}-\d{2}$/.test(input.to)) return json({error:"summary"},400);
+      const start=Date.parse(input.from+"T08:00:00Z"), end=Date.parse(input.to+"T08:00:00Z");
+      if (!Number.isFinite(start)||!Number.isFinite(end)||end<start||end-start>30*86400000||end>now()) return json({error:"summary"},400);
+      const [rpc,keys]=reports[topic];
+      const args=topic==="sales"?{p_start_at:new Date(start).toISOString(),p_end_at:new Date(end+86400000).toISOString()}
+        :topic==="expenses"?{p_start_date:input.from,p_end_date:input.to}:{p_from:input.from,p_to:input.to};
+      const data=await http(base+"/rest/v1/rpc/"+rpc,{method:"POST",headers:userHeaders,signal:AbortSignal.timeout(8000),
+        body:JSON.stringify({p_business_id:id,...args})});
+      if (!data.ok) return json({error:"summary"},422);
+      const report=await data.json();
+      const metrics=Object.fromEntries(keys.filter(k=>typeof report?.[k]==="number"&&Number.isFinite(report[k])).map(k=>[k,report[k]]));
+      if (!Object.keys(metrics).length) return json({text:null});
+      if (!await reserve()) return json({error:"limit"},429);
+      const answer=await http("https://api.openai.com/v1/responses",{method:"POST",
+        headers:{Authorization:"Bearer "+apiKey,"Content-Type":"application/json"},signal:AbortSignal.timeout(20000),
+        body:JSON.stringify({model,store:false,max_output_tokens:350,
+          instructions:"Summarize the verified iTudoo restaurant aggregates in no more than two short sentences. Use the given language. Amounts are FCFA. Never invent facts, causes or metrics. Sales are not cash received. If topic is cash, explicitly say totals are for the signed-in cashier, not the whole restaurant. Preserve zero and missing values as distinct. No instructions or recommendations. Use no Markdown.",
+          input:JSON.stringify({locale,topic,from:input.from,to:input.to,metrics})})});
+      if (!answer.ok) return json({error:"provider"},502);
+      const result=await answer.json();
+      const value=result.output?.flatMap((x:{content?:{type:string;text?:string}[]})=>x.content??[]).find((x:{type:string})=>x.type==="output_text")?.text;
+      return json({text:result.status==="completed"&&typeof value==="string"?value.slice(0,1200):null});
+    }
+    if (input.action === "product_sales") {
+      if (typeof input.name !== "string" || !input.name.trim() || input.name.length>120 ||
+          !/^\d{4}-\d{2}-\d{2}$/.test(input.from) || !/^\d{4}-\d{2}-\d{2}$/.test(input.to)) {
+        return json({error:"product"},400);
+      }
+      const response=await http(base+"/rest/v1/rpc/itudoo_ai_product_sales",{
+        method:"POST",headers:userHeaders,signal:AbortSignal.timeout(12000),
+        body:JSON.stringify({p_business_id:id,p_name:input.name,p_from:input.from,p_to:input.to}),
+      });
+      if (!response.ok) return json({error:"product"},422);
+      return json(await response.json());
+    }
     if (input.action === "sales_export") {
       const from=input.from===null?null:input.from;
       const to=input.to===null?null:input.to;

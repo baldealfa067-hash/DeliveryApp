@@ -47,6 +47,11 @@ const setup = (overrides = {}) => {
     if (String(url).includes("/restaurant_suppliers")) return Response.json([{id:another,name:"Fornecedor de teste"}]);
     if (String(url).includes("/restaurant_products")) return Response.json([{id:actor,name:"Arroz",unit:"kg",purchase_by_weight:false}]);
     if (String(url).includes("/restaurant_purchases") || String(url).includes("/restaurant_expenses")) return Response.json(overrides.similar?[{id:another}]:[]);
+    if (String(url).endsWith("/rpc/itudoo_ai_product_sales")) {
+      assert.equal(init.headers.Authorization,"Bearer verified");
+      assert.deepEqual(JSON.parse(init.body),{p_business_id:id,p_name:"agua",p_from:"2026-12-13",p_to:"2026-12-13"});
+      return Response.json({items:[{name:"Água",quantity:3}]});
+    }
     if (String(url).endsWith("/rpc/itudoo_ai_sales_export")) {
       assert.equal(init.headers.Authorization,"Bearer verified");
       assert.equal(JSON.parse(init.body).p_business_id,id);
@@ -70,7 +75,13 @@ const setup = (overrides = {}) => {
       return new Response("v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n");
     }
     assert.equal(url,"https://api.openai.com/v1/responses");
-    const p=JSON.parse(init.body); assert.equal(p.store,false); assert.equal(p.text.format.strict,true);
+    const p=JSON.parse(init.body); assert.equal(p.store,false);
+    if (overrides.explain) {
+      assert.deepEqual(JSON.parse(p.input).metrics,{recorded_sales:5000,order_count:2});
+      assert.doesNotMatch(p.input,/private_name|not sent|private question/);
+      return Response.json({status:"completed",output:[{content:[{type:"output_text",text:"Foram 2 pedidos no valor de 5 000 FCFA."}]}]});
+    }
+    assert.equal(p.text.format.strict,true);
     if (overrides.providerFailure) return new Response(null,{status:502});
     return Response.json({status:"completed",output:[{content:[{type:"output_text",text:JSON.stringify(overrides.draft??draft)}]}]});
   };
@@ -183,4 +194,19 @@ test("mesmo com configuração de escrita, a prévia não emite token e o servid
   assert.equal(data.token,undefined);
   assert.equal((await t.call("confirm",{token:"arbitrary"})).status,403);
   assert.equal(t.calls.some(call=>call.url.includes("itudoo_ai_confirm_ledger")),false);
+});
+
+test("unidades vêm da base, sem consumo ou números produzidos pela OpenAI",async()=>{
+  const t=setup();const r=await t.call("product_sales",{name:"agua",from:"2026-12-13",to:"2026-12-13"});
+  assert.deepEqual(await r.json(),{items:[{name:"Água",quantity:3}]});
+  assert.ok(t.calls.every(c=>!c.url.includes("openai.com")));
+});
+test("OpenAI recebe agregados apenas e mantém contagens como fonte independente",async()=>{
+  const t=setup({explain:true});
+  const r=await t.call("explain_summary",{topic:"sales",from:"2026-12-13",to:"2026-12-13",note:"private question"});
+  assert.equal(r.status,200);
+  assert.deepEqual(await r.json(),{text:"Foram 2 pedidos no valor de 5 000 FCFA."});
+  const denied=setup({owner:false,explain:true});
+  assert.equal((await denied.call("explain_summary",{topic:"sales",from:"2026-12-13",to:"2026-12-13"})).status,403);
+  assert.ok(denied.calls.every(c=>!c.url.includes("openai.com")));
 });

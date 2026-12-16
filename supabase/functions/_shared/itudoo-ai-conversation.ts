@@ -61,3 +61,16 @@ export function receiptMessage(text: string, attached: boolean, hasPending = fal
   if (hasPending && !/^(?:quanto|quando|qual|quais|onde|ja pagamos|o que|mostra|consulta|how much|what|when|which|where|combien|quel|quand|ou se)\b/.test(value.trim())) return "receipt";
   return "report";
 }
+
+/** Explicit counts by product must never fall back to total sales. */
+export function soldProductQuestion(text:string): string | null | undefined {
+  const clean=text.toLowerCase().normalize("NFD").replace(/\p{M}/gu,"").replace(/[’]/g,"'")
+    .replace(/[?!.]+$/,"").replace(/\b(?:hoje|ontem|esta semana|semana passada|este mes|mes passado|ultimos 7 dias|today|yesterday|this week|last week|this month|last month|last 7 days|aujourd'hui|hier|cette semaine|semaine derniere|ce mois|mois dernier)\b/g," ").replace(/\s+/g," ").trim();
+  const before=clean.match(/^(?:quant[ao]s|combien de|how many)\s+(.+?)\s+(?:(?:e[ul]|nos)\s+)?(?:vendi|vende|vendeu|vendemos|(?:ai-je |avons-nous )?vendu(?:s|es)?|(?:did (?:i|we) )?sell|sold)(?:\s|$)/);
+  const after=clean.match(/^quant[ao]s\s+(?:(?:eu|nos)\s+)?(?:vendi|vende|vendeu|vendemos)\s+(?:de\s+)?(.+)$/);
+  if (!before && !after) return /^(?:quant[ao]s|how many|combien de)\b/.test(clean) && /\b(?:vendi|vende|vendeu|vendemos|sell|sold|vendu)\b/.test(clean) && !/\b(?:pedidos|commandes|orders)\b/.test(clean) ? null : undefined;
+  const term=(before?.[1]??after?.[1]??"").replace(/^(?:de\s+|d'|des\s+|do\s+|da\s+)+/,"").replace(/^(?:garrafas?(?: de)?|bottles?(?: of)?|bouteilles?(?: de)?)\s+(?:d')?/,"").trim();
+  if (/^(?:pedidos|orders|commandes)$/.test(term)) return undefined;
+  if (!term || term.length>120 || /\b(?:garrafas|bottles|bouteilles)$/i.test(term)) return null;
+  return /^(?:aguas|eaux|waters)$/.test(term)?({aguas:"agua",eaux:"eau",waters:"water"}[term]??term):term;
+}

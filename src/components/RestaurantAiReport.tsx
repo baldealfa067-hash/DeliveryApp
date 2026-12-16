@@ -14,7 +14,7 @@ import { useAssistantVoice } from "@/hooks/useAssistantVoice";
 import { aiText, toAiLanguage, type AiLanguage, type aiCopy } from "@/lib/itudoo-ai-pilot-locale";
 import { useRestaurantBusinessDay } from "@/hooks/useRestaurantBusinessDay";
 
-import { namedSupplier, receiptMessage, resolveQuestion, type QuestionIntent, type Topic } from "../../supabase/functions/_shared/itudoo-ai-conversation";
+import { namedSupplier, soldProductQuestion, receiptMessage, resolveQuestion, type QuestionIntent, type Topic } from "../../supabase/functions/_shared/itudoo-ai-conversation";
 
 import { inferAiLanguage, pdfTerms, salesPdf, salesPdfWindow, type PdfWindow, type SalesExport } from "@/lib/itudoo-ai-sales-pdf";
 
@@ -28,7 +28,7 @@ const modules = {
   cash: { cash_receipts: "money", orange_money_receipts: "money", closed_days: "count", cash_difference: "money" },
   profit: { gross_profit: "money", estimated_operating_result: "money", sales_without_cost: "count" },
 } as const;
-type Answer = { id: string; from: string; to: string; topic: Topic; data: Json; question?: string; explanation?: string; supplierName?: string; replyLanguage?: AiLanguage };
+type Answer = { id: string; from: string; to: string; topic: Topic; data: Json; question?: string; explanation?: string; supplierName?: string; productName?: string; replyLanguage?: AiLanguage };
 function record(value: Json | undefined) {
   return value && typeof value === "object" && !Array.isArray(value) ? value : {};
 }
@@ -110,7 +110,14 @@ export function RestaurantAiReport({ businessId, embedded = false, language: con
     onError:(_,args)=>{if(args.epoch===documentGeneration.current)setPdfNotice({text:pdfTerms(args.locale).failure,locale:args.locale});}
   });
   const lookup = useMutation({
-    mutationFn: async ({ topic, from, to, question, supplierName, replyLanguage }: QuestionIntent & { question?: string; supplierName?: string; replyLanguage?: AiLanguage }) => {
+    mutationFn: async ({ topic, from, to, question, supplierName, productName, replyLanguage }: QuestionIntent & { question?: string; supplierName?: string; productName?: string; replyLanguage?: AiLanguage }) => {
+      if (productName && pilot) {
+        const response = await supabase.functions.invoke<Json>("itudoo-ai-ledger",{
+          body:{action:"product_sales",businessId,name:productName,from,to},
+        });
+        if (response.error) throw response.error;
+        return {id:crypto.randomUUID(),topic,from,to,question,data:response.data,productName,replyLanguage};
+      }
       if (supplierName && pilot) {
         const response = await supabase.functions.invoke<Json>("itudoo-ai-ledger", {
           body: { action:"supplier", businessId,name:supplierName,from,to },
@@ -141,7 +148,7 @@ export function RestaurantAiReport({ businessId, embedded = false, language: con
     },
     onSuccess: (answer) => {
       setAnswers((previous) => [answer, ...previous].slice(0, 25));
-      if (answer.question && !answer.supplierName) explain.mutate(answer);
+      if (answer.question && !answer.supplierName && !answer.productName && (!pilot || ["sales","cash","expenses"].includes(answer.topic))) explain.mutate(answer);
     },
   });
 
@@ -172,13 +179,15 @@ export function RestaurantAiReport({ businessId, embedded = false, language: con
       }
     }
     if (!valid || lookup.isPending || !message.trim()) return;
-    const supplierName=pilot?namedSupplier(message):undefined;
-    const intent=resolveQuestion(supplierName?"fornecedor "+message:message,day,{topic:"all",from,to},answers[0]);
+    const productName=pilot?soldProductQuestion(message):undefined;
+    if(productName===null){setClarify(false);setPdfNotice({text:aiText(detected,"askProduct"),locale:detected});return;}
+    const supplierName=pilot&&!productName?namedSupplier(message):undefined;
+    const intent=resolveQuestion(productName?"vendas "+message:supplierName?"fornecedor "+message:message,day,{topic:"all",from,to},answers[0]);
     if(pilot&&!supplierName&&/\b(?:(?:este|esse) fornecedor|ce fournisseur|this supplier)\b/i.test(message)){setClarify(true);return}
     setClarify(!intent);
     if(!intent)return;
     if(transcriptReady)setVoiceSubmitted(true);
-    lookup.mutate({...intent,question:message.trim(),supplierName,replyLanguage:detected});
+    lookup.mutate({...intent,question:message.trim(),supplierName,productName,replyLanguage:detected});
     setQuestion("");
   };
   const submitQuestion=(event:React.FormEvent<HTMLFormElement>)=>{
@@ -193,8 +202,8 @@ export function RestaurantAiReport({ businessId, embedded = false, language: con
   const explain = useMutation({
     mutationFn: async (answer: Answer) => {
       const { topic, from, to } = answer;
-      const { data, error } = await supabase.functions.invoke<{ text?: string }>("itudoo-ai-explain", {
-        body: { businessId, topic, from, to, locale: pilot ? (answer.replyLanguage??language) : i18n.resolvedLanguage ?? i18n.language },
+      const { data, error } = await supabase.functions.invoke<{ text?: string }>(pilot?"itudoo-ai-ledger":"itudoo-ai-explain", {
+        body: { ...(pilot?{action:"explain_summary"}:{}),businessId, topic, from, to, locale: pilot ? (answer.replyLanguage??language) : i18n.resolvedLanguage ?? i18n.language },
       });
       if (error) throw error;
       return { id: answer.id, text: data?.text };
@@ -226,6 +235,19 @@ export function RestaurantAiReport({ businessId, embedded = false, language: con
 
   const display = (answer: Answer, topic: keyof typeof modules) => {
     const data = record(answer.topic === "all" ? record(answer.data)[topic] : answer.data);
+    if (answer.productName) {
+      const own=(key:keyof typeof aiCopy)=>aiText(answer.replyLanguage??language,key);
+      const items=Array.isArray(data.items)?data.items.map(record):[];
+      return <section className="rounded-lg border bg-card p-3 text-sm" key={topic}>
+        <h3 className="font-semibold">{own("soldUnits")} · {answer.productName}</h3>
+        {!items.length ? <p className="mt-2">{own("missingProduct")}</p> :
+          <dl className="mt-2 space-y-1">{items.slice(0,20).map((item,i)=><div key={i} className="flex justify-between gap-3">
+            <dt>{String(item.name)}</dt><dd>{typeof item.quantity==="number"?formatCount.format(item.quantity):own("quantityUnknown")}</dd>
+          </div>)}</dl>}
+        {items.length>20 && <p>{own("askProduct")}</p>}
+        <p className="mt-2 text-xs text-muted-foreground">{own("soldUnitsNote")}</p>
+      </section>;
+    }
     if (answer.supplierName && data.matched !== true) return <p className="text-sm" role="status">{l("missingSupplier")} «{answer.supplierName}».</p>;
     const outOfStock = topic === "stock" && Array.isArray(data.out_of_stock_items) ? data.out_of_stock_items : [];
     return <section key={topic} className="rounded-lg border bg-card p-3">
