@@ -141,3 +141,24 @@ it("distinguishes a truncated reply and restores the microphone after playback",
  expect(hook.result.current.phase).toBe("hearing");
  hook.unmount();
 });
+
+it("answers a historical voice question via a scoped read-only report and ignores a supplied tenant",async()=>{
+ const {hook,pdf}=setup();
+ await act(async()=>hook.result.current.start());
+ const pc=Peer.current;
+ act(()=>pc.state("connected"));
+ const metrics={recorded_sales:42500,order_count:6};
+ invoke.mockResolvedValueOnce({data:{ok:true,topic:"sales",from:"2026-12-03",to:"2026-12-16",metrics}});
+ const args={topic:"sales",from:"2026-12-03",to:"2026-12-16",name:null,businessId:"different-house",action:"stock_apply"};
+ await act(async()=>{
+   await pc.channel.emit("response.created");
+   await pc.channel.emit("response.function_call_arguments.done",{name:"restaurant_report",call_id:"historic",arguments:JSON.stringify(args)});
+ });
+ expect(invoke).toHaveBeenLastCalledWith("itudoo-ai-ledger",{body:{action:"voice_report",businessId:"house",topic:"sales",from:"2026-12-03",to:"2026-12-16",name:null}});
+ expect(pdf).not.toHaveBeenCalled();
+ expect(pc.channel.send).toHaveBeenCalledTimes(1);
+ expect(JSON.parse(JSON.parse(pc.channel.send.mock.calls[0][0]).item.output).metrics).toEqual(metrics);
+ await act(async()=>{await pc.channel.emit("response.done",{response:{status:"completed"}})});
+ expect(JSON.parse(pc.channel.send.mock.calls[1][0]).type).toBe("response.create");
+ hook.unmount();
+});

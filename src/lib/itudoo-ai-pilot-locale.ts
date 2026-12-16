@@ -46,7 +46,7 @@ export const aiCopy = {
   voiceStartup:["Não foi possível iniciar a chamada. Volta a tentar mais tarde.","Impossible de démarrer l’appel. Réessaie plus tard.","Could not start the call. Try again later."],
   voiceLength:["A resposta de voz atingiu o limite de comprimento. Podes pedir uma resposta mais curta nesta chamada.","La réponse vocale a atteint sa limite de longueur. Tu peux demander une réponse plus courte dans cet appel.","The voice reply reached its length limit. You can ask for a shorter reply on this call."],
   voiceProvider:["A OpenAI não terminou a resposta. Podes tentar novamente ou escrever.","OpenAI n’a pas terminé la réponse. Réessaie ou écris.","OpenAI did not finish the reply. Try again or type."],
-  liveDisclosure:["A voz e os totais do dia são enviados à OpenAI nesta chamada.","Ta voix et les totaux du jour sont transmis à OpenAI pendant cet appel.","This call sends your voice and the day’s totals to OpenAI."],
+  liveDisclosure:["A tua voz e os dados das consultas pedidas nesta chamada são enviados à OpenAI.","Ta voix et les résultats demandés pendant cet appel sont transmis à OpenAI.","Your voice and requested report results are sent to OpenAI during the call."],
   audioDisclosure:["O áudio só é enviado para transcrição quando tocas em «Enviar» ou «Transcrever».","L’audio est transcrit uniquement si tu cliques sur «Envoyer» ou «Transcrire».","Audio is sent for transcription only when you click “Send” or “Transcribe”."],
   record:["Gravar voz","Enregistrer","Record voice"], stop:["Parar gravação","Arrêter","Stop recording"],
   recording:["A gravar","Enregistrement","Recording"], transcribe:["Transcrever","Transcrire","Transcribe"],

@@ -54,9 +54,9 @@ export function useAssistantLiveVoice(businessId:string,locale:string,onPdf?:(ar
    const enableMicrophone=(enabled:boolean)=>microphoneTracks.forEach(track=>{track.enabled=enabled;});
    microphoneTracks.forEach(track=>pc.addTrack(track,stream));
    const channel=pc.createDataChannel("oai-events");s.channel=channel;
-   let working=false, queuedResult=false, playing=false;
+   let working=false, queuedResult=false, playing=false, pendingTools=0, pdfCalls=0;
    let playbackId:string|undefined;
-   const answerTool=()=>{if(active()&&!working&&queuedResult&&channel.readyState==="open"){
+   const answerTool=()=>{if(active()&&!working&&!pendingTools&&queuedResult&&channel.readyState==="open"){
       queuedResult=false;channel.send(JSON.stringify({type:"response.create"}));
    }};
    channel.onmessage=async(ev)=>{
@@ -82,14 +82,33 @@ export function useAssistantLiveVoice(businessId:string,locale:string,onPdf?:(ar
       break;
      case "response.function_call_arguments.done":{
       const id=message.call_id;
-      if(message.name!=="sales_pdf"||typeof id!=="string"||s.seen.has(id)||s.seen.size>=3)break;
+      if(!["sales_pdf","restaurant_report"].includes(message.name)||typeof id!=="string"||s.seen.has(id)||s.seen.size>=32)break;
       s.seen.add(id);
-      let ok=false;
-      try{const args=JSON.parse(message.arguments) as VoicePdfArgs;const date=(v:unknown)=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v);
-       if((args.from===null&&args.to===null||date(args.from)&&date(args.to))&&["pt","fr","en"].includes(args.language))ok=await pdf.current?.(args)??false;
-      }catch{/* A failed tool never claims the file was produced. */}
+      pendingTools++;
+      let output:unknown=message.name==="sales_pdf"?{created:false}:{ok:false,error:"report_unavailable"};
+      try{
+       const args=JSON.parse(message.arguments);
+       const date=(v:unknown)=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v);
+       if(message.name==="sales_pdf"){
+        if(pdfCalls<3&&(args.from===null&&args.to===null||date(args.from)&&date(args.to))&&["pt","fr","en"].includes(args.language)){
+         pdfCalls++;
+         output={created:await pdf.current?.(args)??false};
+        }
+       }else if(typeof args.topic==="string"&&(args.from===null||date(args.from))&&(args.to===null||date(args.to))&&(args.name===null||typeof args.name==="string"&&args.name.length<=120)){
+        const {data,error}=await supabase.functions.invoke("itudoo-ai-ledger",{body:{action:"voice_report",businessId,topic:args.topic,from:args.from,to:args.to,name:args.name}});
+        if(!error&&data?.ok===true)output=data;
+        else {
+         const context=(error as {context?:Response}|null)?.context;
+         if(context?.status===400){
+          const body=await context.json().catch(()=>null);
+          if(["period","name","topic"].includes(body?.error))output={ok:false,error:body.error};
+         }
+        }
+       }
+      }catch{/* Never claim an unsuccessful tool worked. */}
+      pendingTools--;
       if(active()&&channel.readyState==="open"){
-        channel.send(JSON.stringify({type:"conversation.item.create",item:{type:"function_call_output",call_id:id,output:JSON.stringify({created:ok})}}));
+        channel.send(JSON.stringify({type:"conversation.item.create",item:{type:"function_call_output",call_id:id,output:JSON.stringify(output)}}));
         queuedResult=true;answerTool();
       }
       break;
@@ -101,7 +120,7 @@ export function useAssistantLiveVoice(businessId:string,locale:string,onPdf?:(ar
    if(!active())return;
    await pc.setLocalDescription(offer);
    const {data,error}=await supabase.functions.invoke<{sdp:string}>("itudoo-ai-ledger",{
-     body:{action:"realtime",businessId,locale,sdp:pc.localDescription?.sdp},
+     body:{action:"realtime",businessId,locale,reportTools:true,sdp:pc.localDescription?.sdp},
    });
    if(!active())return;
    if(error){

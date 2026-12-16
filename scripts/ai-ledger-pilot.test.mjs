@@ -23,7 +23,7 @@ const setup = (overrides = {}) => {
   const values = new Map([["ITUDOO_AI_LEDGER_PILOT_IDS",id],["ITUDOO_OPENAI_API_KEY","fake"],["ITUDOO_OPENAI_MODEL","fake"],
     ["ITUDOO_AI_LEDGER_ALLOW_WRITES", "true"],["SUPABASE_URL","https://fake.test"],["SUPABASE_ANON_KEY","anon"],["SUPABASE_SERVICE_ROLE_KEY","server-only"]]);
   const calls = [], db = new Set();
-  let tick = Date.parse("2026-12-13T16:00:00Z");
+  let tick = Date.parse(overrides.voiceReports?"2026-12-16T20:15:00Z":"2026-12-13T16:00:00Z");
   let owner = overrides.owner ?? true;
   let current = actor;
   const http = async (url, init) => {
@@ -73,6 +73,8 @@ const setup = (overrides = {}) => {
       assert.equal(init.body.get("language"),overrides.auto?null:"fr");
       return Response.json({text:"J’ai acheté deux kilos de riz pour 2 000 FCFA."});
     }
+    if(String(url).endsWith("/rpc/itudoo_ai_stock_summary"))return Response.json({tracked_products:1,out_of_stock_products:1,out_of_stock_items:[{name:"Água",quantity:0,unit:"un",unit_cost:125}],tracked_stock_items:[{name:"Água",quantity:0,unit:"un",unit_cost:125}],private_name:"not sent"});
+    if(String(url).endsWith("/rpc/itudoo_ai_supplier_detail"))return Response.json({matched:true,current_outstanding:4000,purchases_total:5000,payments_in_period:1000,private_name:"not sent"});
     if(String(url).endsWith("/rpc/itudoo_ai_sales_summary"))return Response.json({recorded_sales:5000,order_count:2,private_name:"not sent"});
     if(String(url).endsWith("/rpc/itudoo_ai_cash_summary"))return Response.json({cash_receipts:3400});
     if(String(url)==="https://api.openai.com/v1/realtime/calls"){
@@ -87,8 +89,14 @@ const setup = (overrides = {}) => {
       assert.equal(session.max_output_tokens,1024);
       assert.match(session.instructions,/cash received, never cash on hand/);
       assert.match(session.instructions,/Do not volunteer a cash total/);
-      assert.equal(session.tools[0].name,"sales_pdf");
-      assert.match(session.instructions,/recorded_sales":5000/);
+      assert.ok(session.tools.some(tool=>tool.name==="sales_pdf"));
+      if(overrides.voiceReports){
+        assert.ok(session.tools.some(tool=>tool.name==="restaurant_report"&&tool.parameters.properties.topic.enum.includes("sales")));
+        assert.doesNotMatch(session.instructions,/recorded_sales":5000/);
+      }else{
+        assert.ok(!session.tools.some(tool=>tool.name==="restaurant_report"));
+        assert.match(session.instructions,/recorded_sales":5000/);
+      }
       assert.doesNotMatch(session.instructions,/private_name|not sent/);
       return new Response("v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n");
     }
@@ -259,4 +267,36 @@ test("OpenAI só prepara; confirmação usa a referência com sessão do dono",a
   assert.equal(t.calls.some(c=>c.url.endsWith("itudoo_ai_apply_stock_action")),false);
   assert.equal((await (await t.call("stock_apply",{id:p.id})).json()).status,"applied");
   assert.equal((await setup({owner:false}).call("stock_apply",{id:p.id})).status,403);
+});
+
+
+test("voz nova consulta o intervalo pedido, só expõe agregados e não usa respostas pagas para ler a base",async()=>{
+ const t=setup({voiceReports:true});
+ const sdp="v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n";
+ assert.equal((await t.call("realtime",{sdp,reportTools:true})).status,200);
+ assert.ok(!t.calls.some(c=>c.url.endsWith("/rpc/itudoo_ai_sales_summary")));
+ const body={topic:"sales",from:"2026-12-03",to:"2026-12-16",name:null};
+ const result=await (await t.call("voice_report",body)).json();
+ assert.deepEqual([result.from,result.to,result.metrics.recorded_sales,result.metrics.order_count],["2026-12-03","2026-12-16",5000,2]);
+ assert.ok(!JSON.stringify(result).includes("private_name"));
+ const rpc=t.calls.find(c=>c.url.endsWith("/rpc/itudoo_ai_sales_summary"));
+ assert.equal(rpc.headers.Authorization,"Bearer verified");
+ assert.deepEqual(JSON.parse(rpc.body),{p_business_id:id,p_start_at:"2026-12-03T08:00:00Z",p_end_at:"2026-12-17T08:00:00.000Z"});
+ for(const x of [{topic:"stock_apply"},{from:"2026-12-40"},{from:"2026-01-01"},{to:"2026-12-17"}])assert.equal((await t.call("voice_report",{...body,...x})).status,400);
+ assert.equal((await t.call("voice_report",{...body,businessId:another})).status,403);
+ assert.equal((await setup({owner:false}).call("voice_report",body)).status,403);
+ assert.equal(t.calls.filter(c=>c.url.includes("api.openai.com")).length,1);
+ assert.equal(t.db.size,0);
+});
+
+
+test("voz mostra stock atual e dívida do fornecedor, sem remeter dados privados",async()=>{
+ const t=setup();
+ const stock=await (await t.call("voice_report",{topic:"stock",name:"Agua",from:null,to:null})).json();
+ assert.deepEqual(stock.items,[{name:"Água",quantity:0,unit:"un"}]);
+ assert.equal(stock.snapshot,"current");
+ const supplier=await (await t.call("voice_report",{topic:"supplier",name:"Sako",from:null,to:null})).json();
+ assert.equal(supplier.matched,true);
+ assert.equal(supplier.metrics.current_outstanding,4000);
+ assert.doesNotMatch(JSON.stringify([stock,supplier]),/private_name|unit_cost/);
 });
