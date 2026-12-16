@@ -91,7 +91,7 @@ export const createHandler = (get: (key: string) => string | undefined, http: ty
       const form = new FormData();
       form.set("sdp",sdp);
       form.set("session",JSON.stringify({type:"realtime",model:realtimeModel,
-        audio:{input:{noise_reduction:{type:"near_field"},turn_detection:{type:"server_vad",threshold:0.55,prefix_padding_ms:300,silence_duration_ms:5000,create_response:true,interrupt_response:false}},output:{voice:"marin"}},
+        audio:{input:{noise_reduction:{type:"near_field"},turn_detection:{type:"server_vad",threshold:0.55,prefix_padding_ms:300,silence_duration_ms:3500,create_response:true,interrupt_response:false}},output:{voice:"marin"}},
         max_output_tokens:1024, tool_choice:"auto",
         tools:[{type:"function",name:"sales_pdf",description:"Create a downloadable PDF of recorded restaurant sales. Use only when asked. Null dates mean all sales.",parameters:{type:"object",additionalProperties:false,required:["from","to","language"],properties:{from:{type:["string","null"]},to:{type:["string","null"]},language:{type:"string",enum:["pt","fr","en"]}}}}],
         instructions:"You are the iTudoo restaurant voice pilot. Default to "+lang+
