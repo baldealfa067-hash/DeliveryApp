@@ -91,7 +91,7 @@ export const createHandler = (get: (key: string) => string | undefined, http: ty
       const form = new FormData();
       form.set("sdp",sdp);
       form.set("session",JSON.stringify({type:"realtime",model:realtimeModel,
-        audio:{input:{noise_reduction:{type:"near_field"},turn_detection:{type:"server_vad",threshold:0.58,prefix_padding_ms:300,silence_duration_ms:670,create_response:true,interrupt_response:false}},output:{voice:"marin"}},
+        audio:{input:{noise_reduction:{type:"near_field"},turn_detection:{type:"semantic_vad",eagerness:"low",create_response:true,interrupt_response:false}},output:{voice:"marin"}},
         max_output_tokens:512, tool_choice:"auto",
         tools:[{type:"function",name:"sales_pdf",description:"Create a downloadable PDF of recorded restaurant sales. Use only when asked. Null dates mean all sales.",parameters:{type:"object",additionalProperties:false,required:["from","to","language"],properties:{from:{type:["string","null"]},to:{type:["string","null"]},language:{type:"string",enum:["pt","fr","en"]}}}}],
         instructions:"You are the iTudoo restaurant voice pilot. Default to "+lang+
@@ -101,7 +101,7 @@ export const createHandler = (get: (key: string) => string | undefined, http: ty
           "For a sales PDF, call sales_pdf. Dates are Bissau business dates; use business_day for today, and null dates if all sales. Wait for the result. Only tell the owner to download from the chat if created is true. " +
           "For receipts, other days of spoken totals, stock or edits, direct the owner to the written panel. " +
           "Do not proactively greet while waiting for speech. After each user turn keep responding until the owner ends the session. "+
-          "Keep every answer brief. Verified snapshot: "+JSON.stringify(snapshot)}));
+          " Speak in natural, connected sentences, with short pauses only where they help comprehension. Keep answers concise. Verified snapshot: "+JSON.stringify(snapshot)}));
       const response = await http("https://api.openai.com/v1/realtime/calls",{
         method:"POST",headers:{Authorization:"Bearer "+apiKey,"OpenAI-Safety-Identifier":userHash},body:form,
         signal:AbortSignal.timeout(15000),

@@ -33,7 +33,7 @@ afterEach(()=>{
   if(media)Object.defineProperty(navigator,"mediaDevices",media);else Reflect.deleteProperty(navigator,"mediaDevices");
 });
 function setup(){
-  const track={stop:vi.fn()};
+  const track={stop:vi.fn(),enabled:true};
   const stream={getTracks:()=>[track],getAudioTracks:()=>[track]};
   Object.defineProperty(navigator,"mediaDevices",{configurable:true,value:{getUserMedia:vi.fn(async()=>stream)}});
   vi.stubGlobal("RTCPeerConnection",Peer);
@@ -54,9 +54,19 @@ it("keeps two turns and a brief disconnect on the same call, and allows a langua
    expect(hook.result.current.phase).toBe("hearing");
    await act(async()=>{await pc.channel.emit("input_audio_buffer.speech_stopped")});
    expect(hook.result.current.phase).toBe("thinking");
-   await act(async()=>{await pc.channel.emit("response.created");await pc.channel.emit("output_audio_buffer.started")});
+   await act(async()=>{await pc.channel.emit("response.created");await pc.channel.emit("output_audio_buffer.started",{response_id:"r"+i})});
    expect(hook.result.current.phase).toBe("speaking");
-   await act(async()=>{await pc.channel.emit("response.done",{response:{status:"completed"}});await pc.channel.emit("output_audio_buffer.stopped")});
+   expect(track.enabled).toBe(false);
+   await act(async()=>{
+     await pc.channel.emit("response.done",{response:{status:"completed"}});
+     await pc.channel.emit("input_audio_buffer.speech_started");
+     await pc.channel.emit("input_audio_buffer.speech_stopped");
+     await pc.channel.emit("output_audio_buffer.stopped",{response_id:"stale"});
+   });
+   expect(hook.result.current.phase).toBe("speaking");
+   expect(track.enabled).toBe(false);
+   await act(async()=>{await pc.channel.emit("output_audio_buffer.stopped",{response_id:"r"+i})});
+   expect(track.enabled).toBe(true);
    expect(hook.result.current.phase).toBe("listening");
  }
  act(()=>pc.state("disconnected"));act(()=>pc.state("connected"));
