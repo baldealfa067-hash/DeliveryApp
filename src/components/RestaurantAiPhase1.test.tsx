@@ -2,6 +2,7 @@ import { QueryClient,QueryClientProvider } from "@tanstack/react-query";
 import { cleanup,fireEvent,render,screen,waitFor } from "@testing-library/react";
 import { afterEach,expect,it,vi } from "vitest";
 import { RestaurantAiPhase1,voiceStockPlan,type Phase1Command } from "./RestaurantAiPhase1";
+import { phase1Clarification } from "@/lib/itudoo-ai-phase1-copy";
 import { authorizePhase1Proposal } from "../../supabase/functions/_shared/itudoo-ai-phase1";
 const {rpc,invoke}=vi.hoisted(()=>({rpc:vi.fn(),invoke:vi.fn()}));
 vi.mock("@/integrations/supabase/client",()=>({supabase:{rpc,functions:{invoke}}}));
@@ -50,4 +51,10 @@ it("trata citações, compras e pedidos hipotéticos como não-execução, e a v
  expect(authorizePhase1Proposal("Gostava de ter a nossa folha semanal preparada","none","a nossa folha semanal preparada")).toBe(false);
  expect(voiceStockPlan([{operation:"create_stock",name:"novo"}],day)).toBeNull();
  expect(voiceStockPlan([{operation:"add_stock",name:"Água",quantity:2,uncertain:false}],day)?.lines).toHaveLength(1);
+});
+
+it("se não percebe, admite; se só falta um dado, faz a pergunta específica",()=>{
+ expect(phase1Clarification(null,"pt")).toMatch(/^Não consegui perceber/);
+ expect(phase1Clarification("Qual é o dado ou a alteração que queres?","pt")).toMatch(/^Não consegui perceber/);
+ expect(phase1Clarification("Qual é o nome do fornecedor?","pt")).toBe("Qual é o nome do fornecedor?");
 });

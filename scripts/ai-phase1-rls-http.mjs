@@ -110,6 +110,10 @@ try{
  assert.ok(ok(await receipts(a,A),"A receipts").some(x=>x.id===batch.id));
  assert.ok(!ok(await receipts(b,B),"B receipts").some(x=>x.id===batch.id));
  const draftBody={p_business_id:A,p_request_id:randomUUID(),p_date:new Date(Date.now()-8*3600000).toISOString().slice(0,10),p_auto:false,p_items:[{name:n1,quantity:2,unit:"un",category:"bar",line_total:null}],p_supplier_name:null};
+ ok(await addProduct(a,A,"Água"),"unbranded water in owner catalogue");
+ const waterDraft=ok(await rpc(a,"itudoo_ai_create_market_draft",{...draftBody,p_request_id:randomUUID(),p_items:[{name:"Águas",quantity:2,unit:"unidades"}]}),"safe normalisation of a planned item");
+ assert.equal(waterDraft.status,"draft"); assert.equal(waterDraft.lines[0].name,"Água"); assert.equal(Number(waterDraft.lines[0].quantity),2);
+ assert.equal(ok(await rpc(a,"itudoo_ai_delete_market_draft",{p_business_id:A,p_list_id:waterDraft.list_id}),"remove water test draft").status,"deleted");
  const draft=ok(await rpc(a,"itudoo_ai_create_market_draft",draftBody),"owner creates draft");assert.equal(draft.status,"draft");
  assert.equal(ok(await rpc(a,"itudoo_ai_create_market_draft",draftBody),"draft replay").list_id,draft.list_id);
  const market=u=>req(`/rest/v1/restaurant_market_lists?select=id,validated_at,purchase_id&business_id=eq.${A}&id=eq.${draft.list_id}`,{token:u?.token});

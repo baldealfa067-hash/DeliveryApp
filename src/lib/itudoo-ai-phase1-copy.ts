@@ -2,7 +2,8 @@ import type { AiLanguage } from "./itudoo-ai-pilot-locale";
 // Kriol should use the existing Portuguese fallback pending copy review.
 const words={
  unsupported:["Essa alteração ainda não está disponível no assistente.","Cette modification n’est pas disponible dans l’assistant.","That change is not available in the assistant yet."],
- shortClarify:["Qual é o dado ou a alteração que queres?","Quel chiffre ou quelle modification veux-tu ?","What figure or change do you want?"],
+ shortClarify:["Não consegui perceber este pedido. Podes dizê-lo de outra forma?","Je n’ai pas compris cette demande. Peux-tu la reformuler ?","I didn’t understand that request. Could you put it another way?"],
+ composer:["Faz uma pergunta, pede uma ação ou anexa uma foto","Pose une question, demande une action ou joins une photo","Ask a question, request an action, or attach a photo"],
  voiceSource:["Pedido de stock por voz","Demande de stock par la voix","Stock request by voice"],
  reviewing:["A preparar o formulário…","Préparation du formulaire…","Preparing the form…"],
  stock:["Alterações em stock","Modifications du stock","Inventory changes"],
@@ -53,3 +54,12 @@ const words={
 };
 export const phase1Text=(key:keyof typeof words,locale:AiLanguage)=>words[key][locale==="fr"?1:locale==="en"?2:0];
 export type Phase1CopyKey=keyof typeof words;
+
+
+// A missing detail may come from the model; never echo its generic fallback as if it understood.
+export function phase1Clarification(message: string | null | undefined, locale: AiLanguage) {
+ const clean=message?.trim()??"";
+ const plain=clean.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase();
+ const generic=/^(?:qual e o dado ou a alteracao|o que (?:queres|pretendes) (?:saber|alterar)|quel chiffre ou quelle modification|what figure or change|could you clarify|podes esclarecer (?:o pedido|a pergunta))\b/u.test(plain);
+ return !clean||generic ? phase1Text("shortClarify",locale) : clean;
+}

@@ -1,7 +1,7 @@
 import { ArrowUp, FileDown, Mic, Square, Paperclip, PhoneCall, RotateCcw, SlidersHorizontal, Sparkles } from "lucide-react";
 import { RestaurantAiLedger, fileData, useRestaurantAiPilotStatus, type ReceiptRequest } from "@/components/RestaurantAiLedger";
 import { RestaurantAiPhase1, voiceStockPlan, type Phase1Command, type Phase1Route } from "@/components/RestaurantAiPhase1";
-import { phase1Text } from "@/lib/itudoo-ai-phase1-copy";
+import { phase1Clarification, phase1Text } from "@/lib/itudoo-ai-phase1-copy";
 import { RestaurantAiWhatsApp } from "@/components/RestaurantAiWhatsApp";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -225,7 +225,8 @@ export function RestaurantAiReport({ businessId, businessName, embedded = false,
       documentRequest.mutate({window:{from:result.from??null,to:result.to??null},locale,question,id:crypto.randomUUID(),epoch:documentGeneration.current});
       return;
     }
-    const answer=result.message?.trim()||phase1Text(result.intent==="unsupported"?"unsupported":"shortClarify",locale);
+    const answer=result.intent==="clarify" ? phase1Clarification(result.message,locale)
+      : result.message?.trim()||phase1Text(result.intent==="unsupported"?"unsupported":"shortClarify",locale);
     setAgentTurns(rows=>[...rows,{question,answer,locale}].slice(-12));
   };
   const routeQuestion=(message:string,allowAgent=true)=>{
@@ -595,7 +596,7 @@ export function RestaurantAiReport({ businessId, businessName, embedded = false,
             onClick={()=>attachment.current?.click()}><Paperclip className="h-5 w-5" aria-hidden="true" /></Button>
         </>}
         <Input ref={questionField} className={pilot?"order-first h-11 w-full basis-full border-0 bg-transparent px-1 shadow-none focus-visible:ring-0":"h-11 min-w-0 rounded-xl bg-background"} aria-label={pilot&&transcriptReady&&!voiceSubmitted?l("transcription"):t("itudooAi.question")}
-          placeholder={pilot?l("composer"):t("itudooAi.question")} maxLength={pilot?2500:300} value={question} onChange={(event) => setQuestion(event.target.value)} />
+          placeholder={phase1?phase1Text("composer",language):pilot?l("composer"):t("itudooAi.question")} maxLength={pilot?2500:300} value={question} onChange={(event) => setQuestion(event.target.value)} />
         {pilot && <Button type="button" variant="outline" className="h-11 shrink-0 gap-2 px-3" aria-label={l(voice.status==="recording"?"stop":"record")}
           disabled={voice.status==="requesting"||transcription.isPending||live.status==="live"||live.status==="connecting"}
           onClick={()=>{if(voice.status==="recording")voice.stop();else{voiceEpoch.current++;setTranscriptReady(false);setVoiceSubmitted(false);setVoiceError(false);void voice.start()}}}>
