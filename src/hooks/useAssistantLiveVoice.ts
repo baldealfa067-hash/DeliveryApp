@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
-type VoiceIssue="microphone"|"network"|"provider"|"no_reply"|"limit"|"startup";
+type VoiceIssue="microphone"|"network"|"provider"|"no_reply"|"limit"|"startup"|"response_length";
 type VoicePhase="listening"|"hearing"|"thinking"|"speaking";
 export type VoicePdfArgs={from:string|null;to:string|null;language:"pt"|"fr"|"en"};
 type LiveSession={pc?:RTCPeerConnection;channel?:RTCDataChannel;stream?:MediaStream;audio?:HTMLAudioElement;timer?:number;grace?:number;replyTimer?:number;connected?:boolean;seen:Set<string>};
@@ -77,7 +77,7 @@ export function useAssistantLiveVoice(businessId:string,locale:string,onPdf?:(ar
       if(!playing||(playbackId&&message.response_id&&playbackId!==message.response_id))break;
       playing=false;playbackId=undefined;enableMicrophone(true);setPhase(working?"thinking":"listening");break;
      case "response.done":
-      working=false;answerTool();clearReply();if(message.response?.status==="failed"||message.response?.status==="incomplete"){setIssue("provider");if(!playing)setPhase("listening");}
+      working=false;answerTool();clearReply();if(message.response?.status==="failed"||message.response?.status==="incomplete"){setIssue(message.response?.status_details?.reason==="max_output_tokens"?"response_length":"provider");if(!playing)setPhase("listening");}
       else if(message.response?.status==="cancelled"&&!playing)setPhase("listening");
       break;
      case "response.function_call_arguments.done":{

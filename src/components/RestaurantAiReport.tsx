@@ -516,7 +516,7 @@ export function RestaurantAiReport({ businessId, businessName, embedded = false,
         {live.soundBlocked && <Button type="button" size="sm" variant="outline" onClick={()=>void live.enableSound()}>{l("enableSpeaker")}</Button>}
         {live.issue && <p role={live.status==="error"?"alert":"status"} className="text-xs text-orange-900">{l(({
           limit:"voiceLimit", microphone:"voiceMicrophone", network:"voiceNetwork", startup:"voiceStartup",
-          no_reply:"voiceNoReply", provider:"voiceProvider",
+          no_reply:"voiceNoReply", provider:"voiceProvider", response_length:"voiceLength",
         } as const)[live.issue])}</p>}
       </div>}
       {pilotStatus?.realtime && !pilotStatus.demo && <p className="px-4 pt-1 text-xs text-stone-600">{l("liveDisclosure")}</p>}

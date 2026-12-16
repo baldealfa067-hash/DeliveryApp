@@ -84,6 +84,9 @@ const setup = (overrides = {}) => {
       assert.equal(session.audio.input.turn_detection.eagerness,"low");
       assert.equal(session.audio.input.turn_detection.create_response,true);
       assert.equal(session.audio.input.turn_detection.interrupt_response,false);
+      assert.equal(session.max_output_tokens,1024);
+      assert.match(session.instructions,/cash received, never cash on hand/);
+      assert.match(session.instructions,/Do not volunteer a cash total/);
       assert.equal(session.tools[0].name,"sales_pdf");
       assert.match(session.instructions,/recorded_sales":5000/);
       assert.doesNotMatch(session.instructions,/private_name|not sent/);

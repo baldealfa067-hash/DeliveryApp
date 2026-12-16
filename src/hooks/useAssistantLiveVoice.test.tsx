@@ -119,3 +119,25 @@ it("only reports the microphone when browser permission fails",async()=>{
  expect(invoke).not.toHaveBeenCalled();
  hook.unmount();
 });
+
+it("distinguishes a truncated reply and restores the microphone after playback",async()=>{
+ const {hook,track}=setup();
+ await act(async()=>hook.result.current.start());
+ const pc=Peer.current;
+ act(()=>pc.state("connected"));
+ await act(async()=>{
+  await pc.channel.emit("response.created");
+  await pc.channel.emit("output_audio_buffer.started",{response_id:"r-cut"});
+  await pc.channel.emit("response.done",{response:{status:"incomplete",status_details:{reason:"max_output_tokens"}}});
+ });
+ expect(hook.result.current.issue).toBe("response_length");
+ expect(hook.result.current.status).toBe("live");
+ expect(track.enabled).toBe(false);
+ expect(pc.channel.send).not.toHaveBeenCalled();
+ await act(async()=>{await pc.channel.emit("output_audio_buffer.stopped",{response_id:"r-cut"})});
+ expect(track.enabled).toBe(true);
+ await act(async()=>{await pc.channel.emit("input_audio_buffer.speech_started")});
+ expect(hook.result.current.issue).toBeNull();
+ expect(hook.result.current.phase).toBe("hearing");
+ hook.unmount();
+});
