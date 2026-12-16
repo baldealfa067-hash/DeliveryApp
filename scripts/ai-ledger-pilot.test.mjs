@@ -324,3 +324,22 @@ test("o modelo classifica frases sem palavras de atalho, e uma ação exige evid
  assert.equal((await(await confused.call("phase1_plan",{message:negative})).json()).intent,"clarify");
  assert.equal([...app.calls,...spoof.calls,...read.calls,...confused.calls].some(x=>/create_market_draft|apply_stock_batch/.test(x.url)),false);
 });
+
+test("Lista de Feira entende pedidos correntes sem autorizar uma compra ou alterar stock",async()=>{
+ const generic="crie uma lista de compra";
+ const empty=setup({phase1Result:{intent:"market",authorization:"explicit",evidence:generic,lines:[],automatic:true}});
+ const result=await(await empty.call("phase1_plan",{message:generic})).json();
+ assert.deepEqual([result.intent,result.automatic,result.lines],["market",true,[]]);
+ const natural="eu quero comprar 2 aguas";
+ const line={operation:"list_item",name:"Água",quantity:2,unit:null,uncertain:false};
+ const good=setup({phase1Result:{intent:"market",authorization:"explicit",evidence:natural,lines:[line],automatic:false}});
+ const item=await(await good.call("phase1_plan",{message:natural})).json();
+ assert.equal(item.intent,"market");assert.equal(item.automatic,false);assert.equal(item.lines[0].name,"Água");assert.equal(item.lines[0].quantity,2);
+ const prompt=JSON.parse(good.calls.find(c=>c.url.endsWith("/v1/responses")).body).instructions;
+ assert.match(prompt,/eu quero comprar 2 aguas/);assert.match(prompt,/crie uma lista de compra/);
+ for(const message of ["Eu não quero comprar 2 águas","Comprei 2 águas. Regista a compra."]){
+  const refusal=setup({phase1Result:{intent:"market",authorization:"explicit",evidence:message,lines:[line],automatic:false}});
+  assert.equal((await(await refusal.call("phase1_plan",{message})).json()).intent,"clarify");
+ }
+ assert.ok([...empty.calls,...good.calls].every(c=>!/create_market_draft|apply_stock_batch|confirm_ledger/.test(c.url)));
+});
