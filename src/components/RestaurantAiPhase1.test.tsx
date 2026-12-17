@@ -1,7 +1,7 @@
 import { QueryClient,QueryClientProvider } from "@tanstack/react-query";
 import { cleanup,fireEvent,render,screen,waitFor } from "@testing-library/react";
 import { afterEach,expect,it,vi } from "vitest";
-import { RestaurantAiPhase1,voiceStockPlan,type Phase1Command } from "./RestaurantAiPhase1";
+import { RestaurantAiPhase1,voiceStockPlan,targetMarketQuantity,type Phase1Command } from "./RestaurantAiPhase1";
 import { phase1Clarification } from "@/lib/itudoo-ai-phase1-copy";
 import { authorizePhase1Proposal } from "../../supabase/functions/_shared/itudoo-ai-phase1";
 const {rpc,invoke}=vi.hoisted(()=>({rpc:vi.fn(),invoke:vi.fn()}));
@@ -105,4 +105,35 @@ it("sem sugestões automáticas, usa a próxima mensagem para guardar o primeiro
  expect(rpc.mock.calls.filter(([name])=>name==="itudoo_ai_edit_market_draft")).toHaveLength(0);
  expect(rpc.mock.calls.find(([name,args])=>name==="itudoo_ai_create_market_draft"&&!args.p_auto)?.[1].p_items)
   .toEqual([{name:"Água",quantity:2,unit:null,category:"kitchen",line_total:null}]);
+});
+
+it("recorda o bidão ainda não resolvido e mantém o nome enquanto a quantidade muda",async()=>{
+ invoke.mockReset().mockResolvedValueOnce({data:{intent:"market",planned_on:day,automatic:false,lines:[
+  {name:"Bidões de água",operation:"list_item",quantity:null,uncertain:true},
+ ]}});
+ rpc.mockReset().mockImplementation(async name=>({data:name==="itudoo_ai_stock_batch_receipts"?[]:
+   {status:"needs_input",issues:[{line:1,reason:"unknown_product"}]}}));
+ const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
+ const panel=(command:Phase1Command|null)=><QueryClientProvider client={client}><RestaurantAiPhase1 businessId="synthetic" command={command} onBusy={()=>{}} language="pt"/></QueryClientProvider>;
+ const view=render(panel({id:"a",message:"Cria uma ficha de compras dos bidões de água",locale:"pt"}));
+ await screen.findByText("Que quantidade queres para o produto abaixo?");
+ view.rerender(panel({id:"b",message:"Pra a quantidade eu quero dois.",locale:"pt"}));
+ await screen.findByText("Não encontrei esse produto no catálogo. Qual é o nome no painel?");
+ expect(screen.getByDisplayValue("Bidões de água")).toBeVisible();
+ expect(screen.getByDisplayValue("2")).toBeVisible();
+ view.rerender(panel({id:"c",message:"Agora eu quero que você reduza a quantidade para 1.",locale:"pt"}));
+ expect(await screen.findByDisplayValue("1")).toBeVisible();
+ await waitFor(()=>expect(rpc.mock.calls.filter(([name])=>name==="itudoo_ai_create_market_draft").map(([,args])=>args.p_items[0].quantity)).toEqual([2,1]));
+ expect(invoke).toHaveBeenCalledTimes(1);
+ expect(rpc.mock.calls.every(([name])=>["itudoo_ai_stock_batch_receipts","itudoo_ai_create_market_draft"].includes(name))).toBe(true);
+});
+it("aceita só quantidade-alvo explícita, e nunca confunde reduzir por uma quantidade com reduzir para ela",()=>{
+ expect(targetMarketQuantity("Pra a quantidade eu quero dois.")).toBe(2);
+ expect(targetMarketQuantity("Agora eu quero que você reduza a quantidade para 1.")).toBe(1);
+ expect(targetMarketQuantity("deixa em dois")).toBeNull();
+ expect(targetMarketQuantity("reduz a quantidade em 2")).toBeNull();
+ expect(targetMarketQuantity("não reduz a quantidade para 1")).toBeNull();
+ expect(targetMarketQuantity("regista duas compras")).toBeNull();
+ expect(targetMarketQuantity("reduis la quantité à 2")).toBe(2);
+ expect(targetMarketQuantity("set the quantity to 2")).toBe(2);
 });

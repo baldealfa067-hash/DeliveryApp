@@ -8,7 +8,20 @@ import {type AiLanguage} from "@/lib/itudoo-ai-pilot-locale";
 import {phase1Text,type Phase1CopyKey} from "@/lib/itudoo-ai-phase1-copy";
 
 type Intent="stock"|"market";
+const normalizedQuantityText=(text:string)=>text.normalize("NFD").replace(/\p{M}/gu,"").trim().toLowerCase().replace(/[.!]+$/,"").replace(/\s+/g," ");
+export function targetMarketQuantity(text:string):number|null{
+ const value=normalizedQuantityText(text);
+ // These fully anchored forms are quantities, not a new action or a reduction *by* an amount.
+ const matched=/^(?:(?:(?:pra|para) a quantidade )?(?:eu )?quero |(?:(?:agora )?(?:eu )?quero que (?:voce |tu )?)?(?:reduza|reduz|baixe|baixa|altere|altera|mude|muda|deixe|deixa) (?:a quantidade )?(?:para |pra |em )|(?:a quantidade (?:e|sera) |quantidade[: ]+)|(?:je veux |reduis (?:la quantite )?a |mets (?:la quantite )?a )|(?:i (?:want|need) |(?:reduce|change|set) (?:the quantity )?to ))?([0-9]{1,6}(?:[.,][0-9]{1,3})?|um|uma|dois|duas|tres|quatro|cinco|one|two|three|four|five|un|une|deux|trois|quatre|cinq)$/.exec(value);
+ if(!matched||/\bem \S+$/.test(value))return null;
+ const names:Record<string,number>={um:1,uma:1,dois:2,duas:2,tres:3,quatro:4,cinco:5,one:1,two:2,three:3,four:4,five:5,un:1,une:1,deux:2,trois:3,quatre:4,cinq:5};
+ const q=names[matched[1]]??Number(matched[1].replace(",","."));
+ return Number.isFinite(q)&&q>=0.001&&q<=999999?q:null;
+}
+const marketAsk=(s:string)=>/\b(?:lista de (?:compras?|feira)|ficha de compras?|liste (?:d.achats|de courses)|shopping list)\b/.test(normalizedQuantityText(s));
+
 type Line={name:string;operation:"add_stock"|"rename_stock"|"create_stock"|"list_item";quantity:number|null;unit:string;new_name:string;category:"kitchen"|"bar";line_total:number|null;kind:string;uncertain:boolean};
+type PreparedPlan={intent:Intent;lines:Line[];date:string;supplier:string};
 type Preview={line:number;status:string;action?:string;enteredName?:string;name?:string;unit?:string;before?:number;after?:number;newName?:string;linkedMenuStock?:boolean};
 type MarketEdit={name:string;operation:"add"|"set"|"subtract"|"remove";quantity:number|null;unit:string|null;category:"kitchen"|"bar"|null};
 type MarketEditPlan={intent:"market_edit";edits:MarketEdit[]};
@@ -41,9 +54,11 @@ const err=(r:unknown)=>{if(!r||typeof r!=="object")throw new Error("response");r
 export function RestaurantAiPhase1({businessId,command,language,onBusy,onPending,onRoute}:{businessId:string;command:Phase1Command|null;language:AiLanguage;onBusy:(busy:boolean)=>void;onPending?:(pending:boolean)=>void;onRoute?:(route:Phase1Route,command:Phase1Command)=>void}) {
  const qc=useQueryClient();const running=useRef(false);const scope=useRef(businessId);scope.current=businessId;
  const activeMarket=useRef<MarketDraft|null>(null);
+ const pendingMarket=useRef<PreparedPlan|null>(null);
+ const lastMarketAsk=useRef<string|null>(null);
  const awaitingMarket=useRef<{date:string;supplier:string}|null>(null);
  const latest=useRef<string|null>(null);const batchId=useRef<string|null>(null);
- const [plan,setPlan]=useState<{intent:Intent;lines:Line[];date:string;supplier:string}|null>(null);
+ const [plan,setPlan]=useState<PreparedPlan|null>(null);
  const [review,setReview]=useState<Reply|null>(null);const [done,setDone]=useState<Reply|null>(null);
  const [routed,setRouted]=useState(false);
  const [working,setWorking]=useState(false);const [message,setMessage]=useState<Phase1CopyKey|null>(null);
@@ -75,15 +90,16 @@ export function RestaurantAiPhase1({businessId,command,language,onBusy,onPending
    const r=await action("itudoo_ai_create_market_draft",{p_request_id:id,p_date:p.date,p_auto:auto,
     p_supplier_name:p.supplier||null,p_items:auto?[]:p.lines.map(line=>({name:line.name,quantity:line.quantity,unit:line.unit||null,category:line.category,line_total:line.line_total}))});
    if(latest.current!==id||scope.current!==businessId)return;
-   if(r.status==="draft"&&savedMarket(r)){activeMarket.current=r;awaitingMarket.current=null;setDone(r);setReview(null);setMessage("draft");invalidate();}
+   if(r.status==="draft"&&savedMarket(r)){activeMarket.current=r;awaitingMarket.current=null;pendingMarket.current=null;lastMarketAsk.current=null;setDone(r);setReview(null);setMessage("draft");invalidate();}
    else if(r.status==="empty"&&auto){activeMarket.current=null;awaitingMarket.current={date:p.date,supplier:p.supplier};setMessage("empty");}
-   else{setReview(r);setMessage(r.status==="empty"?"empty":r.issues?.some(x=>x.field==="supplier")?"supplierIssue":"incomplete");}
+   else{setReview(r);setMessage(r.status==="empty"?"empty":r.issues?.some(x=>x.field==="supplier")?"supplierIssue":r.issues?.some(x=>x.reason==="unknown_product")?"draftUnknown":"incomplete");}
   }
  };
  useEffect(()=>{
-   if(!command){activeMarket.current=null;awaitingMarket.current=null;latest.current=null;running.current=false;setWorking(false);setRouted(false);setPlan(null);setReview(null);setDone(null);setMessage(null);return;}
+   if(!command){activeMarket.current=null;awaitingMarket.current=null;pendingMarket.current=null;lastMarketAsk.current=null;latest.current=null;running.current=false;setWorking(false);setRouted(false);setPlan(null);setReview(null);setDone(null);setMessage(null);return;}
    const current=command;latest.current=current.id;
    const draft=activeMarket.current;const awaiting=awaitingMarket.current;
+   const pending=pendingMarket.current;const recentAsk=lastMarketAsk.current;
    // Command submission is disabled while this effect prepares its result.
    setWorking(true);running.current=true;setRouted(false);setPlan(null);setReview(null);setDone(null);setMessage("reviewing");
    void(async()=>{
@@ -91,12 +107,28 @@ export function RestaurantAiPhase1({businessId,command,language,onBusy,onPending
      if(batchId.current){await action("itudoo_ai_cancel_stock_batch",{p_batch_id:batchId.current});batchId.current=null;}
      if(current.photo&&(current.photo.size>4_000_000||!["image/jpeg","image/png","image/webp"].includes(current.photo.type)))throw new Error("photo");
      let result:Plan|Phase1Route|MarketEditPlan|undefined=current.plan;
+     const qty=!current.photo&&!result?targetMarketQuantity(current.message):null;
+     if(qty!==null&&pending?.lines.length===1&&pending.lines[0].name.trim()){
+      const line=pending.lines[0];
+      if(line.line_total!==null&&line.quantity!==qty){setPlan(pending);setMessage("draftCost");return;}
+      const updated={...pending,lines:[{...line,quantity:qty,uncertain:false}]};
+      pendingMarket.current=updated;setPlan(updated);await submit(updated,current.id);return;
+     }
+     if(qty!==null&&draft){
+      const lineName=(x:MarketLine)=>x.product_name??x.productName??x.name;
+      const focus=draft.focus??(draft.lines.length===1?lineName(draft.lines[0]):undefined);
+      const candidates=draft.lines.filter(x=>focus&&lineName(x)===focus);
+      if(focus&&candidates.length===1){
+       const category=candidates[0].category;
+       result={intent:"market_edit",edits:[{name:focus,operation:"set",quantity:qty,unit:null,category:category==="bar"||category==="kitchen"?category:null}]};
+      }
+     }
      if(!result){
       const photo=current.photo?await fileData(current.photo):undefined;
       const marketContext=draft?{focus:draft.focus??null,items:draft.lines.map(x=>({
         name:x.product_name??x.productName??x.name,quantity:x.quantity,category:x.category,
       }))}:awaiting?{items:[],focus:null}:undefined;
-      const r=await supabase.functions.invoke<Plan|Phase1Route|MarketEditPlan>("itudoo-ai-ledger",{body:{action:"phase1_plan",businessId,locale:current.locale,message:current.message,photo,...(!photo&&marketContext?{marketContext}:{})}});
+      const r=await supabase.functions.invoke<Plan|Phase1Route|MarketEditPlan>("itudoo-ai-ledger",{body:{action:"phase1_plan",businessId,locale:current.locale,message:current.message,photo,...(!photo&&marketContext?{marketContext}:{}),...(!photo&&!marketContext&&recentAsk?{marketPrevious:recentAsk}:{})}});
       if(r.error||!r.data)throw new Error("identify");
       result=r.data;
      }
@@ -126,12 +158,17 @@ export function RestaurantAiPhase1({businessId,command,language,onBusy,onPending
       }
       return;
      }
-     if(result.intent!=="stock"&&result.intent!=="market"){setRouted(true);setMessage(null);onRoute?.(result as Phase1Route,current);return;}
-     if(result.intent==="market"){activeMarket.current=null;awaitingMarket.current=null;}
+     if(result.intent!=="stock"&&result.intent!=="market"){
+      if(result.intent==="clarify"&&!current.photo&&marketAsk(current.message))lastMarketAsk.current=current.message.slice(0,500);
+      setRouted(true);setMessage(null);onRoute?.(result as Phase1Route,current);return;}
+     if(result.intent==="market"){activeMarket.current=null;awaitingMarket.current=null;pendingMarket.current=null;lastMarketAsk.current=null;}
      const p=normalized(result as Plan);
      if(!p.lines.length&&!(result as Plan).automatic)p.lines=[blank(p.intent)];
-     setPlan(p);setMessage(null);
-     if((result as Plan).automatic||p.lines.every(line=>line.name&&!line.uncertain))await submit(p,current.id,(result as Plan).automatic);
+     if(p.intent==="market"&&p.lines.some(x=>x.name.trim())){
+      pendingMarket.current=p;
+     }
+     setPlan(p);setMessage(p.intent==="market"&&p.lines.length===1&&p.lines[0].name.trim()&&p.lines[0].quantity===null?"draftAskQuantity":null);
+     if((result as Plan).automatic||p.lines.every(line=>line.name&&!line.uncertain&&(p.intent!=="market"||line.quantity!==null)))await submit(p,current.id,(result as Plan).automatic);
     }catch{if(latest.current===current.id)setMessage("failed");}
     finally{if(latest.current===current.id)finish();}
    })();
@@ -139,7 +176,12 @@ export function RestaurantAiPhase1({businessId,command,language,onBusy,onPending
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[businessId,command?.id]);
  const modify=(i:number,update:Partial<Line>)=>{
-   setPlan(p=>p?{...p,lines:p.lines.map((x,index)=>index===i?{...x,...update}:x)}:p);setReview(null);setMessage(null);
+   if(plan){
+    const modified={...plan,lines:plan.lines.map((x,index)=>index===i?{...x,...update}:x)};
+    if(modified.intent==="market")pendingMarket.current=modified;
+    setPlan(modified);
+   }
+   setReview(null);setMessage(null);
  };
  const showPreview=(lines:Preview[])=>lines.map((x,i)=><li key={i}>{x.name??x.enteredName}: {x.action==="rename_stock"?x.newName:`${x.before??"—"} → ${x.after??"—"} ${x.unit??""}`}
   {x.linkedMenuStock&&<small className="block">{phase1Text("linked",command?.locale??language)}</small>}</li>);

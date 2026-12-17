@@ -24,6 +24,7 @@ const words={
  draftNotInList:["Esse produto não está nesta lista. Qual produto queres retirar?","Ce produit ne figure pas sur cette liste. Quel produit retirer ?","That item is not on this list. Which item should I remove?"],
  draftUnknown:["Não encontrei esse produto no catálogo. Qual é o nome no painel?","Produit introuvable dans le catalogue. Quel nom apparaît dans le tableau de bord ?","I couldn’t find that product. What name does the dashboard show?"],
  draftQuantity:["Essa quantidade não cabe na lista. Confirma quanto devo acrescentar ou retirar.","Cette quantité ne convient pas à la liste. Confirme combien ajouter ou retirer.","That quantity does not fit the list. Confirm how much to add or remove."],
+ draftAskQuantity:["Que quantidade queres para o produto abaixo?","Quelle quantité veux-tu pour le produit ci-dessous ?","What quantity do you want for the item below?"],
  draftFirstItem:["A lista ainda está vazia. Qual produto e quantidade queres pôr primeiro?","La liste est encore vide. Quel produit et quelle quantité veux-tu ajouter ?","The list is still empty. Which product and quantity should I add first?"],
  stale:["Uma linha mudou. Nada foi gravado. Revê e verifica novamente.","Une ligne a changé. Rien n’a été enregistré. Vérifie à nouveau.","A row changed. Nothing was saved. Review and check again."],
  failed:["Não consegui preparar ou concluir esta ação. Tenta novamente.","Impossible de préparer ou de terminer cette action. Réessaie.","I couldn’t prepare or complete this action. Try again."],
