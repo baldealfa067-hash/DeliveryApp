@@ -1,17 +1,20 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { BarChart3, Box, Home, Sparkles, Users } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { RestaurantAiReport } from "@/components/RestaurantAiReport";
+import { RestaurantAiReport, type AiDrawerConversation } from "@/components/RestaurantAiReport";
 import { useRestaurantAiPilot } from "@/components/RestaurantAiLedger";
 import { aiText, toAiLanguage, type AiLanguage } from "@/lib/itudoo-ai-pilot-locale";
 
 type Tab = "menu-pos"|"vendas"|"stock"|"fornecedores";
-export function RestaurantAiAssistant({ businessId,businessName,onNavigate }: {
-  businessId:string; businessName?:string;onNavigate?:(tab:Tab)=>void;
+export function RestaurantAiAssistant({ businessId,businessName,ownerId,onNavigate }: {
+  businessId:string; businessName?:string;ownerId?:string;onNavigate?:(tab:Tab)=>void;
 }) {
   const { t,i18n } = useTranslation();
+  // Keep the current conversation while the drawer closes. Only eligible plain text
+  // also survives same-tab refresh, scoped to this confirmed owner and restaurant.
+  const drawerConversation=useRef<AiDrawerConversation>({businessId,entries:[],turns:[]});
   const [open,setOpen]=useState(false);
   const [language,setLanguage]=useState<AiLanguage>(()=>toAiLanguage(i18n.resolvedLanguage??i18n.language));
   const {data:pilot}=useRestaurantAiPilot(businessId);
@@ -48,7 +51,7 @@ export function RestaurantAiAssistant({ businessId,businessName,onNavigate }: {
                 <span>{aiText(language,"openaiAssistant")}{businessName && <small className="block font-normal text-stone-600 lg:hidden">{businessName}</small>}</span>
               </SheetTitle> : <SheetTitle>{t("itudooAi.title")} · {t("itudooAi.personalAssistant")}</SheetTitle>}
             </SheetHeader>
-            <RestaurantAiReport key={businessId} businessId={businessId} businessName={businessName} embedded language={language} onLanguageChange={setLanguage} />
+            <RestaurantAiReport key={businessId} businessId={businessId} businessName={businessName} embedded drawerConversation={drawerConversation} threadOwnerId={ownerId} language={language} onLanguageChange={setLanguage} />
           </div>
         </div>
       </SheetContent>

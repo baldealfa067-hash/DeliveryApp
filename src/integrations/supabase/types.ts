@@ -3026,9 +3026,29 @@ export type Database = {
         Args: { p_id: string; p_business_id: string; p_bought_on: string; p_lines: Json; p_supplier_id?: string; p_method?: string }
         Returns: string
       }
+      itudoo_ai_record_receipt: {
+        Args: { p_business_id: string; p_request_id: string; p_kind: "purchase"|"expense"; p_date: string; p_method: string; p_amount: number; p_description?: string; p_supplier_id?: string; p_lines?: Json; p_photo?: string; p_new_products?: Json; p_expense_kind?: "operational"|"personal" }
+        Returns: { status: "saved"; id: string; has_photo: boolean }
+      }
+      itudoo_ai_read_receipt_photo: {
+        Args: { p_business_id: string; p_request_id: string }
+        Returns: { mime: string; data: string } | null
+      }
+      itudoo_ai_list_receipt_photos: {
+        Args: { p_business_id: string; p_kind: "purchase"|"expense"; p_ids: string[] }
+        Returns: string[]
+      }
       record_restaurant_purchase: {
         Args: { p_id: string; p_business_id: string; p_supplier_id: string; p_date: string; p_lines: Json; p_method?: string }
         Returns: undefined
+      }
+      itudoo_ai_supplier_payment_choices: {
+        Args: { p_business_id: string; p_supplier_name: string }
+        Returns: { id: string; supplierId: string; supplierName: string; purchasedOn: string; balance: number }[]
+      }
+      itudoo_ai_record_supplier_payment: {
+        Args: { p_business_id: string; p_supplier_id: string; p_purchase_id: string; p_request_id: string; p_amount: number; p_method: string; p_expected_balance: number; p_already_paid: boolean }
+        Returns: { status: "recorded"; id: string; balance_after_recording: number }
       }
       pay_restaurant_supplier: {
         Args: { p_id: string; p_purchase_id: string; p_amount: number; p_method: string }
@@ -3058,6 +3078,13 @@ export type Database = {
       }
       itudoo_ai_supplier_summary: { Args: { p_business_id: string; p_from: string; p_to: string }; Returns: Json }
       itudoo_ai_customer_debt_summary: { Args: { p_business_id: string; p_from: string; p_to: string }; Returns: Json }
+      itudoo_ai_record_payroll_payment: {
+        Args: { p_business_id: string; p_request_id: string; p_employee_id: string; p_month: string;
+          p_paid_on: string; p_amount: number; p_method: string; p_expected_balance: number; p_already_paid: boolean }
+        Returns: Json
+      }
+      itudoo_ai_payroll_payment_choices: { Args: { p_business_id: string; p_month: string }; Returns: Json }
+      itudoo_ai_payroll_pending_month: { Args: { p_business_id: string; p_month: string }; Returns: Json }
       itudoo_ai_employee_summary: { Args: { p_business_id: string; p_from: string; p_to: string }; Returns: Json }
       itudoo_ai_cash_summary: { Args: { p_business_id: string; p_from: string; p_to: string }; Returns: Json }
       itudoo_ai_profit_summary: { Args: { p_business_id: string; p_from: string; p_to: string }; Returns: Json }

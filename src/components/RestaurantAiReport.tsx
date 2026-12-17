@@ -1,9 +1,25 @@
+import { AiPayrollPaymentConversationCard } from "./AiPayrollPaymentConversationCard";
+import { isPayrollText } from "../../supabase/functions/_shared/itudoo-ai-payroll-plan";
+import { AiPriceAdviceConversationCard } from "./RestaurantAiPriceAdviceReport";
+import type { PriceAdviceProposal } from "../../supabase/functions/_shared/itudoo-ai-price-advice-plan";
+import { AiSupplierPaymentConversationCard } from "./AiSupplierPaymentConversationCard";
+import type { SupplierPaymentProposal } from "../../supabase/functions/_shared/itudoo-ai-supplier-payment-plan";
+import { AiPayrollConversationCard, RestaurantAiPayrollReport } from "./RestaurantAiPayrollReport";
+import { aiThreadSessionKey, type AiTextTurn } from "@/lib/itudoo-ai-thread-session";
+import { useRestaurantAiTextThread } from "@/hooks/useRestaurantAiTextThread";
+import { RestaurantAiStaffProfileReview } from "./RestaurantAiStaffProfileReview";
+import { typedStaffProfileRequest, type StaffProfileProposal } from "@/lib/itudoo-ai-staff-profile";
+import { RestaurantAiPurchaseReview } from "./RestaurantAiPurchaseReview";
+import { RestaurantAiExpenseReview } from "./RestaurantAiExpenseReview";
+import type { Draft } from "../../supabase/functions/_shared/itudoo-ai-ledger-draft";
+import { RestaurantAiMenuReview, type MenuProposal } from "./RestaurantAiMenuReview";
+import { cashShiftText } from "@/lib/itudoo-ai-cash-shift";
 import { ArrowUp, FileDown, Mic, Square, Paperclip, PhoneCall, RotateCcw, SlidersHorizontal, Sparkles } from "lucide-react";
 import { RestaurantAiLedger, fileData, useRestaurantAiPilotStatus, type ReceiptRequest } from "@/components/RestaurantAiLedger";
-import { RestaurantAiPhase1, voiceStockPlan, type Phase1Command, type Phase1Route } from "@/components/RestaurantAiPhase1";
+import { RestaurantAiPhase1, voiceStockPlan, type Phase1Command, type Phase1HistoryEntry, type Phase1Route } from "@/components/RestaurantAiPhase1";
 import { phase1Clarification, phase1Text } from "@/lib/itudoo-ai-phase1-copy";
 import { RestaurantAiWhatsApp } from "@/components/RestaurantAiWhatsApp";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
@@ -11,6 +27,7 @@ import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
 import { formatCFA } from "@/lib/format";
+import { reportChatLead } from "@/lib/itudoo-ai-report-chat";
 import { useAssistantLiveVoice } from "@/hooks/useAssistantLiveVoice";
 import { useAssistantVoice } from "@/hooks/useAssistantVoice";
 import { aiText, toAiLanguage, type AiLanguage, type aiCopy } from "@/lib/itudoo-ai-pilot-locale";
@@ -30,6 +47,7 @@ const modules = {
   cash: { cash_receipts: "money", orange_money_receipts: "money", closed_days: "count", cash_difference: "money" },
   profit: { gross_profit: "money", estimated_operating_result: "money", sales_without_cost: "count" },
 } as const;
+export type AiDrawerConversation={businessId:string;entries:Phase1HistoryEntry[];turns:AiTextTurn[];durableGeneration?:string|null};
 type Answer = { id: string; from: string; to: string; topic: Topic; data: Json; question?: string; explanation?: string; supplierName?: string; productName?: string; replyLanguage?: AiLanguage };
 function record(value: Json | undefined) {
   return value && typeof value === "object" && !Array.isArray(value) ? value : {};
@@ -44,19 +62,51 @@ function explicitStockRequest(message:string):StockAttempt|undefined {
 }
 const dayMs = 86_400_000;
 
-export function RestaurantAiReport({ businessId, businessName, embedded = false, language: controlled, onLanguageChange }: { businessId: string; businessName?: string; embedded?: boolean; language?: AiLanguage; onLanguageChange?: (language: AiLanguage) => void }) {
+export function RestaurantAiReport({ businessId, businessName, embedded = false, language: controlled, onLanguageChange, drawerConversation, threadOwnerId }: { businessId: string; businessName?: string; embedded?: boolean; language?: AiLanguage; onLanguageChange?: (language: AiLanguage) => void; drawerConversation?: MutableRefObject<AiDrawerConversation>; threadOwnerId?:string }) {
   const { t: baseT, i18n } = useTranslation();
   const queryClient=useQueryClient();
   const { data: pilotStatus } = useRestaurantAiPilotStatus(businessId);
   const pilot=pilotStatus?.enabled;
+  const [priceAdviceRequest,setPriceAdviceRequest]=useState<{id:string;proposal:PriceAdviceProposal;locale:AiLanguage}|null>(null);
+  const [supplierPaymentRequest,setSupplierPaymentRequest]=useState<{id:string;proposal:SupplierPaymentProposal;locale:AiLanguage}|null>(null);
+  const [staffProfileRequest,setStaffProfileRequest]=useState<{id:string;ownerScope:string;proposal:StaffProfileProposal;locale:AiLanguage}|null>(null);
+  const [payrollPaymentRequest,setPayrollPaymentRequest]=useState<{id:string;ownerScope:string;month:string;locale:AiLanguage}|null>(null);
+  const [payrollRequest,setPayrollRequest]=useState<{id:string;month:string;locale:AiLanguage}|null>(null);
+  const [purchaseReview,setPurchaseReview]=useState<{id:string;draft:Draft;locale:AiLanguage;photo?:File|null;expenseKind?:"operational"|"personal"|null}|null>(null);
+  const [menuReview,setMenuReview]=useState<{id:string;proposal:MenuProposal;locale:AiLanguage}|null>(null);
   const [phase1Command,setPhase1Command]=useState<Phase1Command|null>(null);
   const [phase1Busy,setPhase1Busy]=useState(false);
   const [phase1Pending,setPhase1Pending]=useState(false);
   const [pauseBusy,setPauseBusy]=useState(false);
   const [pauseError,setPauseError]=useState(false);
   const phase1=pilotStatus?.phase1&&!pilotStatus.demo;
-  type AgentTurn={question:string;answer:string;locale:AiLanguage};
-  const [agentTurns,setAgentTurns]=useState<AgentTurn[]>([]);
+  const localConversation=useRef<AiDrawerConversation>({businessId,entries:[],turns:[]});
+  const phase1History=drawerConversation??localConversation;
+  if(phase1History.current.businessId!==businessId)phase1History.current={businessId,entries:[],turns:[]};
+  const [agentTurns,setAgentTurns]=useState<AiTextTurn[]>(()=>phase1History.current.turns);
+  const threadSessionKey=phase1?aiThreadSessionKey(threadOwnerId,businessId):null;
+  const [resettingConversation,setResettingConversation]=useState(false);
+  const [resetConversationError,setResetConversationError]=useState(false);
+  const durableThread=useRestaurantAiTextThread(businessId,threadSessionKey,(restored,generation)=>{
+    if(phase1History.current.businessId!==businessId)return;
+    if(generation===null&&phase1History.current.entries.length)return;
+    if(generation!==null&&generation===phase1History.current.durableGeneration&&
+       restored.length&&restored.every(turn=>phase1History.current.turns.some(x=>x.question===turn.question&&x.answer===turn.answer)))return;
+    phase1History.current.durableGeneration=generation;
+    phase1History.current.turns=restored;
+    phase1History.current.entries=restored.map(({question,answer})=>({question,answer}));
+    setAgentTurns(restored);
+  });
+  const threadWords={
+    pt:{restoring:"A recuperar a conversa…",unavailable:"O histórico não está sincronizado.",resetError:"Não foi possível apagar a conversa guardada. Tenta novamente."},
+    fr:{restoring:"Récupération de la conversation…",unavailable:"L’historique n’est pas synchronisé.",resetError:"Impossible d’effacer la conversation enregistrée. Réessaie."},
+    en:{restoring:"Restoring the conversation…",unavailable:"Conversation history is not synced.",resetError:"Couldn’t erase the saved conversation. Try again."},
+  };
+  const rememberPhase1=(question:string,answer:string)=>{
+    if(phase1History.current.businessId!==businessId)return;
+    if(question.trim()&&answer.trim())phase1History.current.entries=[...phase1History.current.entries,
+      {question:question.trim().slice(0,360),answer:answer.trim().slice(0,460)}].slice(-6);
+  };
   const [agentBusy,setAgentBusy]=useState(false);
   const [stockChanges,setStockChanges]=useState<StockChange[]>([]);
   const [stockApplying,setStockApplying]=useState<string|null>(null);
@@ -135,7 +185,7 @@ export function RestaurantAiReport({ businessId, businessName, embedded = false,
       if(epoch!==voiceEpoch.current)return;
       const message=[question.trim(),text].filter(Boolean).join(" ").slice(0,2500);
       setVoiceText(text);setTranscriptReady(true);
-      if(send){setVoiceSubmitted(true); routeQuestion(message);}else{setQuestion(message);applyLanguage(inferAiLanguage(text,language));}
+      if(send){setVoiceSubmitted(true); routeQuestion(message,true,"voice");}else{setQuestion(message);applyLanguage(inferAiLanguage(text,language));}
       questionField.current?.focus();
     },
     onError:()=>setVoiceError(true),
@@ -207,12 +257,63 @@ export function RestaurantAiReport({ businessId, businessName, embedded = false,
     },
     onSuccess: (answer) => {
       setAnswers((previous) => [answer, ...previous].slice(0, 25));
+      if(phase1&&answer.question){
+        const data=record(answer.data);
+        const summary=reportChatLead({topic:answer.topic,data,supplierName:answer.supplierName},answer.replyLanguage??language);
+        rememberPhase1(answer.question,JSON.stringify({kind:"report",topic:answer.productName?"product_sales":answer.supplierName?"supplier":answer.topic,
+          name:answer.productName??answer.supplierName,from:answer.from,to:answer.to,summary}));
+      }
       if (answer.question && !answer.supplierName && !answer.productName && (!pilot || ["sales","cash","expenses"].includes(answer.topic))) explain.mutate(answer);
     },
   });
 
   const receivePhase1=(result:Phase1Route,command:Phase1Command)=>{
     const {message:question,locale}=command;
+    if(result.intent==="price_advice"){
+      if(pilot&&phase1&&threadSessionKey&&!command.photo&&result.priceAdvice)
+        setPriceAdviceRequest({id:command.id,proposal:result.priceAdvice,locale});
+      return;
+    }
+    if(result.intent==="supplier_payment_review"){
+      if(pilot&&phase1&&threadSessionKey&&!command.photo&&result.supplierPayment)
+        setSupplierPaymentRequest({id:command.id,proposal:result.supplierPayment,locale});
+      return;
+    }
+    if(result.intent==="payroll_payment_review"){
+      if(pilot&&phase1&&threadSessionKey&&!command.photo&&typeof result.month==="string"&&result.month===day.slice(0,7))
+        setPayrollPaymentRequest({id:command.id,ownerScope:threadSessionKey,month:result.month,locale});
+      return;
+    }
+    if(result.intent==="payroll_pending_month"){
+      if(pilot&&phase1&&threadSessionKey&&!command.photo&&typeof result.month==="string")
+        setPayrollRequest({id:command.id,month:result.month,locale});
+      return;
+    }
+    if(!command.photo&&result.intent==="pdf"){
+      rememberPhase1(question,JSON.stringify({kind:"pdf_request",from:result.from,to:result.to}));
+    }
+    const receiptDraft=result.intent==="purchase_review"&&result.purchase?.kind==="purchase"?result.purchase:
+      result.intent==="expense_review"&&result.expense?.kind==="expense"?result.expense:null;
+    if(receiptDraft){
+      setPurchaseReview({id:command.id,draft:receiptDraft,locale,photo:command.photo,expenseKind:result.expenseKind});
+      return;
+    }
+    if(result.intent==="menu_change"&&result.menu){
+      setMenuReview({id:command.id,proposal:result.menu,locale});
+      return;
+    }
+    if(result.intent==="report"&&result.topic==="cash_shift"){
+      const epoch=documentGeneration.current;
+      void (async()=>{
+        let data:unknown=null;
+        try{
+          const r=await supabase.functions.invoke("itudoo-ai-ledger",{body:{action:"voice_report",businessId,topic:"cash_shift",from:result.from??null,to:result.to??null,name:null}});
+          if(!r.error)data=r.data;
+        }catch{/* Report the unavailable result. */}
+        if(epoch===documentGeneration.current)setAgentTurns(rows=>[...rows,{question,answer:cashShiftText(locale,data),locale}].slice(-12));
+      })();
+      return;
+    }
     if(result.intent==="report"&&result.topic&&result.from&&result.to){
       const key=result.topic;
       const topic=key==="product_sales"?"sales":key==="supplier"?"suppliers":key as Topic;
@@ -225,17 +326,84 @@ export function RestaurantAiReport({ businessId, businessName, embedded = false,
       documentRequest.mutate({window:{from:result.from??null,to:result.to??null},locale,question,id:crypto.randomUUID(),epoch:documentGeneration.current});
       return;
     }
+    // Clarification must not lose the receipt the owner just attached.
+    if(result.intent==="clarify"&&command.photo)setPhoto(command.photo);
     const answer=result.intent==="clarify" ? phase1Clarification(result.message,locale)
       : result.message?.trim()||phase1Text(result.intent==="unsupported"?"unsupported":"shortClarify",locale);
-    setAgentTurns(rows=>[...rows,{question,answer,locale}].slice(-12));
+    const payrollPrivate=isPayrollText(question);
+    if(!command.photo&&!payrollPrivate){
+      rememberPhase1(question,answer);
+      const turn={question,answer,locale};
+      phase1History.current.turns=[...phase1History.current.turns,turn].slice(-12);
+      if(command.persistText!==false&&(result.intent==="reply"||result.intent==="clarify"))void durableThread.append(turn,command.id);
+    }
+    const safeDisplay=payrollPrivate?{pt:"Pedido privado de salário",fr:"Demande privée de salaire",en:"Private payroll request"}[locale]:question;
+    setAgentTurns(rows=>[...rows,{question:safeDisplay,answer,locale}].slice(-12));
   };
-  const routeQuestion=(message:string,allowAgent=true)=>{
+  const routeQuestion=(message:string,allowAgent=true,source:"text"|"voice"="text")=>{
     const detected=pilot?inferAiLanguage(message,language):language;
     if(pilot&&message.trim())applyLanguage(detected);
     setPdfNotice(null);
     if(phase1&&allowAgent&&(message.trim()||photo)){
-      if(phase1Busy||agentBusy)return;
-      setPhase1Command({id:crypto.randomUUID(),message:message.trim(),photo,locale:detected});
+      if(phase1Busy||agentBusy||lookup.isPending||documentRequest.isPending||durableThread.restoring||resettingConversation)return;
+      setMenuReview(null);setPurchaseReview(null);setStaffProfileRequest(null);setPayrollRequest(null);setPayrollPaymentRequest(null);setSupplierPaymentRequest(null);setPriceAdviceRequest(null);
+      const text=message.trim();
+      // The model sees only an allowlisted, de-identified request phrase. Fields
+      // remain local to this typed form, outside the planner history and photo/audio paths.
+      const privateStaffRequest=typedStaffProfileRequest(text);
+      if(privateStaffRequest){
+        setQuestion("");setClarify(false);setFollowup(false);setAwaitingPhoto("");setPhase1Command(null);
+        if(transcriptReady)setVoiceSubmitted(true);
+        if(source==="text"&&!photo&&threadSessionKey&&privateStaffRequest.intent==="staff_profile_review"){
+          const epoch=documentGeneration.current,id=crypto.randomUUID(),ownerScope=threadSessionKey;
+          const failed={
+            pt:"Não consegui preparar o perfil salarial. Nenhum registo foi criado.",
+            fr:"Impossible de préparer le profil de paie. Aucun profil n’a été créé.",
+            en:"I couldn’t prepare the payroll profile. No record was created.",
+          };
+          setAgentBusy(true);
+          void (async()=>{
+            try{
+              const result=await supabase.functions.invoke<{intent:string}>("itudoo-ai-ledger",{
+                body:{action:"phase1_staff_profile_intent",businessId,locale:detected,requestHead:privateStaffRequest.requestHead},
+              });
+              if(epoch!==documentGeneration.current)return;
+              if(result.error||result.data?.intent!=="staff_profile_review"){
+                setPdfNotice({text:failed[detected],locale:detected});return;
+              }
+              setStaffProfileRequest({id,ownerScope,proposal:privateStaffRequest.proposal,locale:detected});
+            }catch{
+              if(epoch===documentGeneration.current)setPdfNotice({text:failed[detected],locale:detected});
+            }finally{if(epoch===documentGeneration.current)setAgentBusy(false);}
+          })();
+        }else{
+          const instructions={
+            pt:"Para criar apenas o perfil salarial, escreve «Cria um perfil salarial» sem anexar um ficheiro. Completa os dados no formulário privado.",
+            fr:"Pour créer uniquement une fiche de paie, écris « Crée un profil de paie » sans pièce jointe. Complète les données dans le formulaire privé.",
+            en:"To create a payroll profile only, type “Create a payroll profile” without an attachment and fill out its private form.",
+          };
+          setPdfNotice({text:instructions[detected],locale:detected});
+        }
+        return;
+      }
+      if(!photo&&receiptMessage(text,false)==="wait_for_photo"){
+        setAwaitingPhoto(text);setQuestion("");setClarify(false);setFollowup(false);return;
+      }
+      if(!photo&&/\bpdf\b/i.test(text)){
+        const window=salesPdfWindow(text,day);
+        if(window==="clarify"){setPdfNotice({text:pdfTerms(detected).dateError,locale:detected});return;}
+        if(window){
+          setQuestion("");setClarify(false);setAwaitingPhoto("");
+          if(transcriptReady)setVoiceSubmitted(true);
+          documentRequest.mutate({window,question:text,locale:detected,id:crypto.randomUUID(),epoch:documentGeneration.current});
+          return;
+        }
+      }
+      const photoRequest=photo&&awaitingPhoto&&/^(?:|est[aá] aqui|aqui est[aá]|segue|here it is|la voici)[.! ]*$/iu.test(text)?awaitingPhoto:text;
+      if(photo&&!photoRequest){
+        setPdfNotice({text:phase1Text("photoPurpose",detected),locale:detected});return;
+      }
+      setPhase1Command({id:crypto.randomUUID(),message:photoRequest,photo,locale:detected,history:photo||isPayrollText(photoRequest)?undefined:phase1History.current.entries,persistText:source==="text"&&!isPayrollText(photoRequest)});
       setPhoto(null);setQuestion("");setClarify(false);setAwaitingPhoto("");setReceipt(null);setFollowup(false);
       if(attachment.current)attachment.current.value="";
       if(transcriptReady)setVoiceSubmitted(true);
@@ -335,7 +503,7 @@ export function RestaurantAiReport({ businessId, businessName, embedded = false,
     if(pilot&&voice.clip&&!transcriptReady&&!voiceSubmitted){
       setVoiceError(false);transcription.mutate({clip:voice.clip,epoch:voiceEpoch.current,send:true});return;
     }
-    routeQuestion(question);
+    routeQuestion(question,true,transcriptReady&&!voiceSubmitted?"voice":"text");
   };
 
   const explain = useMutation({
@@ -382,7 +550,7 @@ export function RestaurantAiReport({ businessId, businessName, embedded = false,
     });
     return fields.length ? fields.slice(0,2).join(" · ")+ "." : null;
   };
-  const display = (answer: Answer, topic: keyof typeof modules) => {
+  const display = (answer: Answer, topic: keyof typeof modules, shownStockNames = 0) => {
     const data = record(answer.topic === "all" ? record(answer.data)[topic] : answer.data);
     if (answer.productName) {
       const own=(key:keyof typeof aiCopy)=>aiText(answer.replyLanguage??language,key);
@@ -405,7 +573,7 @@ export function RestaurantAiReport({ businessId, businessName, embedded = false,
       </section>;
     }
     if (answer.supplierName && data.matched !== true) return <p className="text-sm" role="status">{l("missingSupplier")} «{answer.supplierName}».</p>;
-    const outOfStock = topic === "stock" && Array.isArray(data.out_of_stock_items) ? data.out_of_stock_items : [];
+    const outOfStock = topic === "stock" && Array.isArray(data.out_of_stock_items) ? data.out_of_stock_items.map(record).filter(item=>typeof item.name === "string").slice(shownStockNames) : [];
     return <section key={topic} className="rounded-lg border bg-card p-3">
       <h3 className="font-semibold">{typeof data.supplier_name === "string" ? data.supplier_name : t(`itudooAi.${topic}`)}</h3>
       <dl className="mt-2 space-y-1 text-sm">
@@ -419,7 +587,7 @@ export function RestaurantAiReport({ businessId, businessName, embedded = false,
         })}
       </dl>
       {!!outOfStock.length && <div className="mt-2 text-sm"><p className="font-medium">{l("stockList")}</p>
-        <ul className="list-inside list-disc">{outOfStock.map(record).filter(item=>typeof item.name === "string").map((item,i)=><li key={i}>{String(item.name)}</li>)}</ul>
+        <ul className="list-inside list-disc">{outOfStock.map((item,i)=><li key={i}>{String(item.name)}</li>)}</ul>
         {data.out_of_stock_list_truncated === true && <p>{l("stockLimit")}</p>}
       </div>}
       {topic === "cash" && <p className="mt-2 text-xs text-muted-foreground">{t("itudooAi.cashNote")}</p>}
@@ -430,9 +598,9 @@ export function RestaurantAiReport({ businessId, businessName, embedded = false,
   useEffect(() => {
     const thread = conversation.current;
     if (thread) thread.scrollTop = thread.scrollHeight;
-  }, [answers, documents, agentTurns, stockChanges, agentBusy, documentRequest.isPending, pdfNotice, lookup.isPending, lookup.isError, clarify, receipt, awaitingPhoto, followup]);
+  }, [answers, documents, agentTurns, stockChanges, menuReview, purchaseReview, staffProfileRequest, payrollRequest, payrollPaymentRequest, supplierPaymentRequest, priceAdviceRequest, agentBusy, documentRequest.isPending, pdfNotice, lookup.isPending, lookup.isError, clarify, receipt, awaitingPhoto, followup]);
 
-  const hasConversation=!!(answers.length || documents.length || documentRequest.isPending || receipt || awaitingPhoto || lookup.isPending || agentBusy || agentTurns.length || stockChanges.length || pdfNotice);
+  const hasConversation=!!(menuReview||purchaseReview||staffProfileRequest||payrollRequest||payrollPaymentRequest||supplierPaymentRequest||priceAdviceRequest||answers.length || documents.length || documentRequest.isPending || receipt || awaitingPhoto || lookup.isPending || agentBusy || agentTurns.length || stockChanges.length || pdfNotice);
   const centered=pilot&&!hasConversation;
   const suggestions = [
     { topic: "sales", key: "suggestSales" },
@@ -448,18 +616,25 @@ export function RestaurantAiReport({ businessId, businessName, embedded = false,
       <div className="flex flex-wrap items-center gap-2">
         {pilot && <span className="rounded-full border border-orange-200 bg-orange-50 px-3 py-1 text-sm text-orange-950">{pdfTerms(language).auto}</span>}
         {!pilot && <RestaurantAiWhatsApp businessId={businessId} />}
-        {(!!answers.length || !!documents.length || !!receipt || !!awaitingPhoto || agentTurns.length>0 || stockChanges.length>0) && <Button type="button" variant="ghost" className="gap-2" disabled={lookup.isPending}
-          onClick={() => { voiceEpoch.current++; documentGeneration.current++;live.stop();agentHistory.current=[];setAgentTurns([]);setStockChanges([]);setPhase1Command(null);setAgentBusy(false);setDocuments([]);setPdfNotice(null);voice.reset(); setTranscriptReady(false); setVoiceSubmitted(false); setVoiceError(false); setAnswers([]); setQuestion(""); setReceipt(null); setPhoto(null); setAwaitingPhoto(""); setFollowup(false); if(attachment.current) attachment.current.value=""; setClarify(false); lookup.reset(); }}>
+        {(!!answers.length || !!documents.length || !!receipt || !!awaitingPhoto || agentTurns.length>0 || stockChanges.length>0 || menuReview || purchaseReview || staffProfileRequest || payrollRequest || payrollPaymentRequest || supplierPaymentRequest || priceAdviceRequest) && <Button type="button" variant="ghost" className="gap-2" disabled={lookup.isPending||phase1Busy||durableThread.restoring||resettingConversation}
+          onClick={async () => {
+            setResetConversationError(false);setResettingConversation(true);
+            try{
+              if(threadSessionKey&&!await durableThread.reset()){setResetConversationError(true);return;}
+              voiceEpoch.current++; documentGeneration.current++;live.stop();agentHistory.current=[];phase1History.current.entries=[];phase1History.current.turns=[];
+              setAgentTurns([]);setStockChanges([]);setPhase1Command(null);setMenuReview(null);setPurchaseReview(null);setStaffProfileRequest(null);setPayrollRequest(null);setPayrollPaymentRequest(null);setSupplierPaymentRequest(null);setPriceAdviceRequest(null);setAgentBusy(false);setDocuments([]);setPdfNotice(null);voice.reset(); setTranscriptReady(false); setVoiceSubmitted(false); setVoiceError(false); setAnswers([]); setQuestion(""); setReceipt(null); setPhoto(null); setAwaitingPhoto(""); setFollowup(false); if(attachment.current) attachment.current.value=""; setClarify(false); lookup.reset();
+            }finally{setResettingConversation(false);}
+          }}>
           <RotateCcw className="h-4 w-4" aria-hidden="true" />{t("itudooAi.newConversation")}
         </Button>}
       </div>
     </header>
     <div className={pilot ? "flex min-w-0 flex-col gap-3" : "overflow-hidden rounded-2xl border bg-card shadow-sm"}>
-      <div className={pilot?centered?"min-w-0":"min-w-0 rounded-3xl bg-white/70":"min-w-0"}>
+      <div className="min-w-0">
       {pilot && !centered && <h2 className="sr-only">{l("conversation")}</h2>}
       <div ref={conversation} className={centered ? "flex min-h-[24dvh] flex-col justify-end px-3 pb-4 pt-8 sm:min-h-[37dvh] sm:px-6" : pilot ? "max-h-[54dvh] min-h-32 space-y-5 overflow-y-auto px-3 py-5 sm:px-6" : "max-h-[55dvh] min-h-72 space-y-5 overflow-y-auto px-4 py-6 sm:min-h-96 sm:px-8"}
         aria-live="polite">
-        {!answers.length && !agentTurns.length && !stockChanges.length && !agentBusy && !documents.length && !documentRequest.isPending && !receipt && !awaitingPhoto && <div className={pilot?"mx-auto flex max-w-3xl flex-col items-center justify-center gap-3 text-center":"mx-auto flex min-h-56 max-w-lg flex-col items-center justify-center gap-4 text-center sm:min-h-72"}>
+        {!answers.length && !agentTurns.length && !stockChanges.length && !agentBusy && !documents.length && !documentRequest.isPending && !receipt && !awaitingPhoto && !menuReview && !purchaseReview && !staffProfileRequest && !payrollRequest && !payrollPaymentRequest && !supplierPaymentRequest && !priceAdviceRequest && <div className={pilot?"mx-auto flex max-w-3xl flex-col items-center justify-center gap-3 text-center":"mx-auto flex min-h-56 max-w-lg flex-col items-center justify-center gap-4 text-center sm:min-h-72"}>
           <div className="rounded-2xl bg-primary/10 p-3 text-primary"><Sparkles className="h-6 w-6" aria-hidden="true" /></div>
           <h3 className={pilot?"text-balance text-[clamp(1.7rem,5vw,3rem)] font-semibold leading-[1.12] tracking-tight":"text-xl font-semibold sm:text-2xl"}>{pilot?l("assistantWelcome")+(businessName?" "+businessName+"?":"?"):t("itudooAi.greeting")}</h3>
           {!pilot && <div className="flex flex-wrap justify-center gap-2">
@@ -471,26 +646,47 @@ export function RestaurantAiReport({ businessId, businessName, embedded = false,
             {pilot && <Button type="button" variant="outline" size="sm" onClick={()=>routeQuestion(pdfTerms(language).example)}><FileDown className="mr-2 size-4" aria-hidden="true"/>{pdfTerms(language).example}</Button>}
           </div>}
         </div>}
-      {[...answers].reverse().map((answer) => <article key={answer.id} className="space-y-2">
-        {answer.question && <p className="ml-auto w-fit max-w-[85%] break-words rounded-2xl rounded-br-sm bg-primary/10 px-4 py-2 text-sm">{answer.question}</p>}
-        <h3 className="text-sm font-semibold">{t(`itudooAi.${answer.topic}`)}
-          {answer.topic !== "stock" && ` · ${answer.from} — ${answer.to}`}</h3>
-        {answer.topic === "all" && <div className="space-y-1 rounded-lg border bg-muted/40 p-3 text-sm">
-          <p>{t("itudooAi.previousSales")} · {cfaOrUnavailable(record(record(answer.data).previous_sales).recorded_sales)}</p>
-          {Number(record(record(answer.data).alerts).out_of_stock) > 0 && <p>{t("itudooAi.stockAlert")}</p>}
-          {Number(record(record(answer.data).alerts).overdue_debts) > 0 && <p>{t("itudooAi.debtAlert")}</p>}
-          {Number(record(record(answer.data).alerts).sales_without_cost) > 0 && <p>{t("itudooAi.costAlert")}</p>}
-        </div>}
-        {answer.topic === "all" && salesBreakdown(answer)}
-        {answer.explanation ? <p className={pilot?"whitespace-pre-line text-sm leading-relaxed":"whitespace-pre-line rounded-lg border bg-muted/40 p-3 text-sm"}>{answer.explanation}</p> : pilot && firstFacts(answer) && <p className="text-sm leading-relaxed">{firstFacts(answer)}</p>}
-        {pilot && !answer.productName && !!(answer.explanation||firstFacts(answer)) ? <details className="max-w-xl rounded-xl border bg-white/65 p-3">
-          <summary className="cursor-pointer text-sm font-medium">{aiText(answer.replyLanguage??language,"showDetails")}</summary>
-          <div className="mt-2">{answer.topic === "all" ? (Object.keys(modules) as (keyof typeof modules)[]).map(topic=>display(answer,topic)):display(answer,answer.topic)}</div>
-        </details> : <div className={answer.topic === "all" ? "grid gap-2 md:grid-cols-2" : "max-w-xl"}>
-          {answer.topic === "all" ? (Object.keys(modules) as (keyof typeof modules)[]).map((topic) => display(answer, topic))
-            : display(answer, answer.topic)}
-        </div>}
-      </article>)}
+      {[...answers].reverse().map(answer=>{
+        const locale=answer.replyLanguage??language;
+        const raw=record(answer.data);
+        const lead=pilot&&!answer.productName
+          ? (answer.topic==="all" ? reportChatLead({topic:"sales",data:record(raw.sales)},locale) : reportChatLead({topic:answer.topic,data:raw,supplierName:answer.supplierName},locale)) || answer.explanation || firstFacts(answer)
+          : answer.explanation;
+        const stockNames=pilot&&answer.topic==="stock"&&Array.isArray(raw.out_of_stock_items)
+          ? raw.out_of_stock_items.map(record).flatMap(item=>typeof item.name==="string"?[item.name]:[]).slice(0,5)
+          : [];
+        const answerCopy=pilot?i18n.getFixedT(locale):t;
+        const reportDetails=answer.topic==="all"
+          ? (Object.keys(modules) as (keyof typeof modules)[]).map(topic=>display(answer,topic))
+          : display(answer,answer.topic,stockNames.length);
+        const extra=answer.topic==="all"&&<div className="space-y-2">
+          <div className="space-y-1 text-sm">
+            <p>{t("itudooAi.previousSales")} · {cfaOrUnavailable(record(raw.previous_sales).recorded_sales)}</p>
+            {Number(record(raw.alerts).out_of_stock)>0&&<p>{t("itudooAi.stockAlert")}</p>}
+            {Number(record(raw.alerts).overdue_debts)>0&&<p>{t("itudooAi.debtAlert")}</p>}
+            {Number(record(raw.alerts).sales_without_cost)>0&&<p>{t("itudooAi.costAlert")}</p>}
+          </div>
+          {salesBreakdown(answer)}
+        </div>;
+        return <article key={answer.id} lang={pilot?locale:undefined} className="space-y-2">
+          {answer.question&&<p className="ml-auto w-fit max-w-[85%] break-words rounded-2xl rounded-br-sm bg-primary/10 px-4 py-2 text-sm">{answer.question}</p>}
+          <h3 className={pilot?"text-xs font-medium text-stone-600":"text-sm font-semibold"}>
+            {answerCopy(`itudooAi.${answer.topic}`)}
+            {answer.topic!=="stock"&&<> · <time dateTime={answer.from}>{answer.from}</time>{answer.to!==answer.from&&<> – <time dateTime={answer.to}>{answer.to}</time></>}</>}
+          </h3>
+          {!pilot&&extra}
+          {lead&&<p className={pilot?"max-w-prose whitespace-pre-line text-sm leading-relaxed text-stone-950":"whitespace-pre-line rounded-lg border bg-muted/40 p-3 text-sm"}>{lead}</p>}
+          {!!stockNames.length&&<ul aria-label={aiText(locale,"stockList")} className="list-inside list-disc space-y-1 break-words pl-2 text-sm">
+            {stockNames.map((name,i)=><li key={i}>{name}</li>)}
+          </ul>}
+          {pilot&&!answer.productName&&(lead||answer.topic==="all"||stockNames.length>0)
+            ? <details className="max-w-xl">
+              <summary className="w-fit cursor-pointer rounded px-1 py-2 text-sm font-medium text-orange-900 underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{aiText(locale,"showDetails")}</summary>
+              <div className="space-y-2 pb-2">{extra}{reportDetails}</div>
+            </details>
+            : <div className={answer.topic==="all"?"grid gap-2 md:grid-cols-2":"max-w-xl"}>{reportDetails}</div>}
+        </article>;
+      })}
         {documents.map(doc=><article key={doc.id} lang={doc.locale} className="space-y-2">
           <p className="ml-auto w-fit max-w-[85%] break-words rounded-2xl bg-orange-50 px-4 py-2 text-sm">{doc.question}</p>
           <div className="rounded-xl border border-orange-200 bg-orange-50/40 p-4">
@@ -517,10 +713,26 @@ export function RestaurantAiReport({ businessId, businessName, embedded = false,
               </div>}
           </div>
         </article>)}
-        {agentTurns.map(turn=><article key={turn.question+turn.answer} lang={turn.locale} className="space-y-2">
+        {agentTurns.map((turn,index)=><article key={index} lang={turn.locale} className="space-y-2">
           <p className="ml-auto w-fit max-w-[85%] break-words rounded-2xl bg-orange-50 px-4 py-2 text-sm">{turn.question}</p>
-          <p className="max-w-[88%] whitespace-pre-wrap rounded-2xl bg-white px-4 py-3 text-sm">{turn.answer}</p>
+          <p className="max-w-prose whitespace-pre-wrap break-words text-sm leading-relaxed">{turn.answer}</p>
         </article>)}
+        {pilot&&phase1&&threadSessionKey&&priceAdviceRequest&&<AiPriceAdviceConversationCard key={threadSessionKey+priceAdviceRequest.id}
+          businessId={businessId} proposal={priceAdviceRequest.proposal} locale={priceAdviceRequest.locale}/>}
+        {pilot&&phase1&&threadSessionKey&&supplierPaymentRequest&&<AiSupplierPaymentConversationCard key={threadSessionKey+supplierPaymentRequest.id}
+          businessId={businessId} ownerScope={threadSessionKey} proposal={supplierPaymentRequest.proposal} language={supplierPaymentRequest.locale}/>}
+        {pilot&&phase1&&threadSessionKey&&staffProfileRequest?.ownerScope===threadSessionKey&&staffProfileRequest&&
+          <RestaurantAiStaffProfileReview key={threadSessionKey+staffProfileRequest.id} businessId={businessId}
+            proposal={staffProfileRequest.proposal} language={staffProfileRequest.locale}/>}
+        {pilot&&phase1&&threadSessionKey&&payrollPaymentRequest?.ownerScope===threadSessionKey&&payrollPaymentRequest&&
+          <AiPayrollPaymentConversationCard key={threadSessionKey+payrollPaymentRequest.id}
+            businessId={businessId} day={day} month={payrollPaymentRequest.month} locale={payrollPaymentRequest.locale}/>}
+        {pilot&&phase1&&threadSessionKey&&payrollRequest&&<AiPayrollConversationCard key={threadSessionKey+payrollRequest.id}
+          businessId={businessId} day={day} month={payrollRequest.month} locale={payrollRequest.locale}/>}
+        {phase1&&purchaseReview&&(purchaseReview.draft.kind==="expense"?
+          <RestaurantAiExpenseReview key={businessId+purchaseReview.id} businessId={businessId} draft={purchaseReview.draft} language={purchaseReview.locale} photo={purchaseReview.photo} initialKind={purchaseReview.expenseKind}/>:
+          <RestaurantAiPurchaseReview key={businessId+purchaseReview.id} businessId={businessId} draft={purchaseReview.draft} language={purchaseReview.locale} photo={purchaseReview.photo}/>)}
+        {phase1&&menuReview&&<RestaurantAiMenuReview key={businessId+menuReview.id} businessId={businessId} proposal={menuReview.proposal} locale={menuReview.locale} onDismiss={()=>setMenuReview(null)}/>}
         {phase1&&<RestaurantAiPhase1 key={businessId} businessId={businessId} command={phase1Command} language={language} onBusy={setPhase1Busy} onPending={setPhase1Pending} onRoute={receivePhase1}/>}
         {phase1&&pilotStatus.providerBudget&&<div className="flex flex-wrap items-center gap-2 px-4 text-sm">
           {typeof pilotStatus.providerBudget.limit==="number"&&<span>{phase1Text("reserved",language)}: {((pilotStatus.providerBudget.reserved??0)/1e6).toFixed(2)} / {(pilotStatus.providerBudget.limit/1e6).toFixed(2)}</span>}
@@ -538,6 +750,9 @@ export function RestaurantAiReport({ businessId, businessName, embedded = false,
         </div>}
         {phase1&&pilotStatus.providerBudget?.blocked&&<p role="status" className="px-4 text-sm">{phase1Text("paused",language)}</p>}
         {phase1&&pilotStatus.providerBudget?.warning&&!pilotStatus.providerBudget.blocked&&<p role="status" className="px-4 text-sm">{phase1Text("warning",language)}</p>}
+        {durableThread.restoring&&<p role="status" className="text-sm">{threadWords[language].restoring}</p>}
+        {resetConversationError?<p role="alert" className="text-sm">{threadWords[language].resetError}</p>:
+         durableThread.unavailable&&<p role="status" className="text-sm">{threadWords[language].unavailable}</p>}
         {agentBusy&&<p role="status" className="px-4 py-2 text-sm">{l("thinking")}</p>}
         {documentRequest.isPending&&<p role="status" className="text-sm">{t("common.loading")}</p>}
         {pdfNotice&&<p role="status" className="text-sm" lang={pdfNotice.locale}>{pdfNotice.text}</p>}
@@ -568,6 +783,7 @@ export function RestaurantAiReport({ businessId, businessName, embedded = false,
           <PhoneCall className="mr-2 size-4" aria-hidden="true"/>{live.status==="live"||live.status==="connecting"?liveWords[1]:liveWords[0]}
         </Button>
         <span role="status" className="text-sm text-stone-700">{pilotStatus?.demo?liveWords[5]:live.status==="connecting"?liveWords[2]:live.status==="live"&&!live.issue?l(live.phase):live.status==="ended"?l("voiceEnded"):""}</span>
+        {phase1 && live.status==="live" && live.phase==="speaking" && <Button type="button" size="sm" variant="outline" onClick={live.interrupt}>{l("interruptReply")}</Button>}
         {live.soundBlocked && <Button type="button" size="sm" variant="outline" onClick={()=>void live.enableSound()}>{l("enableSpeaker")}</Button>}
         {live.issue && <p role={live.status==="error"?"alert":"status"} className="text-xs text-orange-900">{l(({
           limit:"voiceLimit", microphone:"voiceMicrophone", network:"voiceNetwork", startup:"voiceStartup",
@@ -598,7 +814,7 @@ export function RestaurantAiReport({ businessId, businessName, embedded = false,
         <Input ref={questionField} className={pilot?"order-first h-11 w-full basis-full border-0 bg-transparent px-1 shadow-none focus-visible:ring-0":"h-11 min-w-0 rounded-xl bg-background"} aria-label={pilot&&transcriptReady&&!voiceSubmitted?l("transcription"):t("itudooAi.question")}
           placeholder={phase1?phase1Text("composer",language):pilot?l("composer"):t("itudooAi.question")} maxLength={pilot?2500:300} value={question} onChange={(event) => setQuestion(event.target.value)} />
         {pilot && <Button type="button" variant="outline" className="h-11 shrink-0 gap-2 px-3" aria-label={l(voice.status==="recording"?"stop":"record")}
-          disabled={voice.status==="requesting"||transcription.isPending||live.status==="live"||live.status==="connecting"}
+          disabled={voice.status==="requesting"||transcription.isPending||live.status==="live"||live.status==="connecting"||durableThread.restoring||resettingConversation}
           onClick={()=>{if(voice.status==="recording")voice.stop();else{voiceEpoch.current++;setTranscriptReady(false);setVoiceSubmitted(false);setVoiceError(false);void voice.start()}}}>
           {voice.status==="recording"?<Square className="size-4"/>:<Mic className="size-4"/>}<span className="hidden xl:inline">{l(voice.status==="recording"?"stop":"record")}</span>
         </Button>}
@@ -631,6 +847,7 @@ export function RestaurantAiReport({ businessId, businessName, embedded = false,
         <Button type="submit" variant="outline" disabled={!valid || lookup.isPending}>{t("itudooAi.viewReport")}</Button>
       </form>
       {!valid && <p role="alert" className="mt-2 text-sm">{t("restaurantCompact.rangeError")}</p>}
+      {pilot&&phase1&&threadSessionKey&&<RestaurantAiPayrollReport key={threadSessionKey} businessId={businessId} day={day} locale={language}/>}
     </details>
   </section>;
 }

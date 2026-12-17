@@ -38,6 +38,7 @@ export const aiCopy = {
   thinking:["A preparar a resposta…","Préparation de la réponse…","Preparing a reply…"],
   speaking:["A responder…","Réponse en cours…","Speaking…"],
   voiceEnded:["A chamada terminou. Podes iniciar outra ou continuar por escrito.","L’appel est terminé. Relance-le ou continue par écrit.","Call ended. Start another or continue in writing."],
+  interruptReply:["Interromper resposta","Interrompre la réponse","Interrupt reply"],
   enableSpeaker:["Ativar som","Activer le son","Enable sound"],
   voiceNoReply:["A resposta está a demorar. Podes tentar novamente ou escrever a pergunta.","La réponse tarde. Réessaie ou écris ta question.","The reply is taking a while. Try again or type your question."],
   voiceLimit:["O limite diário do piloto foi atingido. Volta a tentar depois das 08:00, hora de Bissau.","La limite quotidienne du pilote est atteinte. Réessaie après 8 h, heure de Bissau.","The daily pilot limit has been reached. Try again after 8 am, Bissau time."],

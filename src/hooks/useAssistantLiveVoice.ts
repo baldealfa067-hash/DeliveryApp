@@ -1,10 +1,11 @@
+import { voiceToolDay } from "../../supabase/functions/_shared/itudoo-ai-voice-dates";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
 type VoiceIssue="microphone"|"network"|"provider"|"no_reply"|"limit"|"startup"|"response_length";
 type VoicePhase="listening"|"hearing"|"thinking"|"speaking";
 export type VoicePdfArgs={from:string|null;to:string|null;language:"pt"|"fr"|"en"};
-type LiveSession={pc?:RTCPeerConnection;channel?:RTCDataChannel;stream?:MediaStream;audio?:HTMLAudioElement;timer?:number;grace?:number;replyTimer?:number;connected?:boolean;seen:Set<string>};
+type LiveSession={pc?:RTCPeerConnection;channel?:RTCDataChannel;stream?:MediaStream;audio?:HTMLAudioElement;timer?:number;grace?:number;replyTimer?:number;connected?:boolean;interrupt?:()=>void;interruptTimer?:number;seen:Set<string>};
 export function useAssistantLiveVoice(businessId:string,locale:string,onPdf?:(args:VoicePdfArgs)=>Promise<boolean>,onStockForm?:(lines:unknown)=>boolean) {
  const [status,setStatus]=useState<"idle"|"connecting"|"live"|"error"|"ended">("idle");
  const [phase,setPhase]=useState<VoicePhase>("listening");
@@ -15,7 +16,7 @@ export function useAssistantLiveVoice(businessId:string,locale:string,onPdf?:(ar
  const current=useRef<LiveSession|null>(null);
  const clean=useCallback(()=>{
   const s=current.current;current.current=null;if(!s)return;
-  [s.timer,s.grace,s.replyTimer].forEach(t=>{if(t!==undefined)window.clearTimeout(t)});
+  [s.timer,s.grace,s.replyTimer,s.interruptTimer].forEach(t=>{if(t!==undefined)window.clearTimeout(t)});
   if(s.channel){s.channel.onmessage=null;s.channel.close();}
   if(s.pc){s.pc.onconnectionstatechange=null;s.pc.ontrack=null;s.pc.close()}
   s.stream?.getTracks().forEach(track=>track.stop());
@@ -56,7 +57,16 @@ export function useAssistantLiveVoice(businessId:string,locale:string,onPdf?:(ar
    microphoneTracks.forEach(track=>pc.addTrack(track,stream));
    const channel=pc.createDataChannel("oai-events");s.channel=channel;
    let working=false, queuedResult=false, playing=false, pendingTools=0, pdfCalls=0;
-   let playbackId:string|undefined;
+   let playbackId:string|undefined, generatingId:string|undefined, interruptErrorId:string|undefined;
+   s.interrupt=()=>{
+    if(!active()||!playing||s.interruptTimer!==undefined||channel.readyState!=="open")return;
+    if(working&&(!playbackId||playbackId===generatingId)){
+     interruptErrorId=crypto.randomUUID();
+     channel.send(JSON.stringify({type:"response.cancel",event_id:interruptErrorId,...(generatingId?{response_id:generatingId}:{})}));
+    }
+    channel.send(JSON.stringify({type:"output_audio_buffer.clear"}));
+    s.interruptTimer=window.setTimeout(()=>fail("network"),5000);
+   };
    const answerTool=()=>{if(active()&&!working&&!pendingTools&&queuedResult&&channel.readyState==="open"){
       queuedResult=false;channel.send(JSON.stringify({type:"response.create"}));
    }};
@@ -69,16 +79,17 @@ export function useAssistantLiveVoice(businessId:string,locale:string,onPdf?:(ar
      case "input_audio_buffer.speech_stopped":
       if(playing)break;
       clearReply();setPhase("thinking");s.replyTimer=window.setTimeout(()=>{if(active())setIssue("no_reply")},18000);break;
-     case "response.created":working=true;setIssue(null);if(!playing)setPhase("thinking");break;
+     case "response.created":working=true;generatingId=message.response?.id;setIssue(null);if(!playing)setPhase("thinking");break;
      case "output_audio_buffer.started":
       // Use the WebRTC playback events, not generation events: audio can still be playing after response.done.
       playing=true;playbackId=typeof message.response_id==="string"?message.response_id:undefined;
       enableMicrophone(false);clearReply();setIssue(null);setPhase("speaking");break;
      case "output_audio_buffer.stopped":case "output_audio_buffer.cleared":
       if(!playing||(playbackId&&message.response_id&&playbackId!==message.response_id))break;
+      window.clearTimeout(s.interruptTimer);s.interruptTimer=undefined;
       playing=false;playbackId=undefined;enableMicrophone(true);setPhase(working?"thinking":"listening");break;
      case "response.done":
-      working=false;answerTool();clearReply();if(message.response?.status==="failed"||message.response?.status==="incomplete"){setIssue(message.response?.status_details?.reason==="max_output_tokens"?"response_length":"provider");if(!playing)setPhase("listening");}
+      working=false;generatingId=undefined;answerTool();clearReply();if(message.response?.status==="failed"||message.response?.status==="incomplete"){setIssue(message.response?.status_details?.reason==="max_output_tokens"?"response_length":"provider");if(!playing)setPhase("listening");}
       else if(message.response?.status==="cancelled"&&!playing)setPhase("listening");
       break;
      case "response.function_call_arguments.done":{
@@ -89,16 +100,16 @@ export function useAssistantLiveVoice(businessId:string,locale:string,onPdf?:(ar
       let output:unknown=message.name==="sales_pdf"?{created:false}:message.name==="prepare_stock_form"?{prepared:false}:{ok:false,error:"report_unavailable"};
       try{
        const args=JSON.parse(message.arguments);
-       const date=(v:unknown)=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v);
+       const from=voiceToolDay(args.from),to=voiceToolDay(args.to);
        if(message.name==="sales_pdf"){
-        if(pdfCalls<3&&(args.from===null&&args.to===null||date(args.from)&&date(args.to))&&["pt","fr","en"].includes(args.language)){
+        if(pdfCalls<3&&(from===null&&to===null||typeof from==="string"&&typeof to==="string")&&["pt","fr","en"].includes(args.language)){
          pdfCalls++;
-         output={created:await pdf.current?.(args)??false};
+         output={created:await pdf.current?.({...args,from,to})??false};
         }
        }else if(message.name==="prepare_stock_form"){
         output={prepared:stockForm.current?.(args.lines)??false};
-       }else if(typeof args.topic==="string"&&(args.from===null||date(args.from))&&(args.to===null||date(args.to))&&(args.name===null||typeof args.name==="string"&&args.name.length<=120)){
-        const {data,error}=await supabase.functions.invoke("itudoo-ai-ledger",{body:{action:"voice_report",businessId,topic:args.topic,from:args.from,to:args.to,name:args.name}});
+       }else if(typeof args.topic==="string"&&from!==undefined&&to!==undefined&&(args.name===null||typeof args.name==="string"&&args.name.length<=120)){
+        const {data,error}=await supabase.functions.invoke("itudoo-ai-ledger",{body:{action:"voice_report",businessId,topic:args.topic,from,to,name:args.name}});
         if(!error&&data?.ok===true)output=data;
         else {
          const context=(error as {context?:Response}|null)?.context;
@@ -116,7 +127,7 @@ export function useAssistantLiveVoice(businessId:string,locale:string,onPdf?:(ar
       }
       break;
      }
-     case "error":clearReply();setIssue("provider");if(!playing)setPhase("listening");break;
+     case "error":if(interruptErrorId&&message.error?.event_id===interruptErrorId&&message.error?.code==="response_cancel_not_active")break;clearReply();setIssue("provider");if(!playing)setPhase("listening");break;
     }
    };
    const offer=await pc.createOffer();
@@ -138,5 +149,5 @@ export function useAssistantLiveVoice(businessId:string,locale:string,onPdf?:(ar
    await pc.setRemoteDescription({type:"answer",sdp:data.sdp});
   }catch(error){fail(error instanceof DOMException&&["NotAllowedError","NotFoundError","NotReadableError","SecurityError"].includes(error.name)?"microphone":"network")}
  };
- return {status,phase,issue,soundBlocked,start,stop,enableSound};
+ return {status,phase,issue,soundBlocked,start,stop,enableSound,interrupt:()=>current.current?.interrupt?.()};
 }

@@ -15,6 +15,8 @@ import { searchKey } from "@/lib/searchKey";
 import { useRestaurantPrint } from "@/components/RestaurantPrintContext";
 import { downloadReceiptPdf, printTicket, type RestaurantPrintDocument } from "@/lib/restaurantPrint";
 import { whatsappNumber } from "@/lib/whatsapp";
+import { RecordedReceiptPhoto, useRecordedReceiptPhotos } from "@/components/RestaurantAiReceiptPhoto";
+import { toAiLanguage } from "@/lib/itudoo-ai-pilot-locale";
 
 const selectClass = "h-10 w-full rounded-md border bg-background px-2 text-sm";
 type Method = "cash" | "orange_money";
@@ -318,13 +320,14 @@ export function RestaurantSuppliers({ businessId }: { businessId: string }) {
 }
 
 export function RestaurantPurchases({ businessId }: { businessId: string }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const qc = useQueryClient();
   const products = useCatalog(businessId);
   const suppliers = useSuppliers(businessId);
   const businessDay = todayInBissau();
   const [date, setDate] = useState(businessDay);
   const purchases = usePurchases(businessId, date);
+  const purchasePhotos=useRecordedReceiptPhotos(businessId,"purchase",(purchases.data??[]).map(row=>row.id));
   const [supplier, setSupplier] = useState("");
   const [method, setMethod] = useState<Method | "">("");
   const [productPickerOpen, setProductPickerOpen] = useState(false);
@@ -442,6 +445,7 @@ export function RestaurantPurchases({ businessId }: { businessId: string }) {
       {purchases.data?.map((purchase) => (
         <details key={purchase.id} className="rounded-lg border bg-card p-3 text-sm">
           <summary className="cursor-pointer font-medium">{purchase.supplier_name} · {formatCFA(purchase.total)} · {t("restaurantOps.balance")} {formatCFA(purchase.total - purchase.paid_amount)}</summary>
+          {purchasePhotos.data?.has(purchase.id)&&<RecordedReceiptPhoto businessId={businessId} id={purchase.id} language={toAiLanguage(i18n.resolvedLanguage??i18n.language)}/>}
           {Array.isArray(purchase.lines) && <ul className="mt-2 space-y-1">
             {purchase.lines.map((line, index) => {
               if (!line || typeof line !== "object" || Array.isArray(line)) return null;
@@ -457,7 +461,7 @@ export function RestaurantPurchases({ businessId }: { businessId: string }) {
 }
 
 export function RestaurantExpenses({ businessId }: { businessId: string }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const qc = useQueryClient();
   const businessDay = todayInBissau();
   const [date, setDate] = useState(businessDay);
@@ -489,6 +493,7 @@ export function RestaurantExpenses({ businessId }: { businessId: string }) {
     },
   });
   const purchases = usePurchases(businessId, date);
+  const expensePhotos=useRecordedReceiptPhotos(businessId,"expense",(expenses.data??[]).map(row=>row.id));
   const save = useMutation({
     mutationFn: async () => {
       const { error } = await supabase.from("restaurant_expenses").insert({
@@ -571,6 +576,7 @@ export function RestaurantExpenses({ businessId }: { businessId: string }) {
           <span>{expense.description} · {t(`restaurantOps.${expense.kind}`)}
             {expense.category && ` · ${t(`restaurantOps.${expense.category}`)}`} · {t(`cashier.${expense.payment_method}`)}</span>
           <strong>{formatCFA(expense.amount)}</strong>
+          {expensePhotos.data?.has(expense.id)&&<RecordedReceiptPhoto businessId={businessId} id={expense.id} language={toAiLanguage(i18n.resolvedLanguage??i18n.language)}/>}
         </div>
       ))}
     </div>

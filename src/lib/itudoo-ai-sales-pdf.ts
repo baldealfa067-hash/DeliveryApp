@@ -22,20 +22,39 @@ export type PdfWindow={from:string|null;to:string|null};
 export function salesPdfWindow(text:string,day:string):PdfWindow|"clarify"|null{
  const m=fold(text);
  if(!/\b(?:pdf|ficheiro|fichier|file|documento?|rapport|report|relatorio)\b/.test(m)|| !/\b(?:sales|vendas?|ventes?)\b/.test(m))return null;
+ const iso=(n:number)=>new Date(n).toISOString().slice(0,10);
+ const today=/\b(?:hoje|today|aujourd)\b/.test(m);
+ const yesterday=/\b(?:ontem|yesterday|hier)\b/.test(m);
+ const previous=iso(Date.parse(day)-86400000);
  const dates=m.match(/\b\d{4}-\d{2}-\d{2}\b/g);
  if(dates){
   if(dates.length>2||dates.some(d=>Number.isNaN(Date.parse(d))||new Date(d).toISOString().slice(0,10)!==d||d>day))return "clarify";
+  if(dates.length===1&&/\b(?:desde|from|depuis|de|do)\s+\d{4}-\d{2}-\d{2}\s+(?:ate|to|jusqu a)\s+(?:hoje|today|aujourd)\b/.test(m))
+    return {from:dates[0],to:day};
+  if(today||yesterday)return "clarify";
+  if(dates.length===1&&/\b(?:ate|jusqu a|before|avant)\s+\d{4}-\d{2}-\d{2}\b/.test(m))return "clarify";
+  if(dates.length===1&&/\b(?:desde|since|depuis)\s+\d{4}-\d{2}-\d{2}\b/.test(m))return {from:dates[0],to:day};
   const [from,to=from]=dates;return from<=to?{from,to}:"clarify";
  }
- if(/\b(?:todas?|todo|toute?s?|hist[oó]rico|historique|all|entire|toutes)\b/.test(m)&&
-    !/\b(?:hoje|ontem|semana|month|week|aujourd|hier|mois|semaine|today|yesterday|last)\b/.test(m))return {from:null,to:null};
- if(/\b(?:hoje|today|aujourd)\b/.test(m))return {from:day,to:day};
+ const toToday=/\b(?:desde\s+(?:o\s+)?(?:dia\s+)?|(?:do|de)\s+(?:dia\s+)?|from\s+the\s+|du\s+)(\d{1,2})(?:st|nd|rd|th)?(?:\s+deste mes)?\s+(?:ate|a|to|jusqu a)\s+(?:hoje|today|aujourd)\b/.exec(m);
+ if(toToday){
+  const from=day.slice(0,7)+"-"+toToday[1].padStart(2,"0");
+  return Number(toToday[1])>=1&&from<=day?{from,to:day}:"clarify";
+ }
+ if(/\b(?:de|desde|from|depuis|d)\s+(?:ontem|yesterday|hier)(?:\s+(?:ate|a|to|jusqu a)\s+(?:hoje|today|aujourd))?\b/.test(m)){
+  const linksToday=/\b(?:ate|a|to|jusqu a)\s+(?:hoje|today|aujourd)\b/.test(m);
+  if(today&&!linksToday||!today&&/\b(?:ate|to|jusqu)\b|\d/.test(m))return "clarify";
+  if(!today&&!/\b(?:desde|depuis|from)\s+(?:ontem|yesterday|hier)\b/.test(m))return {from:previous,to:previous};
+  return {from:previous,to:day};
+ }
+ if(/\b(?:desde|between|entre|ate|from|jusqu|depuis)\b|\d/.test(m))return "clarify";
  const [y,mo]=day.split("-").map(Number);
- const iso=(n:number)=>new Date(n).toISOString().slice(0,10);
  if(/\b(?:mes passado|last month|mois dernier)\b/.test(m))return {from:iso(Date.UTC(y,mo-2,1)),to:iso(Date.UTC(y,mo-1,0))};
  if(/\b(?:este mes|this month|ce mois)\b/.test(m))return {from:day.slice(0,7)+"-01",to:day};
- if(/\b(?:ontem|yesterday|hier)\b/.test(m)){const d=iso(Date.parse(day)-86400000);return {from:d,to:d}}
- if(/\b(?:semana|week|semaine|month|mois|ano|year|annee|desde|between|entre|ultim[oa]s?|last|periodo|periode|period)\b|\b(?:de|do|ultimo|proximo|neste) mes\b|\d/.test(m))return "clarify";
+ if(/\b(?:semana|week|semaine|month|mois|ano|year|annee|ultim[oa]s?|last|periodo|periode|period)\b|\b(?:de|do|ultimo|proximo|neste) mes\b/.test(m))return "clarify";
+ if(today&&yesterday)return "clarify";
+ if(today)return {from:day,to:day};
+ if(yesterday)return {from:previous,to:previous};
  return {from:null,to:null};
 }
 type SalesRow={month:string;amount:number;orders:number};
