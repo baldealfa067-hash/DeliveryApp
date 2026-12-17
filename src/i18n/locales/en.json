@@ -110,6 +110,9 @@
     "saved": "Neighborhoods saved."
   },
   "cashierOpening": {
+    "shiftHistory": "Shift history",
+    "dailyCountChanged": "New activity since confirmation. Check the count again.",
+    "dailyCountPending": "Awaiting confirmation",
     "dailyCount": "Daily count",
     "dailyCountHint": "Confirm the count for this date only. This does not close or change the shift.",
     "confirmDailyCount": "Confirm daily count",

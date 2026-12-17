@@ -110,6 +110,9 @@
     "saved": "Quartiers enregistrés."
   },
   "cashierOpening": {
+    "shiftHistory": "Historique des services",
+    "dailyCountChanged": "Nouveaux mouvements depuis la confirmation. Vérifie à nouveau.",
+    "dailyCountPending": "À confirmer",
     "dailyCount": "Comptage journalier",
     "dailyCountHint": "Confirme seulement le comptage de cette date, sans clôturer ni modifier le service.",
     "confirmDailyCount": "Confirmer le comptage du jour",

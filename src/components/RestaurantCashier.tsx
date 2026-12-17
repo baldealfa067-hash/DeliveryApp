@@ -22,8 +22,9 @@ export function RestaurantCashier({ businessId, userId, businessName, view = "cl
   const businessDay = useRestaurantBusinessDay();
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const day = selectedDay ?? businessDay;
-  const [showDailyCount, setShowDailyCount] = useState(false);
   const dailyCountPilot = businessId === DAILY_COUNT_PILOT_BUSINESS_ID;
+  const [showDailyOverride, setShowDailyOverride] = useState<boolean | null>(null);
+  const showDailyCount = showDailyOverride ?? dailyCountPilot;
   const settings = useRestaurantCashierSettings(businessId, view === "closing");
   const report = useQuery({
     queryKey: ["restaurant-cashier", businessId, userId, day],
@@ -40,10 +41,17 @@ export function RestaurantCashier({ businessId, userId, businessName, view = "cl
 
   if (view === "closing" && settings.isError) return <Button variant="outline" onClick={() => void settings.refetch()}>{t("common.tryAgain")}</Button>;
   if (view === "closing" && settings.isPending) return <p role="status">{t("common.loading")}</p>;
-  if (view === "closing" && settings.data && !showDailyCount) return <div className="space-y-3">
-    <RestaurantCashierSessions businessId={businessId} userId={userId} mode={settings.data.mode} />
-    <Button type="button" variant="outline" onClick={() => setShowDailyCount(true)}>{t(dailyCountPilot ? "cashierOpening.dailyCount" : "cashierOpening.dailyHistory")}</Button>
-  </div>;
+  if (view === "closing" && settings.data && !showDailyCount) {
+    const dailyButton = <Button type="button" variant="outline" onClick={() => {
+      setSelectedDay(null);
+      setShowDailyOverride(true);
+    }}>{t(dailyCountPilot ? "cashierOpening.dailyCount" : "cashierOpening.dailyHistory")}</Button>;
+    return <div className="space-y-3">
+      {dailyCountPilot && dailyButton}
+      <RestaurantCashierSessions businessId={businessId} userId={userId} mode={settings.data.mode} />
+      {!dailyCountPilot && dailyButton}
+    </div>;
+  }
 
   return (
     <div className="space-y-4">
@@ -59,7 +67,10 @@ export function RestaurantCashier({ businessId, userId, businessName, view = "cl
         <section className="space-y-3 rounded-lg border bg-card p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-semibold">{showDailyCount ? t(dailyCountPilot ? "cashierOpening.dailyCount" : "cashierOpening.dailyHistory") : t("restaurantPos.closing")}</h2>
-            {showDailyCount && <Button type="button" variant="outline" onClick={() => setShowDailyCount(false)}>{t("cashierOpening.sessions")}</Button>}
+            {showDailyCount && settings.data && <Button type="button" variant="outline" onClick={() => {
+              setSelectedDay(null);
+              setShowDailyOverride(false);
+            }}>{t(dailyCountPilot ? "cashierOpening.shiftHistory" : "cashierOpening.sessions")}</Button>}
           </div>
           <p className="text-sm text-muted-foreground">{t("cashier.myPayments")}</p>
           <p className="text-xs text-muted-foreground">{t("cashier.businessDay")}</p>
@@ -102,12 +113,17 @@ function CountForm({ businessId, day, summary, readOnly, daily }: { businessId: 
     { method: "cash", value: cash, setValue: setCash, expected: summary.cash },
     { method: "orange_money", value: orange, setValue: setOrange, expected: summary.orange },
   ];
-  const countsMatch = summary.counted_cash !== null && summary.counted_orange !== null
-    && Number(cash) === summary.counted_cash && Number(orange) === summary.counted_orange
-    && summary.expected_cash === summary.cash && summary.expected_orange === summary.orange
-    && summary.expected_sales === summary.sale_count;
+  const hasCount = summary.counted_cash !== null && summary.counted_orange !== null;
+  const postedCountIsCurrent = hasCount && summary.expected_cash === summary.cash
+    && summary.expected_orange === summary.orange && summary.expected_sales === summary.sale_count;
+  const countsMatch = postedCountIsCurrent
+    && Number(cash) === summary.counted_cash && Number(orange) === summary.counted_orange;
   return (
     <div className="space-y-3 text-sm">
+      {daily && !readOnly && <p role="status" className="text-muted-foreground">
+        {t(postedCountIsCurrent ? "cashier.countSaved" : hasCount
+          ? "cashierOpening.dailyCountChanged" : "cashierOpening.dailyCountPending")}
+      </p>}
       <p className="font-medium">{t("cashier.saleCount", { count: summary.sale_count })} · {formatCFA(summary.cash + summary.orange)}</p>
       <div className="grid gap-3 sm:grid-cols-2">
         {inputs.map(({ method, value, setValue, expected }) => {
@@ -128,7 +144,7 @@ function CountForm({ businessId, day, summary, readOnly, daily }: { businessId: 
           );
         })}
       </div>
-      {countsMatch && <p>{t("cashier.countSaved")}</p>}
+      {countsMatch && (!daily || readOnly) && <p>{t("cashier.countSaved")}</p>}
       {!readOnly && <Button type="button" disabled={countsMatch || !cash || !orange || save.isPending} onClick={() => save.mutate()}>
         {daily ? t("cashierOpening.confirmDailyCount", { defaultValue: "Confirmar contagem do dia" }) : t("cashier.saveCount")}
       </Button>}

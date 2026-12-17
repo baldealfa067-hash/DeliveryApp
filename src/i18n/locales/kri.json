@@ -110,6 +110,9 @@
     "saved": "Bairus guardadu."
   },
   "cashierOpening": {
+    "shiftHistory": "Istóriku di turnus",
+    "dailyCountChanged": "I ten moviments nobus dipus di konfirmason. Konfiri di nobu.",
+    "dailyCountPending": "Pa konfirma",
     "dailyCount": "Kontajen di dia",
     "dailyCountHint": "Konfirma só kontajen di es data. I ka ta fitsa nin muda turnu.",
     "confirmDailyCount": "Konfirma kontajen di dia",
