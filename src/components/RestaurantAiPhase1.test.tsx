@@ -58,3 +58,51 @@ it("se não percebe, admite; se só falta um dado, faz a pergunta específica",(
  expect(phase1Clarification("Qual é o dado ou a alteração que queres?","pt")).toMatch(/^Não consegui perceber/);
  expect(phase1Clarification("Qual é o nome do fornecedor?","pt")).toBe("Qual é o nome do fornecedor?");
 });
+
+it("leva o mesmo rascunho de uma mensagem à seguinte e limpa a referência numa conversa nova",async()=>{
+ const water=(quantity:number)=>({name:"Água",quantity,unit:"un",category:"kitchen"});
+ const edit=(operation:"set"|"subtract",quantity:number)=>({name:"Água",operation,quantity,unit:null,category:null});
+ const draft=(quantity:number)=>({status:"draft",list_id:"same-list",date:day,lines:[water(quantity)],focus:"Água"});
+ invoke.mockReset().mockResolvedValueOnce({data:{intent:"market",planned_on:day,automatic:true,lines:[]}})
+  .mockResolvedValueOnce({data:{intent:"market_edit",edits:[edit("set",2)]}})
+  .mockResolvedValueOnce({data:{intent:"market_edit",edits:[edit("subtract",1)]}})
+  .mockResolvedValueOnce({data:{intent:"clarify",message:null}});
+ rpc.mockReset().mockImplementation(async name=>({data:name==="itudoo_ai_stock_batch_receipts"?[]:draft(3)}));
+ const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
+ const panel=(command:Phase1Command|null)=><QueryClientProvider client={client}><RestaurantAiPhase1 businessId="synthetic" command={command} onBusy={()=>{}} language="pt"/></QueryClientProvider>;
+ const view=render(panel({id:"create",message:"Cria uma lista",locale:"pt"}));
+ await screen.findByText("Água: 3 un");
+ rpc.mockImplementation(async name=>({data:name==="itudoo_ai_stock_batch_receipts"?[]:draft(2)}));
+ view.rerender(panel({id:"add",message:"Põe duas águas",locale:"pt"}));
+ await screen.findByText("Água: 2 un");
+ expect(invoke.mock.calls[1][1].body.marketContext.items).toEqual([ {name:"Água",quantity:3,category:"kitchen"} ]);
+ rpc.mockImplementation(async name=>({data:name==="itudoo_ai_stock_batch_receipts"?[]:draft(1)}));
+ view.rerender(panel({id:"subtract",message:"Tira uma",locale:"pt"}));
+ await screen.findByText("Água: 1 un");
+ const writes=rpc.mock.calls.filter(([name])=>name!=="itudoo_ai_stock_batch_receipts");
+ expect(writes.map(([name,args])=>[name,args.p_list_id??null])).toEqual([
+  ["itudoo_ai_create_market_draft",null],["itudoo_ai_edit_market_draft","same-list"],["itudoo_ai_edit_market_draft","same-list"],
+ ]);
+ expect(writes[2][1].p_before).toEqual([water(2)]);
+ expect(invoke.mock.calls[2][1].body.marketContext.focus).toBe("Água");
+ view.rerender(panel(null));
+ view.rerender(panel({id:"new-thread",message:"Tira uma",locale:"pt"}));
+ await waitFor(()=>expect(invoke.mock.calls[3][1].body).not.toHaveProperty("marketContext"));
+});
+
+it("sem sugestões automáticas, usa a próxima mensagem para guardar o primeiro artigo",async()=>{
+ invoke.mockReset().mockResolvedValueOnce({data:{intent:"market",planned_on:day,automatic:true,lines:[]}})
+  .mockResolvedValueOnce({data:{intent:"market_edit",edits:[{name:"Água",operation:"set",quantity:2,unit:null,category:null}]}});
+ rpc.mockReset().mockImplementation(async(name,args)=>({data:name==="itudoo_ai_stock_batch_receipts"?[]:args.p_auto?
+  {status:"empty"}:{status:"draft",list_id:"new-list",date:day,lines:[{name:"Água",quantity:2,unit:"un"}]}}));
+ const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
+ const panel=(command:Phase1Command)=><QueryClientProvider client={client}><RestaurantAiPhase1 businessId="synthetic" command={command} onBusy={()=>{}} language="pt"/></QueryClientProvider>;
+ const view=render(panel({id:"create",message:"Cria uma lista",locale:"pt"}));
+ await screen.findByText(/Não há dados suficientes/);
+ view.rerender(panel({id:"add",message:"Põe duas águas",locale:"pt"}));
+ await screen.findByText("Água: 2 un");
+ expect(invoke.mock.calls[1][1].body.marketContext).toEqual({items:[],focus:null});
+ expect(rpc.mock.calls.filter(([name])=>name==="itudoo_ai_edit_market_draft")).toHaveLength(0);
+ expect(rpc.mock.calls.find(([name,args])=>name==="itudoo_ai_create_market_draft"&&!args.p_auto)?.[1].p_items)
+  .toEqual([{name:"Água",quantity:2,unit:null,category:"kitchen",line_total:null}]);
+});

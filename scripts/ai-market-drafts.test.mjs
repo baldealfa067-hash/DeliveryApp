@@ -29,21 +29,43 @@ try{
  const aliasMigration=(await readdir("supabase/migrations")).find(x=>x.endsWith("_itudoo_ai_market_safe_catalog_aliases.sql"));
  assert.ok(aliasMigration);
  await db.exec(await readFile("supabase/migrations/"+aliasMigration,"utf8"));
+ const conversationMigration=(await readdir("supabase/migrations")).find(x=>x.endsWith("_itudoo_ai_market_conversation.sql"));
+ assert.ok(conversationMigration);
+ await db.exec(await readFile("supabase/migrations/"+conversationMigration,"utf8"));
+ const edit=async(list,edits,{id=crypto.randomUUID(),business=X,before=list.lines}={})=>(await db.query(
+ 'select public.itudoo_ai_edit_market_draft($1,$2,$3,$4::jsonb,$5::jsonb) as x',
+ [business,list.list_id,id,JSON.stringify(before),JSON.stringify(edits)])).rows[0].x;
  const use=async(role,sub)=>{await db.exec('RESET ROLE');await db.query("select set_config('request.jwt.claim.sub',$1,false)",[sub]);await db.exec('SET ROLE '+role)};
  const draft=async(k,{items=[],auto=true,business=X,supplier=null}={})=>(await db.query("select public.itudoo_ai_create_market_draft($1,$2,date '2026-12-17',$3,$4::jsonb,$5) as x",[business,k,auto,JSON.stringify(items),supplier])).rows[0].x;
  const discard=async(id,business=X)=>(await db.query('select public.itudoo_ai_delete_market_draft($1,$2) as x',[business,id])).rows[0].x;
  await use('authenticated',A);
  const first=await draft(r1); assert.equal(first.status,'draft'); assert.equal(first.lines[0].quantity,2); assert.equal(first.criterion.lookback_days,7);
  assert.equal((await draft(r1)).list_id,first.list_id);
+ const set=[{name:"Águas",operation:"set",quantity:2}];
+ const subtract=[{name:"Água",operation:"subtract",quantity:1}];
+ const fixed=await edit(first,set);
+ assert.equal(fixed.status,"draft"); assert.equal(fixed.list_id,first.list_id);
+ assert.equal(fixed.focus,"Água"); assert.equal(fixed.lines[0].quantity,2);
+ const retry=crypto.randomUUID();
+ const lowered=await edit(fixed,subtract,{id:retry});
+ assert.equal(lowered.list_id,first.list_id); assert.equal(lowered.lines[0].quantity,1);
+ assert.equal((await edit(fixed,subtract,{id:retry})).lines[0].quantity,1);
+ assert.equal((await edit(fixed,set,{id:retry})).status,"invalid");
+ assert.equal((await edit(fixed,set)).status,"stale");
+ assert.equal((await edit(lowered,[{name:"Água",operation:"remove"}])).status,"would_empty");
+ assert.equal((await edit(lowered,[{name:"Água",operation:"add",quantity:3},{name:"produto inexistente",operation:"add",quantity:2}])).status,"needs_input");
+ assert.equal((await draft(r1)).lines[0].quantity,1,"failed edit must be atomic");
+ assert.equal((await db.query("SELECT count(*)::int n FROM public.restaurant_market_lists WHERE business_id=$1",[X])).rows[0].n,1);
+
  const manual=await draft(r2,{auto:false,items:[{name:'Águas',quantity:2,unit:'unidades',category:'bar'}],supplier:'fornecedor'});
  assert.equal(manual.status,'draft'); assert.equal(manual.supplier,'Fornecedor'); assert.equal(manual.lines[0].category,'bar'); assert.equal(manual.lines[0].product_id,P);
  assert.equal((await draft(r3,{auto:false,items:[{name:'água falsa',quantity:2}]})).status,'needs_input');
- await use('authenticated',B);await assert.rejects(()=>draft(r3),/Acesso negado/);assert.equal((await discard(first.list_id,Y)).status,'unavailable');
- await use('authenticated',C);await assert.rejects(()=>draft(r3),/Acesso negado/);
- await use('anon','');await assert.rejects(()=>draft(r3),/permission denied/);
- await use('authenticated',A);assert.equal((await discard(first.list_id)).status,'deleted');assert.equal((await draft(r1)).status,'discarded');
+ await use('authenticated',B);await assert.rejects(()=>draft(r3),/Acesso negado/);await assert.rejects(()=>edit(lowered,set),/Acesso negado/);assert.equal((await edit(lowered,set,{business:Y})).status,'unavailable');assert.equal((await discard(first.list_id,Y)).status,'unavailable');
+ await use('authenticated',C);await assert.rejects(()=>draft(r3),/Acesso negado/);await assert.rejects(()=>edit(lowered,set),/Acesso negado/);
+ await use('anon','');await assert.rejects(()=>draft(r3),/permission denied/);await assert.rejects(()=>edit(lowered,set),/permission denied/);
+ await use('authenticated',A);assert.equal((await discard(first.list_id)).status,'deleted');assert.equal((await draft(r1)).status,'discarded');assert.equal((await edit(lowered,set)).status,'unavailable');
  await db.exec('RESET ROLE');await db.query('UPDATE public.restaurant_market_lists SET validated_at=now() WHERE id=$1',[manual.list_id]);
- await use('authenticated',A);assert.equal((await discard(manual.list_id)).status,'unavailable');
+ await use('authenticated',A);assert.equal((await discard(manual.list_id)).status,'unavailable');assert.equal((await edit(manual,set)).status,'unavailable');
  await db.exec('RESET ROLE');assert.equal((await db.query('SELECT count(*)::int AS n FROM public.restaurant_purchases')).rows[0].n,0);
  assert.equal((await db.query('SELECT inventory_qty::int AS n FROM public.restaurant_products')).rows[0].n,1);
  const exactId=crypto.randomUUID();
@@ -52,5 +74,5 @@ try{
  const precise=await draft(crypto.randomUUID(),{auto:false,items:[{name:'aguas',quantity:2}]});
  assert.equal(precise.lines[0].product_id,exactId,"literal catalogue item wins over grammatical alias");
  assert.equal((await draft(crypto.randomUUID(),{auto:false,items:[{name:'águas castels',quantity:2}]})).status,"needs_input","never guess a brand");
- console.log("Rascunho: estimativa 2, sem compra/stock, fornecedor, replay, correção e remoção limitada.");
+ console.log("Rascunho: mesmo ID em vários pedidos, troca 2→1, replay, conflito, isolamento e alterações atómicas sem compra/stock.");
 }finally{ await db.close(); }

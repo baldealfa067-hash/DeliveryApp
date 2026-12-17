@@ -10,8 +10,12 @@ import {phase1Text,type Phase1CopyKey} from "@/lib/itudoo-ai-phase1-copy";
 type Intent="stock"|"market";
 type Line={name:string;operation:"add_stock"|"rename_stock"|"create_stock"|"list_item";quantity:number|null;unit:string;new_name:string;category:"kitchen"|"bar";line_total:number|null;kind:string;uncertain:boolean};
 type Preview={line:number;status:string;action?:string;enteredName?:string;name?:string;unit?:string;before?:number;after?:number;newName?:string;linkedMenuStock?:boolean};
-type MarketLine={name?:string;product_name?:string;productName?:string;quantity?:number;unit?:string;line_total?:number};
-type Reply={status:string;id?:string;list_id?:string;lines?:Preview[]|MarketLine[];issues?:{line?:number;field?:string;reason:string}[];supplier?:string;date?:string;at?:string;criterion?:{kind?:string}};
+type MarketEdit={name:string;operation:"add"|"set"|"subtract"|"remove";quantity:number|null;unit:string|null;category:"kitchen"|"bar"|null};
+type MarketEditPlan={intent:"market_edit";edits:MarketEdit[]};
+type MarketLine={category?:string;name?:string;product_name?:string;productName?:string;quantity?:number;unit?:string;line_total?:number};
+type Reply={status:string;focus?:string|null;reason?:string;id?:string;list_id?:string;lines?:Preview[]|MarketLine[];issues?:{line?:number;field?:string;reason:string}[];supplier?:string;date?:string;at?:string;criterion?:{kind?:string}};
+type MarketDraft=Reply & {list_id:string;lines:MarketLine[]};
+const savedMarket=(r:Reply):r is MarketDraft=>typeof r.list_id==="string" && Array.isArray(r.lines);
 type Receipt={id:string;at:string;lines:Preview[];can_undo?:boolean;undone_at?:string|null};
 export type Plan={intent:Intent;lines:Partial<Line>[];supplier?:string|null;planned_on:string;automatic:boolean};
 export type Phase1Route={intent:"report"|"pdf"|"reply"|"clarify"|"unsupported";topic?:string;name?:string|null;from?:string|null;to?:string|null;message?:string|null};
@@ -36,6 +40,8 @@ const err=(r:unknown)=>{if(!r||typeof r!=="object")throw new Error("response");r
 
 export function RestaurantAiPhase1({businessId,command,language,onBusy,onPending,onRoute}:{businessId:string;command:Phase1Command|null;language:AiLanguage;onBusy:(busy:boolean)=>void;onPending?:(pending:boolean)=>void;onRoute?:(route:Phase1Route,command:Phase1Command)=>void}) {
  const qc=useQueryClient();const running=useRef(false);const scope=useRef(businessId);scope.current=businessId;
+ const activeMarket=useRef<MarketDraft|null>(null);
+ const awaitingMarket=useRef<{date:string;supplier:string}|null>(null);
  const latest=useRef<string|null>(null);const batchId=useRef<string|null>(null);
  const [plan,setPlan]=useState<{intent:Intent;lines:Line[];date:string;supplier:string}|null>(null);
  const [review,setReview]=useState<Reply|null>(null);const [done,setDone]=useState<Reply|null>(null);
@@ -69,28 +75,59 @@ export function RestaurantAiPhase1({businessId,command,language,onBusy,onPending
    const r=await action("itudoo_ai_create_market_draft",{p_request_id:id,p_date:p.date,p_auto:auto,
     p_supplier_name:p.supplier||null,p_items:auto?[]:p.lines.map(line=>({name:line.name,quantity:line.quantity,unit:line.unit||null,category:line.category,line_total:line.line_total}))});
    if(latest.current!==id||scope.current!==businessId)return;
-   if(r.status==="draft"){setDone(r);setReview(null);setMessage("draft");invalidate();}
+   if(r.status==="draft"&&savedMarket(r)){activeMarket.current=r;awaitingMarket.current=null;setDone(r);setReview(null);setMessage("draft");invalidate();}
+   else if(r.status==="empty"&&auto){activeMarket.current=null;awaitingMarket.current={date:p.date,supplier:p.supplier};setMessage("empty");}
    else{setReview(r);setMessage(r.status==="empty"?"empty":r.issues?.some(x=>x.field==="supplier")?"supplierIssue":"incomplete");}
   }
  };
  useEffect(()=>{
-   if(!command){latest.current=null;running.current=false;setWorking(false);setRouted(false);setPlan(null);setReview(null);setDone(null);setMessage(null);return;}
+   if(!command){activeMarket.current=null;awaitingMarket.current=null;latest.current=null;running.current=false;setWorking(false);setRouted(false);setPlan(null);setReview(null);setDone(null);setMessage(null);return;}
    const current=command;latest.current=current.id;
+   const draft=activeMarket.current;const awaiting=awaitingMarket.current;
    // Command submission is disabled while this effect prepares its result.
    setWorking(true);running.current=true;setRouted(false);setPlan(null);setReview(null);setDone(null);setMessage("reviewing");
    void(async()=>{
     try{
      if(batchId.current){await action("itudoo_ai_cancel_stock_batch",{p_batch_id:batchId.current});batchId.current=null;}
      if(current.photo&&(current.photo.size>4_000_000||!["image/jpeg","image/png","image/webp"].includes(current.photo.type)))throw new Error("photo");
-     let result:Plan|Phase1Route|undefined=current.plan;
+     let result:Plan|Phase1Route|MarketEditPlan|undefined=current.plan;
      if(!result){
       const photo=current.photo?await fileData(current.photo):undefined;
-      const r=await supabase.functions.invoke<Plan|Phase1Route>("itudoo-ai-ledger",{body:{action:"phase1_plan",businessId,locale:current.locale,message:current.message,photo}});
+      const marketContext=draft?{focus:draft.focus??null,items:draft.lines.map(x=>({
+        name:x.product_name??x.productName??x.name,quantity:x.quantity,category:x.category,
+      }))}:awaiting?{items:[],focus:null}:undefined;
+      const r=await supabase.functions.invoke<Plan|Phase1Route|MarketEditPlan>("itudoo-ai-ledger",{body:{action:"phase1_plan",businessId,locale:current.locale,message:current.message,photo,...(!photo&&marketContext?{marketContext}:{})}});
       if(r.error||!r.data)throw new Error("identify");
       result=r.data;
      }
      if(latest.current!==current.id||scope.current!==businessId)return;
+     if(result.intent==="market_edit"){
+      if(!draft&&awaiting){
+       if(result.edits.some(e=>!["add","set"].includes(e.operation)||e.quantity===null)){setMessage("draftFirstItem");return;}
+       const p=normalized({intent:"market",planned_on:awaiting.date,supplier:awaiting.supplier,automatic:false,
+        lines:result.edits.map(e=>({name:e.name,operation:"list_item",quantity:e.quantity,category:e.category??"kitchen",unit:e.unit??""}))});
+       setPlan(p);await submit(p,current.id);return;
+      }
+      if(!draft){setMessage("draftUnavailable");return;}
+      const r=await action("itudoo_ai_edit_market_draft",{p_list_id:draft.list_id,p_request_id:current.id,p_before:draft.lines,p_edits:result.edits});
+      if(latest.current!==current.id||scope.current!==businessId)return;
+      if(r.status==="draft"&&savedMarket(r)){
+       activeMarket.current=r;setDone(r);setMessage("draftUpdated");invalidate();
+      }else if(r.status==="stale"&&savedMarket(r)){
+       activeMarket.current=r;setDone({...r,status:"draft"});setMessage("draftChanged");
+      }else if(r.status==="unavailable"){
+       activeMarket.current=null;setMessage("draftUnavailable");
+      }else{
+       setDone(draft);
+       setMessage(r.status==="would_empty"?"draftWouldEmpty":r.reason==="category"?"draftCategory":
+        r.reason==="priced_line"?"draftCost":r.reason==="not_in_list"?"draftNotInList":
+        r.reason==="unknown_product"?"draftUnknown":r.reason==="quantity"?"draftQuantity":
+        r.reason==="unit_mismatch"?"missingQty":"failed");
+      }
+      return;
+     }
      if(result.intent!=="stock"&&result.intent!=="market"){setRouted(true);setMessage(null);onRoute?.(result as Phase1Route,current);return;}
+     if(result.intent==="market"){activeMarket.current=null;awaitingMarket.current=null;}
      const p=normalized(result as Plan);
      if(!p.lines.length&&!(result as Plan).automatic)p.lines=[blank(p.intent)];
      setPlan(p);setMessage(null);
@@ -134,7 +171,7 @@ export function RestaurantAiPhase1({businessId,command,language,onBusy,onPending
     <ul>{((done.lines??[]) as MarketLine[]).map((x,i)=><li key={i}>{x.product_name??x.productName??x.name}: {x.quantity} {x.unit??""}{x.line_total!=null?` · ${x.line_total} FCFA`:""}</li>)}</ul>
     <Button type="button" variant="outline" disabled={working} onClick={async()=>{
      if(!startWorking())return;try{const r=await action("itudoo_ai_delete_market_draft",{p_list_id:done.list_id});
-     if(r.status==="deleted"){setDone(r);setMessage("deleted");invalidate();}else setMessage("failed");}catch{setMessage("failed");}finally{finish();}
+     if(r.status==="deleted"){if(activeMarket.current?.list_id===done.list_id)activeMarket.current=null;setDone(r);setMessage("deleted");invalidate();}else setMessage("failed");}catch{setMessage("failed");}finally{finish();}
     }}>{copy("delete")}</Button>
    </div>}
    {plan&&!done&&<fieldset disabled={working} className="space-y-3">

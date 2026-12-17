@@ -343,3 +343,17 @@ test("Lista de Feira entende pedidos correntes sem autorizar uma compra ou alter
  }
  assert.ok([...empty.calls,...good.calls].every(c=>!/create_market_draft|apply_stock_batch|confirm_ledger/.test(c.url)));
 });
+
+test("a edição de rascunho usa apenas o contexto desta conversa e evidência do pedido atual",async()=>{
+ const draft={items:[{name:"Água",quantity:2,category:"kitchen"}],focus:"Água"};
+ const line={name:"Água",operation:"market_subtract",quantity:1,unit:null,category:null,new_name:null,line_total:null,uncertain:false};
+ const create=(evidence,lineOverride={})=>setup({phase1Result:{intent:"market_edit",authorization:"explicit",evidence,lines:[{...line,...lineOverride}]}});
+ const ok=create("Tira 1");
+ const result=await(await ok.call("phase1_plan",{message:"Tira 1",marketContext:draft})).json();
+ assert.deepEqual(result,{intent:"market_edit",edits:[{name:"Água",operation:"subtract",quantity:1,unit:null,category:null}]});
+ assert.equal((await(await create("Tira 1").call("phase1_plan",{message:"Tira 1"})).json()).intent,"clarify");
+ assert.equal((await(await create("Tira 1").call("phase1_plan",{message:"Não tira 1",marketContext:draft})).json()).intent,"clarify");
+ assert.equal((await(await create("tira duas").call("phase1_plan",{message:"tira uma",marketContext:draft})).json()).intent,"clarify");
+ assert.equal((await(await create("Tira 1",{operation:"add_stock"}).call("phase1_plan",{message:"Tira 1",marketContext:draft})).json()).intent,"clarify");
+ assert.equal((await(await create("Tira 1",{quantity:null}).call("phase1_plan",{message:"Tira 1",marketContext:draft})).json()).intent,"clarify");
+});
