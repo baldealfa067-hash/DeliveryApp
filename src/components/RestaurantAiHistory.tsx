@@ -52,7 +52,7 @@ export function useAiActivity(business:string,ownerKey:string|null,generation:()
  return {log,failed};
 }
 
-export function RestaurantAiHistory({businessId,ownerKey,language,failed}:{businessId:string;ownerKey:string;language:AiLanguage;failed:boolean}){
+export function RestaurantAiHistory({businessId,ownerKey,language,failed,sidebar=false}:{businessId:string;ownerKey:string;language:AiLanguage;failed:boolean;sidebar?:boolean}){
  const [open,setOpen]=useState(false), [view,setView]=useState<View>("threads");
  const [thread,setThread]=useState<string|null>(null),[before,setBefore]=useState<number|null>(null);
  const [saving,setSaving]=useState(false),[error,setError]=useState(false);
@@ -68,16 +68,16 @@ export function RestaurantAiHistory({businessId,ownerKey,language,failed}:{busin
  };
  const rows=page.data?.items??[], canPage=rows.length===(view==="messages"?60:30);
  const date=(s:string)=>new Date(s).toLocaleString(language,{dateStyle:"short",timeStyle:"short",timeZone:"Africa/Bissau"});
- return <>
-  <Button type="button" variant="outline" size="sm" aria-expanded={open} onClick={()=>{select("threads");setOpen(!open)}}>
+ return <div className={sidebar?(open?"min-w-0 lg:w-64":"min-w-0"):"contents"}>
+  <Button type="button" variant="outline" size="sm" aria-expanded={open} className={sidebar?"justify-start border-0 bg-transparent shadow-none":undefined} onClick={()=>{select("threads");setOpen(!open)}}>
    <History aria-hidden className="mr-2 size-4"/>{t("history")}
   </Button>
   {failed&&<small role="status">{t("error")}</small>}
-  {open&&<section aria-label={t("history")} className="w-full min-w-0 space-y-3 rounded-2xl border bg-white p-3 text-sm">
+  {open&&<section aria-label={t("history")} className={sidebar?"max-h-[34dvh] w-full min-w-0 space-y-3 overflow-y-auto overscroll-contain py-3 text-sm lg:max-h-none lg:pr-2":"w-full min-w-0 space-y-3 rounded-2xl border bg-white p-3 text-sm"}>
    <div className="flex flex-wrap items-center gap-2">
     {(["threads","activity"] as const).map(tab=><Button type="button" size="sm" key={tab}
-     variant={view===tab?"default":"outline"} onClick={()=>select(tab)}>{t(tab)}</Button>)}
-    <Button type="button" variant="ghost" size="icon" className="ml-auto" aria-label={t("close")} onClick={()=>setOpen(false)}><X className="size-4"/></Button>
+     className={sidebar?"px-2":undefined} variant={view===tab?"default":"outline"} onClick={()=>select(tab)}>{t(tab)}</Button>)}
+    <Button type="button" variant="ghost" size="icon" className={sidebar?"ml-auto size-8 shrink-0":"ml-auto"} aria-label={t("close")} onClick={()=>setOpen(false)}><X className="size-4"/></Button>
    </div>
    {page.isLoading&&<p role="status">{t("loading")}</p>}
    {(error||page.isError)&&<p role="alert">{t("error")} <button type="button" className="underline" onClick={()=>{setError(false);void page.refetch()}}>{t("retry")}</button></p>}
@@ -102,5 +102,5 @@ export function RestaurantAiHistory({businessId,ownerKey,language,failed}:{busin
     </>}
    </>}
   </section>}
- </>;
+ </div>;
 }

@@ -3,14 +3,9 @@ import App from "./App.tsx";
 import { AuthProvider } from "./components/AuthProvider";
 import "./index.css";
 import "./i18n";
-import { clearChunkRetry, installGlobalChunkErrorHandler } from "./lib/chunkError";
+import { installGlobalChunkErrorHandler } from "./lib/chunkError";
 
-// Arranque com sucesso = versão atual carregada: permite nova tentativa
-// automática na próxima publicação (evita loop infinito).
-clearChunkRetry();
-
-// Erros de import dinâmico que ocorram fora do React (ex: módulo principal)
-// também disparam recarga automática única.
+// Bound automatic retries even if the entry bundle loads but a lazy route fails.
 installGlobalChunkErrorHandler();
 
 // PWA: regista o service worker após o carregamento inicial da página.

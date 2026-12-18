@@ -14,27 +14,35 @@ export const isChunkLoadError = (error: unknown): boolean => {
   return CHUNK_ERROR_PATTERNS.some((p) => message.includes(p));
 };
 
-export const clearChunkRetry = () => {
-  try {
-    sessionStorage.removeItem(CHUNK_RETRY_KEY);
-  } catch {
-    // sessionStorage indisponível (modo privado) — ignora
-  }
-};
+export const CHUNK_RETRY_COOLDOWN_MS = 10 * 60 * 1000;
 
 export const handleChunkError = (): boolean => {
   try {
-    if (sessionStorage.getItem(CHUNK_RETRY_KEY) === "1") {
-      sessionStorage.removeItem(CHUNK_RETRY_KEY);
-      return false;
-    }
-    sessionStorage.setItem(CHUNK_RETRY_KEY, "1");
+    const previous = sessionStorage.getItem(CHUNK_RETRY_KEY);
+    const at = Date.now();
+    const last = previous === null ? NaN : Number(previous);
+    // A bootstrap only proves the entry bundle loaded, not the lazy route.
+    // Keep the marker across document reloads and duplicate error events.
+    if (previous === "1" || (Number.isFinite(last) && at - last < CHUNK_RETRY_COOLDOWN_MS)) return false;
+    const marker = String(at);
+    sessionStorage.setItem(CHUNK_RETRY_KEY, marker);
+    // Without a persisted guard, never reload automatically.
+    if (sessionStorage.getItem(CHUNK_RETRY_KEY) !== marker) return false;
     window.location.reload();
     return true;
   } catch {
-    window.location.reload();
-    return true;
+    return false;
   }
+};
+
+export const reloadAfterUserClick = () => {
+  try {
+    // The next page must not auto-reload again if this manual attempt fails.
+    sessionStorage.setItem(CHUNK_RETRY_KEY, String(Date.now()));
+  } catch {
+    // A user click may reload even when storage isn't available.
+  }
+  window.location.reload();
 };
 
 export const installGlobalChunkErrorHandler = () => {

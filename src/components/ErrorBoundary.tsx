@@ -1,5 +1,5 @@
 import { Component, type ReactNode } from "react";
-import { isChunkLoadError, handleChunkError, clearChunkRetry } from "@/lib/chunkError";
+import { isChunkLoadError, handleChunkError, reloadAfterUserClick } from "@/lib/chunkError";
 import i18n from "@/i18n";
 
 interface Props {
@@ -20,8 +20,7 @@ class ErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error) {
     if (isChunkLoadError(error)) {
-      const reloading = handleChunkError();
-      if (!reloading) clearChunkRetry();
+      handleChunkError();
       return;
     }
     console.error("Erro não capturado:", error);
@@ -47,11 +46,7 @@ class ErrorBoundary extends Component<Props, State> {
               </pre>
             )}
             <button
-              onClick={() => {
-                this.setState({ error: null });
-                clearChunkRetry();
-                window.location.reload();
-              }}
+              onClick={reloadAfterUserClick}
               className="w-full rounded-md bg-primary text-primary-foreground px-4 py-2 text-sm font-semibold hover:bg-primary/90"
             >
               {i18n.t("errorBoundary.reload")}

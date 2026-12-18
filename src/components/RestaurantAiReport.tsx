@@ -641,8 +641,36 @@ export function RestaurantAiReport({ businessId, businessName, embedded = false,
     { topic: "customer_debt", key: "suggestDebts" },
   ] as const;
 
-  return <section lang={pilot?language:undefined} className={pilot ? "mx-auto max-w-[840px] space-y-3 text-stone-950" : "mx-auto max-w-5xl space-y-3"}>
-    <header className="flex flex-wrap items-center justify-between gap-3 px-1 pb-1">
+  const openChat=!!pilot&&embedded;
+  const reports=(
+    <details className={pilot?"rounded-xl px-3 py-2 text-sm text-stone-600":"rounded-xl border bg-card px-4 py-3"}>
+      <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-medium">
+        <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />{t("itudooAi.reportsAndDates")}
+        <span aria-hidden="true" className="ml-auto text-muted-foreground">⌄</span>
+      </summary>
+      <form className="mt-3 grid items-end gap-2 sm:grid-cols-[1fr_1fr_1.5fr_auto]" onSubmit={(event) => {
+        event.preventDefault();
+        if (valid && !lookup.isPending) { setClarify(false); lookup.mutate({ topic: reportTopic, from, to }); }
+      }}>
+        <label className="min-w-0 text-sm">{t("itudooAi.from")}<Input type="date" value={from} max={to || day} onChange={(event) => setFrom(event.target.value)} /></label>
+        <label className="min-w-0 text-sm">{t("itudooAi.to")}<Input type="date" value={to} min={from} max={day} onChange={(event) => setTo(event.target.value)} /></label>
+        <label className="min-w-0 text-sm">{t("itudooAi.reportType")}
+          <select className="block h-10 w-full rounded-md border bg-background px-2" value={reportTopic} onChange={(event) => setReportTopic(event.target.value as Topic)}>
+            {(["all", ...Object.keys(modules)] as Topic[]).map((topic) => <option key={topic} value={topic}>{t(`itudooAi.${topic}`)}</option>)}
+          </select>
+        </label>
+        <Button type="submit" variant="outline" disabled={!valid || lookup.isPending}>{t("itudooAi.viewReport")}</Button>
+      </form>
+      {!valid && <p role="alert" className="mt-2 text-sm">{t("restaurantCompact.rangeError")}</p>}
+      {pilot&&phase1&&threadSessionKey&&<RestaurantAiPayrollReport key={threadSessionKey} businessId={businessId} day={day} locale={language}/>}
+    </details>
+  );
+  return <section lang={pilot?language:undefined} className={openChat?"flex h-full min-h-0 min-w-0 flex-col text-stone-950 lg:flex-row":pilot?"mx-auto max-w-[840px] space-y-3 text-stone-950":"mx-auto max-w-5xl space-y-3"}>
+    {openChat&&threadSessionKey&&<aside className="shrink-0 border-b border-stone-200 bg-stone-50 px-3 py-2 lg:max-w-[18rem] lg:overflow-y-auto lg:border-b-0 lg:border-r lg:px-4 lg:py-4">
+      <RestaurantAiHistory key={threadSessionKey} businessId={businessId} ownerKey={threadSessionKey} language={language} failed={activity.failed} sidebar/>
+    </aside>}
+    <div className={openChat?"flex min-h-0 min-w-0 flex-1 flex-col":"contents"}>
+    <header className={openChat?"mx-auto flex w-full max-w-[820px] shrink-0 flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-6":"flex flex-wrap items-center justify-between gap-3 px-1 pb-1"}>
       {!embedded && <h2 className="flex items-center gap-2 text-2xl font-semibold">
         <Sparkles className="h-5 w-5 text-primary" aria-hidden="true" />iTudoo AI
       </h2>}
@@ -661,14 +689,14 @@ export function RestaurantAiReport({ businessId, businessName, embedded = false,
           <RotateCcw className="h-4 w-4" aria-hidden="true" />{t("itudooAi.newConversation")}
         </Button>}
       </div>
-      {threadSessionKey&&<RestaurantAiHistory businessId={businessId} ownerKey={threadSessionKey} language={language} failed={activity.failed}/>}
+      {!openChat&&threadSessionKey&&<RestaurantAiHistory businessId={businessId} ownerKey={threadSessionKey} language={language} failed={activity.failed}/>}
     </header>
-    <div className={pilot ? "flex min-w-0 flex-col gap-3" : "overflow-hidden rounded-2xl border bg-card shadow-sm"}>
-      <div className="min-w-0">
+    <div className={openChat?"flex min-h-0 min-w-0 flex-1 flex-col":pilot?"flex min-w-0 flex-col gap-3":"overflow-hidden rounded-2xl border bg-card shadow-sm"}>
+      <div className={openChat?"min-h-0 min-w-0 flex-1 overflow-hidden":"min-w-0"}>
       {pilot && !centered && <h2 className="sr-only">{l("conversation")}</h2>}
-      <div ref={conversation} className={centered ? "flex min-h-[24dvh] flex-col justify-end px-3 pb-4 pt-8 sm:min-h-[37dvh] sm:px-6" : pilot ? "max-h-[54dvh] min-h-32 space-y-5 overflow-y-auto px-3 py-5 sm:px-6" : "max-h-[55dvh] min-h-72 space-y-5 overflow-y-auto px-4 py-6 sm:min-h-96 sm:px-8"}
+      <div ref={conversation} className={openChat?"mx-auto h-full max-w-[820px] space-y-6 overflow-y-auto overscroll-contain px-4 pb-4 pt-5 sm:px-6":centered ? "flex min-h-[24dvh] flex-col justify-end px-3 pb-4 pt-8 sm:min-h-[37dvh] sm:px-6" : pilot ? "max-h-[54dvh] min-h-32 space-y-5 overflow-y-auto px-3 py-5 sm:px-6" : "max-h-[55dvh] min-h-72 space-y-5 overflow-y-auto px-4 py-6 sm:min-h-96 sm:px-8"}
         aria-live="polite">
-        {!answers.length && !agentTurns.length && !stockChanges.length && !agentBusy && !documents.length && !documentRequest.isPending && !receipt && !awaitingPhoto && !menuReview && !purchaseReview && !staffProfileRequest && !payrollRequest && !payrollPaymentRequest && !supplierPaymentRequest && !priceAdviceRequest && <div className={pilot?"mx-auto flex max-w-3xl flex-col items-center justify-center gap-3 text-center":"mx-auto flex min-h-56 max-w-lg flex-col items-center justify-center gap-4 text-center sm:min-h-72"}>
+        {!answers.length && !agentTurns.length && !stockChanges.length && !agentBusy && !documents.length && !documentRequest.isPending && !receipt && !awaitingPhoto && !menuReview && !purchaseReview && !staffProfileRequest && !payrollRequest && !payrollPaymentRequest && !supplierPaymentRequest && !priceAdviceRequest && <div className={openChat?"mx-auto flex max-w-3xl flex-col items-center justify-center gap-3 py-[clamp(1.5rem,9dvh,5.5rem)] text-center":pilot?"mx-auto flex max-w-3xl flex-col items-center justify-center gap-3 text-center":"mx-auto flex min-h-56 max-w-lg flex-col items-center justify-center gap-4 text-center sm:min-h-72"}>
           <div className="rounded-2xl bg-primary/10 p-3 text-primary"><Sparkles className="h-6 w-6" aria-hidden="true" /></div>
           <h3 className={pilot?"text-balance text-[clamp(1.7rem,5vw,3rem)] font-semibold leading-[1.12] tracking-tight":"text-xl font-semibold sm:text-2xl"}>{pilot?l("assistantWelcome")+(businessName?" "+businessName+"?":"?"):t("itudooAi.greeting")}</h3>
           {!pilot && <div className="flex flex-wrap justify-center gap-2">
@@ -749,7 +777,10 @@ export function RestaurantAiReport({ businessId, businessName, embedded = false,
         </article>)}
         {agentTurns.map((turn,index)=><article key={index} lang={turn.locale} className="space-y-2">
           <p className="ml-auto w-fit max-w-[85%] break-words rounded-2xl bg-orange-50 px-4 py-2 text-sm">{turn.question}</p>
-          <p className="max-w-prose whitespace-pre-wrap break-words text-sm leading-relaxed">{turn.answer}</p>
+          <div className={openChat?"flex max-w-prose items-start gap-3":"contents"}>
+            {openChat&&<Sparkles aria-hidden="true" className="mt-1 size-4 shrink-0 text-orange-700"/>}
+            <p className={openChat?"min-w-0 whitespace-pre-wrap break-words text-[15px] leading-7":"max-w-prose whitespace-pre-wrap break-words text-sm leading-relaxed"}>{turn.answer}</p>
+          </div>
         </article>)}
         {pilot&&phase1&&threadSessionKey&&priceAdviceRequest&&<AiPriceAdviceConversationCard key={threadSessionKey+priceAdviceRequest.id}
           businessId={businessId} proposal={priceAdviceRequest.proposal} locale={priceAdviceRequest.locale}/>}
@@ -807,8 +838,15 @@ export function RestaurantAiReport({ businessId, businessName, embedded = false,
         {lookup.isError && <p role="alert" className="text-sm text-destructive">{t("cashier.loadFailed")}</p>}
         {pilot && receipt && <RestaurantAiLedger businessId={businessId} request={receipt} language={language}
           onFollowup={setFollowup} onCorrect={()=>{setFollowup(true);questionField.current?.focus()}} />}
+      {centered && <div className="grid gap-2 sm:grid-cols-2">
+        {[...suggestions.map(({key})=>t(`itudooAi.${key}`)),pdfTerms(language).example].map((prompt)=><button
+          type="button" key={prompt} className="flex min-h-14 items-center gap-3 rounded-2xl border border-stone-200/80 bg-white/75 px-4 py-3 text-left text-sm font-medium transition hover:border-orange-300 hover:bg-white"
+          onClick={()=>routeQuestion(prompt)}><Sparkles className="size-4 shrink-0 text-orange-700" aria-hidden="true"/>{prompt}</button>)}
+      </div>}
+        {openChat&&reports}
       </div>
       </div>
+      <div className={openChat?"mx-auto w-full max-w-[820px] max-h-[54dvh] shrink-0 overflow-y-auto overscroll-contain bg-white px-3 pb-[max(.75rem,env(safe-area-inset-bottom))] sm:px-6":"contents"}>
       <div className={pilot?"min-w-0 rounded-3xl border border-stone-200 bg-white shadow-[0_12px_30px_rgba(70,43,18,.09)]":"min-w-0"}>
       {photo && <p className="px-3 pt-2 text-xs">{l("photo")}: {photo.name}. {l("photoDisclosure")} <Button type="button" size="sm" variant="ghost" onClick={()=>{setPhoto(null);if(attachment.current) attachment.current.value="";}}>{l("remove")}</Button></p>}
       {(pilotStatus?.realtime||pilotStatus?.demo) && <div className="flex flex-wrap items-center gap-2 px-4 pt-2">
@@ -845,7 +883,7 @@ export function RestaurantAiReport({ businessId, businessName, embedded = false,
           <Button type="button" size="icon" variant="outline" className="h-11 w-11 shrink-0" aria-label={l("attach")}
             onClick={()=>attachment.current?.click()}><Paperclip className="h-5 w-5" aria-hidden="true" /></Button>
         </>}
-        <Input ref={questionField} className={pilot?"order-first h-11 w-full basis-full border-0 bg-transparent px-1 shadow-none focus-visible:ring-0":"h-11 min-w-0 rounded-xl bg-background"} aria-label={pilot&&transcriptReady&&!voiceSubmitted?l("transcription"):t("itudooAi.question")}
+        <Input ref={questionField} className={pilot?"order-first h-11 w-full basis-full border-0 bg-transparent px-1 shadow-none placeholder:text-sm focus-visible:ring-0":"h-11 min-w-0 rounded-xl bg-background"} aria-label={pilot&&transcriptReady&&!voiceSubmitted?l("transcription"):t("itudooAi.question")}
           placeholder={phase1?phase1Text("composer",language):pilot?l("composer"):t("itudooAi.question")} maxLength={pilot?2500:300} value={question} onChange={(event) => setQuestion(event.target.value)} />
         {pilot && <Button type="button" variant="outline" className="h-11 shrink-0 gap-2 px-3" aria-label={l(voice.status==="recording"?"stop":"record")}
           disabled={voice.status==="requesting"||transcription.isPending||live.status==="live"||live.status==="connecting"||durableThread.restoring||resettingConversation}
@@ -856,32 +894,9 @@ export function RestaurantAiReport({ businessId, businessName, embedded = false,
           disabled={(!question.trim() && !photo && !(pilot&&voice.clip&&!voiceSubmitted&&!transcriptReady)) || lookup.isPending || agentBusy || documentRequest.isPending || voice.status!=="idle" || transcription.isPending}><ArrowUp className="h-5 w-5" aria-hidden="true" /></Button>
       </form>
       </div>
-      {centered && <div className="grid gap-2 sm:grid-cols-2">
-        {[...suggestions.map(({key})=>t(`itudooAi.${key}`)),pdfTerms(language).example].map((prompt)=><button
-          type="button" key={prompt} className="flex min-h-14 items-center gap-3 rounded-2xl border border-stone-200/80 bg-white/75 px-4 py-3 text-left text-sm font-medium transition hover:border-orange-300 hover:bg-white"
-          onClick={()=>routeQuestion(prompt)}><Sparkles className="size-4 shrink-0 text-orange-700" aria-hidden="true"/>{prompt}</button>)}
-      </div>}
+      </div>
     </div>
-    <details className={pilot?"rounded-xl px-3 py-2 text-sm text-stone-600":"rounded-xl border bg-card px-4 py-3"}>
-      <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-medium">
-        <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />{t("itudooAi.reportsAndDates")}
-        <span aria-hidden="true" className="ml-auto text-muted-foreground">⌄</span>
-      </summary>
-      <form className="mt-3 grid items-end gap-2 sm:grid-cols-[1fr_1fr_1.5fr_auto]" onSubmit={(event) => {
-        event.preventDefault();
-        if (valid && !lookup.isPending) { setClarify(false); lookup.mutate({ topic: reportTopic, from, to }); }
-      }}>
-        <label className="min-w-0 text-sm">{t("itudooAi.from")}<Input type="date" value={from} max={to || day} onChange={(event) => setFrom(event.target.value)} /></label>
-        <label className="min-w-0 text-sm">{t("itudooAi.to")}<Input type="date" value={to} min={from} max={day} onChange={(event) => setTo(event.target.value)} /></label>
-        <label className="min-w-0 text-sm">{t("itudooAi.reportType")}
-          <select className="block h-10 w-full rounded-md border bg-background px-2" value={reportTopic} onChange={(event) => setReportTopic(event.target.value as Topic)}>
-            {(["all", ...Object.keys(modules)] as Topic[]).map((topic) => <option key={topic} value={topic}>{t(`itudooAi.${topic}`)}</option>)}
-          </select>
-        </label>
-        <Button type="submit" variant="outline" disabled={!valid || lookup.isPending}>{t("itudooAi.viewReport")}</Button>
-      </form>
-      {!valid && <p role="alert" className="mt-2 text-sm">{t("restaurantCompact.rangeError")}</p>}
-      {pilot&&phase1&&threadSessionKey&&<RestaurantAiPayrollReport key={threadSessionKey} businessId={businessId} day={day} locale={language}/>}
-    </details>
+    {!openChat&&reports}
+    </div>
   </section>;
 }

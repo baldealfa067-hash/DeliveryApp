@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 type VoiceIssue="microphone"|"network"|"provider"|"no_reply"|"limit"|"startup"|"response_length";
 type VoicePhase="listening"|"hearing"|"thinking"|"speaking";
 export type VoicePdfArgs={from:string|null;to:string|null;language:"pt"|"fr"|"en"};
-type LiveSession={pc?:RTCPeerConnection;channel?:RTCDataChannel;stream?:MediaStream;audio?:HTMLAudioElement;timer?:number;drainTimer?:number;grace?:number;replyTimer?:number;connected?:boolean;interrupt?:()=>void;interruptTimer?:number;seen:Set<string>};
+type LiveSession={pc?:RTCPeerConnection;channel?:RTCDataChannel;stream?:MediaStream;audio?:HTMLAudioElement;timer?:number;drainTimer?:number;grace?:number;replyTimer?:number;connected?:boolean;interrupt?:()=>void;interruptTimer?:number;playbackTimer?:number;completionTimer?:number;seen:Set<string>};
 export function useAssistantLiveVoice(businessId:string,locale:string,onPdf?:(args:VoicePdfArgs)=>Promise<boolean>,onStockForm?:(lines:unknown)=>boolean,onReport?:()=>void) {
  const [status,setStatus]=useState<"idle"|"connecting"|"live"|"error"|"ended">("idle");
  const [phase,setPhase]=useState<VoicePhase>("listening");
@@ -17,7 +17,7 @@ export function useAssistantLiveVoice(businessId:string,locale:string,onPdf?:(ar
  const current=useRef<LiveSession|null>(null);
  const clean=useCallback(()=>{
   const s=current.current;current.current=null;if(!s)return;
-  [s.timer,s.drainTimer,s.grace,s.replyTimer,s.interruptTimer].forEach(t=>{if(t!==undefined)window.clearTimeout(t)});
+  [s.timer,s.drainTimer,s.grace,s.replyTimer,s.interruptTimer,s.playbackTimer,s.completionTimer].forEach(t=>{if(t!==undefined)window.clearTimeout(t)});
   if(s.channel){s.channel.onmessage=null;s.channel.close();}
   if(s.pc){s.pc.onconnectionstatechange=null;s.pc.ontrack=null;s.pc.close()}
   s.stream?.getTracks().forEach(track=>track.stop());
@@ -58,7 +58,7 @@ export function useAssistantLiveVoice(businessId:string,locale:string,onPdf?:(ar
    microphoneTracks.forEach(track=>pc.addTrack(track,stream));
    const channel=pc.createDataChannel("oai-events");s.channel=channel;
    let working=false, queuedResult=false, playing=false, pendingTools=0, pdfCalls=0;
-   let playbackId:string|undefined, generatingId:string|undefined, interruptErrorId:string|undefined;
+   let playbackId:string|undefined, generatingId:string|undefined, lastDoneId:string|undefined, interruptErrorId:string|undefined;
    let ending=false, hearing=false, awaitingResponse=false;
    const end=()=>{if(active()){clean();setStatus("ended");}};
    const busy=()=>hearing||awaitingResponse||working||playing||pendingTools>0||queuedResult;
@@ -77,14 +77,29 @@ export function useAssistantLiveVoice(businessId:string,locale:string,onPdf?:(ar
     s.timer=window.setTimeout(end,120000);
     finishIfQuiet();
    };
+   const resetPlaybackTimer=()=>{window.clearTimeout(s.playbackTimer);s.playbackTimer=undefined;};
+   const resetCompletionTimer=()=>{window.clearTimeout(s.completionTimer);s.completionTimer=undefined;};
+   const settlePhase=()=>{
+    if(playing||hearing)return;
+    const ready=!awaitingResponse&&!working&&pendingTools===0&&!queuedResult;
+    enableMicrophone(ready&&!ending);
+    setPhase(ready?"listening":"thinking");
+   };
+   const clearPlayback=()=>{
+    if(!active()||!playing||s.interruptTimer!==undefined)return;
+    if(channel.readyState!=="open"){fail("network");return;}
+    try{
+     channel.send(JSON.stringify({type:"output_audio_buffer.clear"}));
+     s.interruptTimer=window.setTimeout(()=>fail("network"),5000);
+    }catch{fail("network")}
+   };
    s.interrupt=()=>{
     if(!active()||!playing||s.interruptTimer!==undefined||channel.readyState!=="open")return;
     if(working&&(!playbackId||playbackId===generatingId)){
      interruptErrorId=crypto.randomUUID();
      channel.send(JSON.stringify({type:"response.cancel",event_id:interruptErrorId,...(generatingId?{response_id:generatingId}:{})}));
     }
-    channel.send(JSON.stringify({type:"output_audio_buffer.clear"}));
-    s.interruptTimer=window.setTimeout(()=>fail("network"),5000);
+    clearPlayback();
    };
    const answerTool=()=>{if(active()&&!working&&!pendingTools&&queuedResult&&channel.readyState==="open"){
       queuedResult=false;awaitingResponse=true;channel.send(JSON.stringify({type:"response.create"}));
@@ -99,20 +114,36 @@ export function useAssistantLiveVoice(businessId:string,locale:string,onPdf?:(ar
       if(playing||ending&&!hearing)break;
       hearing=false;awaitingResponse=true;if(ending)enableMicrophone(false);
       clearReply();setPhase("thinking");s.replyTimer=window.setTimeout(()=>{if(active())setIssue("no_reply")},18000);break;
-     case "response.created":hearing=false;awaitingResponse=false;working=true;generatingId=message.response?.id;setIssue(null);if(!playing)setPhase("thinking");break;
+     case "response.created":resetCompletionTimer();hearing=false;awaitingResponse=false;working=true;generatingId=message.response?.id;setIssue(null);if(!playing)setPhase("thinking");break;
      case "output_audio_buffer.started":
       // Use the WebRTC playback events, not generation events: audio can still be playing after response.done.
+      resetPlaybackTimer();resetCompletionTimer();
       hearing=false;awaitingResponse=false;playing=true;playbackId=typeof message.response_id==="string"?message.response_id:undefined;
       enableMicrophone(false);clearReply();setIssue(null);setPhase("speaking");break;
      case "output_audio_buffer.stopped":case "output_audio_buffer.cleared":
       if(!playing||(playbackId&&message.response_id&&playbackId!==message.response_id))break;
       window.clearTimeout(s.interruptTimer);s.interruptTimer=undefined;
-      playing=false;playbackId=undefined;enableMicrophone(!ending);setPhase(working?"thinking":"listening");break;
-     case "response.done":
-      if(generatingId&&message.response?.id&&message.response.id!==generatingId)break;
-      working=false;generatingId=undefined;answerTool();clearReply();if(message.response?.status==="failed"||message.response?.status==="incomplete"){setIssue(message.response?.status_details?.reason==="max_output_tokens"?"response_length":"provider");if(!playing)setPhase("listening");}
-      else if(message.response?.status==="cancelled"&&!playing)setPhase("listening");
+      resetPlaybackTimer();resetCompletionTimer();
+      playing=false;playbackId=undefined;settlePhase();
+      if(working)s.completionTimer=window.setTimeout(()=>{if(active()&&working&&!playing)fail("network")},12000);
       break;
+     case "response.done":{
+      const id=typeof message.response?.id==="string"?message.response.id:undefined;
+      if(id&&(id===lastDoneId||generatingId&&id!==generatingId))break;
+      if(id)lastDoneId=id;
+      resetCompletionTimer();
+      working=false;awaitingResponse=false;generatingId=undefined;answerTool();clearReply();
+      if(message.response?.status==="failed"||message.response?.status==="incomplete")
+       setIssue(message.response?.status_details?.reason==="max_output_tokens"?"response_length":"provider");
+      if(!playing)settlePhase();
+      else if(s.playbackTimer===undefined){
+       // Generation can finish with audio still queued. Never unmute from
+       // response.done alone. If drain never arrives, request a buffer clear
+       // and only reopen the mic on its acknowledgment.
+       s.playbackTimer=window.setTimeout(clearPlayback,30000);
+      }
+      break;
+     }
      case "response.function_call_arguments.done":{
       const id=message.call_id;
       if(!["sales_pdf","restaurant_report","prepare_stock_form"].includes(message.name)||typeof id!=="string"||s.seen.has(id)||s.seen.size>=32)break;
@@ -145,7 +176,7 @@ export function useAssistantLiveVoice(businessId:string,locale:string,onPdf?:(ar
       pendingTools--;
       if(active()&&channel.readyState==="open"){
         channel.send(JSON.stringify({type:"conversation.item.create",item:{type:"function_call_output",call_id:id,output:JSON.stringify(output)}}));
-        queuedResult=true;answerTool();
+        queuedResult=true;answerTool();settlePhase();
       }
       break;
      }

@@ -232,3 +232,73 @@ it.each([false,true])("closes idle or stalled sessions (stalled %s)",async stall
  expect(track.stop).toHaveBeenCalledTimes(1);
  hook.unmount();
 });
+
+it("returns to listening when playback stops before the matching completion",async()=>{
+ const {hook,track}=setup();
+ await act(async()=>hook.result.current.start());
+ const pc=Peer.current;
+ act(()=>pc.state("connected"));
+ await act(async()=>{
+  await pc.channel.emit("response.created",{response:{id:"turn"}});
+  await pc.channel.emit("output_audio_buffer.started",{response_id:"turn"});
+  await pc.channel.emit("output_audio_buffer.stopped",{response_id:"turn"});
+  await pc.channel.emit("response.done",{response:{id:"stale",status:"completed"}});
+ });
+ expect(track.enabled).toBe(false);
+ expect(hook.result.current.phase).toBe("thinking");
+ await act(async()=>{await pc.channel.emit("response.done",{response:{id:"turn",status:"completed"}})});
+ expect(hook.result.current.phase).toBe("listening");
+ expect(track.enabled).toBe(true);
+ await act(async()=>{await pc.channel.emit("input_audio_buffer.speech_started")});
+ expect(hook.result.current.phase).toBe("hearing");
+ hook.unmount();
+});
+
+it.each([true,false])("recovers from missing drain safely (acknowledged: %s)",async confirmed=>{
+ vi.useFakeTimers();
+ const {hook,track}=setup();
+ await act(async()=>hook.result.current.start());
+ const pc=Peer.current;
+ act(()=>pc.state("connected"));
+ await act(async()=>{
+  await pc.channel.emit("response.created",{response:{id:"turn"}});
+  await pc.channel.emit("output_audio_buffer.started",{response_id:"turn"});
+  await pc.channel.emit("response.done",{response:{id:"turn",status:"completed"}});
+ });
+ act(()=>vi.advanceTimersByTime(29999));
+ expect(track.enabled).toBe(false);
+ expect(pc.channel.send).not.toHaveBeenCalled();
+ act(()=>vi.advanceTimersByTime(1));
+ expect(pc.channel.send).toHaveBeenCalledWith(JSON.stringify({type:"output_audio_buffer.clear"}));
+ expect(track.enabled).toBe(false);
+ if(confirmed){
+  await act(async()=>{await pc.channel.emit("output_audio_buffer.cleared",{response_id:"turn"})});
+  act(()=>vi.advanceTimersByTime(5000));
+  expect(hook.result.current.status).toBe("live");
+  expect(hook.result.current.phase).toBe("listening");
+  expect(track.enabled).toBe(true);
+ }else{
+  act(()=>vi.advanceTimersByTime(5000));
+  expect(hook.result.current.status).toBe("error");
+  expect(track.stop).toHaveBeenCalledTimes(1);
+  expect(track.enabled).toBe(false);
+ }
+ hook.unmount();
+});
+
+it("does not stay stuck once playback has stopped if the final completion is missing",async()=>{
+ vi.useFakeTimers();
+ const {hook,track}=setup();
+ await act(async()=>hook.result.current.start());
+ const pc=Peer.current;
+ act(()=>pc.state("connected"));
+ await act(async()=>{
+  await pc.channel.emit("response.created",{response:{id:"turn"}});
+  await pc.channel.emit("output_audio_buffer.started",{response_id:"turn"});
+  await pc.channel.emit("output_audio_buffer.stopped",{response_id:"turn"});
+ });
+ act(()=>vi.advanceTimersByTime(12000));
+ expect(hook.result.current.status).toBe("error");
+ expect(track.stop).toHaveBeenCalledTimes(1);
+ hook.unmount();
+});
