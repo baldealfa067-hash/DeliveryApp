@@ -33,7 +33,7 @@ export function projectMarketEdits(source:MarketLine[],edits:MarketEdit[]){
   if(row&&row.line_total!=null&&quantity>0&&quantity!==current)return error("draftCost");
   if(quantity===0){lines.splice(i,1);focus=null;continue;}
   const name=row?marketLineName(row):edit.name.trim();
-  const next={name,quantity,category:row?section(row):edit.category??"kitchen",unit:row?.unit??edit.unit??undefined,line_total:row?.line_total??null,uncertain:false};
+  const next={name,quantity,category:row?section(row):edit.category??"kitchen",unit:row?.unit||edit.unit||undefined,line_total:row?.line_total??null,uncertain:false};
   if(row)lines[i]=next;else lines.push(next);
   focus=name;
  }

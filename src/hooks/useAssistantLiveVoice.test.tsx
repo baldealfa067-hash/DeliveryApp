@@ -162,3 +162,73 @@ it("answers a historical voice question via a scoped read-only report and ignore
  expect(JSON.parse(pc.channel.send.mock.calls[1][0]).type).toBe("response.create");
  hook.unmount();
 });
+
+it("finishes playback past two minutes even if generation finished earlier",async()=>{
+ vi.useFakeTimers();
+ const {hook,track}=setup();
+ await act(async()=>hook.result.current.start());
+ const pc=Peer.current;
+ act(()=>{pc.state("connected");vi.advanceTimersByTime(119000)});
+ await act(async()=>{
+  await pc.channel.emit("response.created",{response:{id:"final"}});
+  await pc.channel.emit("output_audio_buffer.started",{response_id:"final"});
+  await pc.channel.emit("response.done",{response:{id:"final",status:"completed"}});
+  vi.advanceTimersByTime(9000);
+  await pc.channel.emit("output_audio_buffer.stopped",{response_id:"old"});
+  vi.advanceTimersByTime(1000);
+ });
+ expect(hook.result.current.phase).toBe("speaking");
+ expect(pc.close).not.toHaveBeenCalled();
+ await act(async()=>{await pc.channel.emit("output_audio_buffer.stopped",{response_id:"final"})});
+ expect(track.enabled).toBe(false);
+ act(()=>vi.advanceTimersByTime(500));
+ expect(hook.result.current.status).toBe("ended");
+ expect(track.stop).toHaveBeenCalledTimes(1);
+ hook.unmount();
+});
+
+it("waits for speech, a pending report and its audio reply at the deadline",async()=>{
+ vi.useFakeTimers();
+ const {hook,track}=setup();
+ await act(async()=>hook.result.current.start());
+ const pc=Peer.current;
+ act(()=>{pc.state("connected");vi.advanceTimersByTime(119900)});
+ await act(async()=>{
+  await pc.channel.emit("input_audio_buffer.speech_started");
+  vi.advanceTimersByTime(2000);
+  expect(track.enabled).toBe(true);
+  await pc.channel.emit("input_audio_buffer.speech_stopped");
+  vi.advanceTimersByTime(1500);
+  expect(track.enabled).toBe(false);
+  await pc.channel.emit("response.created");
+  let release!:()=>void;
+  invoke.mockReturnValueOnce(new Promise(resolve=>{release=()=>resolve({data:{ok:true}})}));
+  const report=pc.channel.emit("response.function_call_arguments.done",{name:"restaurant_report",call_id:"last",arguments:JSON.stringify({topic:"sales",from:null,to:null,name:null})});
+  await pc.channel.emit("response.done");
+  vi.advanceTimersByTime(5000);
+  release();await report;
+  vi.advanceTimersByTime(2000);
+  expect(JSON.parse(pc.channel.send.mock.calls[1][0]).type).toBe("response.create");
+  await pc.channel.emit("response.created");
+  vi.advanceTimersByTime(1500);
+  await pc.channel.emit("output_audio_buffer.started");
+  await pc.channel.emit("output_audio_buffer.stopped");
+  await pc.channel.emit("response.done");
+  vi.advanceTimersByTime(500);
+ });
+ expect(hook.result.current.status).toBe("ended");
+ hook.unmount();
+});
+
+it.each([false,true])("closes idle or stalled sessions (stalled %s)",async stalled=>{
+ vi.useFakeTimers();
+ const {hook,track}=setup();
+ await act(async()=>hook.result.current.start());
+ const pc=Peer.current;
+ act(()=>pc.state("connected"));
+ if(stalled)await act(async()=>{await pc.channel.emit("response.created")});
+ act(()=>vi.advanceTimersByTime(stalled?240000:120500));
+ expect(hook.result.current.status).toBe("ended");
+ expect(track.stop).toHaveBeenCalledTimes(1);
+ hook.unmount();
+});

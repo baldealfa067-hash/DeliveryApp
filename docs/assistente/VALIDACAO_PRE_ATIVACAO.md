@@ -1,5 +1,7 @@
 # Fase 1 · Validação antes de ativar
 
+> Documento histórico de 16 de dezembro. Consultar o [estado atual do piloto](ESTADO.md).
+
 **16 de dezembro de 2026 · Não houve publicação da Fase 1 nem alteração dos dados do Ak House.**
 
 | Gate pedido | Resultado |

@@ -1,6 +1,7 @@
 import type { AiLanguage } from "./itudoo-ai-pilot-locale";
 // Kriol should use the existing Portuguese fallback pending copy review.
 const words={
+ catalogueChoices:["Sumos do catálogo","Jus du catalogue","Juices in your catalogue"],
  unsupported:["Essa alteração ainda não está disponível no assistente.","Cette modification n’est pas disponible dans l’assistant.","That change is not available in the assistant yet."],
  shortClarify:["Não consegui perceber este pedido. Podes dizê-lo de outra forma?","Je n’ai pas compris cette demande. Peux-tu la reformuler ?","I didn’t understand that request. Could you put it another way?"],
  composer:["Faz uma pergunta, pede uma ação ou anexa uma foto","Pose une question, demande une action ou joins une photo","Ask a question, request an action, or attach a photo"],

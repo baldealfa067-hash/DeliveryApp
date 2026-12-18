@@ -21,6 +21,20 @@ export function targetMarketQuantity(text:string):number|null{
  const q=names[matched[1]]??Number(matched[1].replace(",","."));
  return Number.isFinite(q)&&q>=0.001&&q<=999999?q:null;
 }
+const juiceName=(name:string)=>/\b(?:sumos?|sucos?|jus|juices?)\b/.test(normalizedQuantityText(name));
+// Only complete the focused line. A brand, flavour or another operation must
+// never be inferred from a number. Let the planner handle longer requests.
+function marketQuantityReply(text:string,row:MarketLine){
+ const value=normalizedQuantityText(text);
+ const count=/^(.+) (?:unidades?|un|units?|unites?)$/.exec(value);
+ if(count)return {quantity:targetMarketQuantity(count[1]),unit:"un"};
+ const name=normalizedQuantityText(marketLineName(row));
+ const repeat=/^(.+) (sumos?|sucos?|juices?|jus)$/.exec(value);
+ if(repeat&&repeat[2].replace(/^(sumo|suco|juice)s$/,"$1")===name.replace(/^(sumo|suco|juice)s$/,"$1")){
+  return {quantity:targetMarketQuantity(repeat[1]),unit:null};
+ }
+ return {quantity:targetMarketQuantity(text),unit:null};
+}
 const marketAsk=(s:string)=>/\b(?:lista de (?:compras?|feira)|ficha de compras?|liste (?:d.achats|de courses)|shopping list)\b/.test(normalizedQuantityText(s));
 
 type Line={name:string;operation:"add_stock"|"rename_stock"|"create_stock"|"list_item";quantity:number|null;unit:string;new_name:string;category:"kitchen"|"bar";line_total:number|null;kind:string;uncertain:boolean};
@@ -79,6 +93,17 @@ export function RestaurantAiPhase1({businessId,command,language,onBusy,onPending
  const receipts=useQuery({queryKey:["ai-phase1-receipts",businessId],retry:false,queryFn:async()=>{
   const r=await rpc("itudoo_ai_stock_batch_receipts",{p_business_id:businessId});return r.error?[]:(r.data as Receipt[]);
  }});
+ const juiceChoices=useQuery({
+  queryKey:["ai-market-juice",businessId],
+  enabled:!!command&&!done&&plan?.intent==="market"&&plan.lines.some(row=>juiceName(row.name)),
+  staleTime:60000,gcTime:0,retry:false,
+  queryFn:async()=>{
+   const {data,error}=await supabase.from("restaurant_products").select("name").eq("business_id",businessId)
+    .or("name.ilike.*sumo*,name.ilike.*suco*,name.ilike.*jus*,name.ilike.*juice*").order("name");
+   if(error)throw error;
+   return data.filter(item=>juiceName(item.name));
+  }
+ });
  const action=async(name:string,args:Record<string,unknown>={})=>{
    const r=await rpc(name,{p_business_id:businessId,...args});if(r.error)throw r.error;return err(r.data);
  };
@@ -128,14 +153,14 @@ export function RestaurantAiPhase1({businessId,command,language,onBusy,onPending
      if(batchId.current){await action("itudoo_ai_cancel_stock_batch",{p_batch_id:batchId.current});batchId.current=null;}
      if(current.photo&&(current.photo.size>4_000_000||!["image/jpeg","image/png","image/webp"].includes(current.photo.type)))throw new Error("photo");
      let result:Plan|Phase1Route|MarketEditPlan|undefined=current.plan;
-     const qty=!current.photo&&!result?targetMarketQuantity(current.message):null;
-     if(qty!==null&&currentLines){
+     if(!current.photo&&!result&&currentLines){
       const available=currentLines.filter(x=>marketLineName(x).trim());
       const focus=focused??(available.length===1?marketLineName(available[0]):null);
       const candidates=available.filter(x=>focus&&marketLineName(x)===focus);
       if(focus&&candidates.length===1){
        const category=candidates[0].category;
-       result={intent:"market_edit",edits:[{name:focus,operation:"set",quantity:qty,unit:null,category:category==="bar"||category==="kitchen"?category:null}]};
+       const {quantity,unit}=marketQuantityReply(current.message,candidates[0]);
+       if(quantity!==null)result={intent:"market_edit",edits:[{name:focus,operation:"set",quantity,unit,category:category==="bar"||category==="kitchen"?category:null}]};
       }
      }
      if(!result){
@@ -291,6 +316,13 @@ export function RestaurantAiPhase1({businessId,command,language,onBusy,onPending
       <legend className="sr-only">{copy("product")} {i+1}</legend>
       {plan.intent==="stock"&&<label>{copy("action")}<select className="block w-full rounded border p-2" value={row.operation} onChange={e=>modify(i,{operation:e.target.value as Line["operation"]})}><option value="add_stock">{copy("add")}</option><option value="rename_stock">{copy("rename")}</option><option value="create_stock">{copy("create")}</option></select></label>}
       <label>{copy("product")} {i+1}<Input value={row.name} maxLength={120} onChange={e=>modify(i,{name:e.target.value})}/></label>
+      {plan.intent==="market"&&juiceName(row.name)&&!!juiceChoices.data?.length&&
+       <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
+        <span className="text-sm">{copy("catalogueChoices")}</span>
+        {juiceChoices.data.map(({name})=><Button type="button" key={name} variant="outline"
+         className="h-auto whitespace-normal break-words" aria-pressed={row.name===name}
+         onClick={()=>modify(i,{name})}>{name}</Button>)}
+       </div>}
       {row.operation==="rename_stock"?<label>{copy("newName")}<Input value={row.new_name} maxLength={120} onChange={e=>modify(i,{new_name:e.target.value})}/></label>:<>
        <label>{copy("quantity")}<Input type="number" min="0" step=".001" value={row.quantity??""} onChange={e=>modify(i,{quantity:number(e.target.value)})}/></label>
        <label>{copy("unit")}<Input value={row.unit} maxLength={30} onChange={e=>modify(i,{unit:e.target.value})}/></label>

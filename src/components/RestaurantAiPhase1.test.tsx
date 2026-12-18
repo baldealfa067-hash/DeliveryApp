@@ -4,10 +4,13 @@ import { afterEach,expect,it,vi } from "vitest";
 import { RestaurantAiPhase1,voiceStockPlan,targetMarketQuantity,type Phase1Command } from "./RestaurantAiPhase1";
 import { phase1Clarification } from "@/lib/itudoo-ai-phase1-copy";
 import { authorizePhase1Proposal } from "../../supabase/functions/_shared/itudoo-ai-phase1";
-const {rpc,invoke}=vi.hoisted(()=>({rpc:vi.fn(),invoke:vi.fn()}));
-vi.mock("@/integrations/supabase/client",()=>({supabase:{rpc,functions:{invoke}}}));
+const {rpc,invoke,from}=vi.hoisted(()=>({from:vi.fn(),rpc:vi.fn(),invoke:vi.fn()}));
+vi.mock("@/integrations/supabase/client",()=>({supabase:{from,rpc,functions:{invoke}}}));
 afterEach(()=>{cleanup();vi.clearAllMocks()});
 const setup=(command:Phase1Command)=>render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><RestaurantAiPhase1 businessId="synthetic" command={command} onBusy={()=>{}} language="pt"/></QueryClientProvider>);
+const saveDraft=async()=>fireEvent.click(await screen.findByRole("button",{name:"Confirmar e guardar rascunho"}));
+const saveEdit=async()=>fireEvent.click(await screen.findByRole("button",{name:"Confirmar alterações ao rascunho"}));
+const writesOnly=()=>rpc.mock.calls.filter(([name])=>!["itudoo_ai_stock_batch_receipts","itudoo_ai_suggest_market_draft"].includes(name));
 const day="2026-12-16";
 it("texto prepara dois produtos e só grava após uma confirmação",async()=>{
  invoke.mockResolvedValueOnce({data:{intent:"stock",planned_on:day,lines:[
@@ -33,12 +36,18 @@ it("foto com linha incerta não passa automaticamente e permite resolver produto
 });
 it("a lista automática cria só o rascunho e dá a opção de apagá-lo",async()=>{
  invoke.mockResolvedValueOnce({data:{intent:"market",planned_on:day,automatic:true,lines:[]}});
- rpc.mockImplementation(async name=>({data:name==="itudoo_ai_stock_batch_receipts"?[]:name==="itudoo_ai_delete_market_draft"?{status:"deleted"}:{status:"draft",list_id:"draft",date:day,lines:[{name:"Água",quantity:2}],criterion:{kind:"recent_sales_cover"}}}));
+ rpc.mockImplementation(async name=>({data:name==="itudoo_ai_stock_batch_receipts"?[]:name==="itudoo_ai_suggest_market_draft"?{status:"preview",lines:[{name:"Água",quantity:2}]}:name==="itudoo_ai_delete_market_draft"?{status:"deleted"}:{status:"draft",list_id:"draft",date:day,lines:[{name:"Água",quantity:2}],criterion:{kind:"recent_sales_cover"}}}));
  setup({id:"draft-command",message:"Prepara a Lista de Feira de hoje",locale:"pt"});
+ await screen.findByDisplayValue("Água");
+ expect(writesOnly()).toEqual([]);
+ await saveDraft();
  const button=await screen.findByRole("button",{name:"Apagar rascunho"});
- const writes=rpc.mock.calls.filter(([x])=>x!=="itudoo_ai_stock_batch_receipts");
- expect(writes).toEqual([["itudoo_ai_create_market_draft",{p_business_id:"synthetic",p_request_id:"draft-command",p_date:day,p_auto:true,p_supplier_name:null,p_items:[]}]]);
- fireEvent.click(button);await screen.findByText(/Rascunho apagado/);
+ const writes=writesOnly();
+ expect(writes).toEqual([["itudoo_ai_create_market_draft",{p_business_id:"synthetic",p_request_id:"draft-command",p_date:day,p_auto:false,p_supplier_name:null,p_items:[{name:"Água",quantity:2,unit:null,category:"kitchen",line_total:null}]}]]);
+ fireEvent.click(button);
+ expect(writesOnly()).toHaveLength(1);
+ fireEvent.click(await screen.findByRole("button",{name:"Confirmar eliminação do rascunho"}));
+ await screen.findByText(/Rascunho apagado/);
  await waitFor(()=>expect(rpc).toHaveBeenCalledWith("itudoo_ai_delete_market_draft",{p_business_id:"synthetic",p_list_id:"draft"}));
 });
 it("trata citações, compras e pedidos hipotéticos como não-execução, e a voz só permite proposta",()=>{
@@ -67,19 +76,26 @@ it("leva o mesmo rascunho de uma mensagem à seguinte e limpa a referência numa
   .mockResolvedValueOnce({data:{intent:"market_edit",edits:[edit("set",2)]}})
   .mockResolvedValueOnce({data:{intent:"market_edit",edits:[edit("subtract",1)]}})
   .mockResolvedValueOnce({data:{intent:"clarify",message:null}});
- rpc.mockReset().mockImplementation(async name=>({data:name==="itudoo_ai_stock_batch_receipts"?[]:draft(3)}));
+ rpc.mockReset().mockImplementation(async name=>({data:name==="itudoo_ai_stock_batch_receipts"?[]:name==="itudoo_ai_suggest_market_draft"?{status:"preview",lines:[water(3)]}:draft(3)}));
  const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
  const panel=(command:Phase1Command|null)=><QueryClientProvider client={client}><RestaurantAiPhase1 businessId="synthetic" command={command} onBusy={()=>{}} language="pt"/></QueryClientProvider>;
  const view=render(panel({id:"create",message:"Cria uma lista",locale:"pt"}));
+ await saveDraft();
  await screen.findByText("Água: 3 un");
  rpc.mockImplementation(async name=>({data:name==="itudoo_ai_stock_batch_receipts"?[]:draft(2)}));
  view.rerender(panel({id:"add",message:"Põe duas águas",locale:"pt"}));
+ await screen.findByText(/Água: 2 un ·/);
+ expect(writesOnly()).toHaveLength(1);
+ await saveEdit();
  await screen.findByText("Água: 2 un");
  expect(invoke.mock.calls[1][1].body.marketContext.items).toEqual([ {name:"Água",quantity:3,category:"kitchen"} ]);
  rpc.mockImplementation(async name=>({data:name==="itudoo_ai_stock_batch_receipts"?[]:draft(1)}));
  view.rerender(panel({id:"subtract",message:"Tira uma",locale:"pt"}));
+ await screen.findByText(/Água: 1 un ·/);
+ expect(writesOnly()).toHaveLength(2);
+ await saveEdit();
  await screen.findByText("Água: 1 un");
- const writes=rpc.mock.calls.filter(([name])=>name!=="itudoo_ai_stock_batch_receipts");
+ const writes=writesOnly();
  expect(writes.map(([name,args])=>[name,args.p_list_id??null])).toEqual([
   ["itudoo_ai_create_market_draft",null],["itudoo_ai_edit_market_draft","same-list"],["itudoo_ai_edit_market_draft","same-list"],
  ]);
@@ -93,13 +109,16 @@ it("leva o mesmo rascunho de uma mensagem à seguinte e limpa a referência numa
 it("sem sugestões automáticas, usa a próxima mensagem para guardar o primeiro artigo",async()=>{
  invoke.mockReset().mockResolvedValueOnce({data:{intent:"market",planned_on:day,automatic:true,lines:[]}})
   .mockResolvedValueOnce({data:{intent:"market_edit",edits:[{name:"Água",operation:"set",quantity:2,unit:null,category:null}]}});
- rpc.mockReset().mockImplementation(async(name,args)=>({data:name==="itudoo_ai_stock_batch_receipts"?[]:args.p_auto?
+ rpc.mockReset().mockImplementation(async name=>({data:name==="itudoo_ai_stock_batch_receipts"?[]:name==="itudoo_ai_suggest_market_draft"?
   {status:"empty"}:{status:"draft",list_id:"new-list",date:day,lines:[{name:"Água",quantity:2,unit:"un"}]}}));
  const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
  const panel=(command:Phase1Command)=><QueryClientProvider client={client}><RestaurantAiPhase1 businessId="synthetic" command={command} onBusy={()=>{}} language="pt"/></QueryClientProvider>;
  const view=render(panel({id:"create",message:"Cria uma lista",locale:"pt"}));
  await screen.findByText(/Não há dados suficientes/);
  view.rerender(panel({id:"add",message:"Põe duas águas",locale:"pt"}));
+ await screen.findByDisplayValue("Água");
+ expect(writesOnly()).toEqual([]);
+ await saveDraft();
  await screen.findByText("Água: 2 un");
  expect(invoke.mock.calls[1][1].body.marketContext).toEqual({items:[],focus:null});
  expect(rpc.mock.calls.filter(([name])=>name==="itudoo_ai_edit_market_draft")).toHaveLength(0);
@@ -118,11 +137,16 @@ it("recorda o bidão ainda não resolvido e mantém o nome enquanto a quantidade
  const view=render(panel({id:"a",message:"Cria uma ficha de compras dos bidões de água",locale:"pt"}));
  await screen.findByText("Que quantidade queres para o produto abaixo?");
  view.rerender(panel({id:"b",message:"Pra a quantidade eu quero dois.",locale:"pt"}));
+ await screen.findByDisplayValue("2");
+ expect(writesOnly()).toEqual([]);
+ await saveDraft();
  await screen.findByText("Não encontrei esse produto no catálogo. Qual é o nome no painel?");
  expect(screen.getByDisplayValue("Bidões de água")).toBeVisible();
  expect(screen.getByDisplayValue("2")).toBeVisible();
  view.rerender(panel({id:"c",message:"Agora eu quero que você reduza a quantidade para 1.",locale:"pt"}));
  expect(await screen.findByDisplayValue("1")).toBeVisible();
+ expect(writesOnly()).toHaveLength(1);
+ await saveDraft();
  await waitFor(()=>expect(rpc.mock.calls.filter(([name])=>name==="itudoo_ai_create_market_draft").map(([,args])=>args.p_items[0].quantity)).toEqual([2,1]));
  expect(invoke).toHaveBeenCalledTimes(1);
  expect(rpc.mock.calls.every(([name])=>["itudoo_ai_stock_batch_receipts","itudoo_ai_create_market_draft"].includes(name))).toBe(true);
@@ -136,4 +160,37 @@ it("aceita só quantidade-alvo explícita, e nunca confunde reduzir por uma quan
  expect(targetMarketQuantity("regista duas compras")).toBeNull();
  expect(targetMarketQuantity("reduis la quantité à 2")).toBe(2);
  expect(targetMarketQuantity("set the quantity to 2")).toBe(2);
+});
+
+it.each(["Duas unidades.", "Quero dois sumos"])("mantém o sumo, deixa o dono escolher a variante e aguarda confirmação (%s)",async message=>{
+ const juice="Jus de maracuja naturel";
+ const choice=juice+" (2)";
+ const query={select:vi.fn().mockReturnThis(),eq:vi.fn().mockReturnThis(),or:vi.fn().mockReturnThis(),
+  order:vi.fn().mockResolvedValue({data:[juice,choice,"Sumol","Consumo"].map(name=>({name}))})};
+ from.mockReturnValue(query);
+ invoke.mockReset().mockResolvedValueOnce({data:{intent:"market",planned_on:day,automatic:false,lines:[
+  {name:"Sumo",operation:"list_item",quantity:null,category:"bar",uncertain:true},
+ ]}});
+ rpc.mockReset().mockImplementation(async name=>({data:name==="itudoo_ai_stock_batch_receipts"?[]:
+  {status:"draft",list_id:"juice",date:day,lines:[{name:choice,quantity:2,unit:"un"}]}}));
+ const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
+ const panel=(command:Phase1Command)=><QueryClientProvider client={client}><RestaurantAiPhase1 businessId="synthetic" command={command} onBusy={()=>{}} language="pt"/></QueryClientProvider>;
+ const view=render(panel({id:"first",message:"Quero comprar sumo",locale:"pt"}));
+ await screen.findByText("Que quantidade queres para o produto abaixo?");
+ view.rerender(panel({id:"qty",message,locale:"pt"}));
+ await screen.findByDisplayValue("2");
+ expect(screen.getByDisplayValue("Sumo")).toBeVisible();
+ expect(query.eq).toHaveBeenCalledWith("business_id","synthetic");
+ expect(screen.queryByRole("button",{name:"Sumol"})).toBeNull();
+ expect(await screen.findByRole("button",{name:juice})).toHaveAttribute("aria-pressed","false");
+ fireEvent.click(screen.getByRole("button",{name:choice}));
+ expect(screen.getByDisplayValue(choice)).toBeVisible();
+ expect(invoke).toHaveBeenCalledTimes(1);
+ expect(writesOnly()).toEqual([]);
+ await saveDraft();
+ await screen.findByText(choice+": 2 un");
+ expect(writesOnly()).toEqual([["itudoo_ai_create_market_draft",{
+  p_business_id:"synthetic",p_request_id:"qty",p_date:day,p_auto:false,p_supplier_name:null,
+  p_items:[{name:choice,quantity:2,unit:message.startsWith("Duas")?"un":null,category:"bar",line_total:null}],
+ }]]);
 });

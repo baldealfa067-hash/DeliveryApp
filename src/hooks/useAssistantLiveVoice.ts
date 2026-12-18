@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 type VoiceIssue="microphone"|"network"|"provider"|"no_reply"|"limit"|"startup"|"response_length";
 type VoicePhase="listening"|"hearing"|"thinking"|"speaking";
 export type VoicePdfArgs={from:string|null;to:string|null;language:"pt"|"fr"|"en"};
-type LiveSession={pc?:RTCPeerConnection;channel?:RTCDataChannel;stream?:MediaStream;audio?:HTMLAudioElement;timer?:number;grace?:number;replyTimer?:number;connected?:boolean;interrupt?:()=>void;interruptTimer?:number;seen:Set<string>};
+type LiveSession={pc?:RTCPeerConnection;channel?:RTCDataChannel;stream?:MediaStream;audio?:HTMLAudioElement;timer?:number;drainTimer?:number;grace?:number;replyTimer?:number;connected?:boolean;interrupt?:()=>void;interruptTimer?:number;seen:Set<string>};
 export function useAssistantLiveVoice(businessId:string,locale:string,onPdf?:(args:VoicePdfArgs)=>Promise<boolean>,onStockForm?:(lines:unknown)=>boolean) {
  const [status,setStatus]=useState<"idle"|"connecting"|"live"|"error"|"ended">("idle");
  const [phase,setPhase]=useState<VoicePhase>("listening");
@@ -16,7 +16,7 @@ export function useAssistantLiveVoice(businessId:string,locale:string,onPdf?:(ar
  const current=useRef<LiveSession|null>(null);
  const clean=useCallback(()=>{
   const s=current.current;current.current=null;if(!s)return;
-  [s.timer,s.grace,s.replyTimer,s.interruptTimer].forEach(t=>{if(t!==undefined)window.clearTimeout(t)});
+  [s.timer,s.drainTimer,s.grace,s.replyTimer,s.interruptTimer].forEach(t=>{if(t!==undefined)window.clearTimeout(t)});
   if(s.channel){s.channel.onmessage=null;s.channel.close();}
   if(s.pc){s.pc.onconnectionstatechange=null;s.pc.ontrack=null;s.pc.close()}
   s.stream?.getTracks().forEach(track=>track.stop());
@@ -45,7 +45,7 @@ export function useAssistantLiveVoice(businessId:string,locale:string,onPdf?:(ar
     if(!active())return;
     if(pc.connectionState==="connected"){
      if(s.grace!==undefined)window.clearTimeout(s.grace);
-     if(!s.connected){s.connected=true;window.clearTimeout(s.timer);s.timer=window.setTimeout(()=>{if(active()){clean();setStatus("ended");}},120000);}
+     if(!s.connected){s.connected=true;window.clearTimeout(s.timer);s.timer=window.setTimeout(endAfterTurn,120000);}
      setStatus("live");
     }else if(pc.connectionState==="disconnected"){
      if(s.grace!==undefined)window.clearTimeout(s.grace);
@@ -58,6 +58,24 @@ export function useAssistantLiveVoice(businessId:string,locale:string,onPdf?:(ar
    const channel=pc.createDataChannel("oai-events");s.channel=channel;
    let working=false, queuedResult=false, playing=false, pendingTools=0, pdfCalls=0;
    let playbackId:string|undefined, generatingId:string|undefined, interruptErrorId:string|undefined;
+   let ending=false, hearing=false, awaitingResponse=false;
+   const end=()=>{if(active()){clean();setStatus("ended");}};
+   const busy=()=>hearing||awaitingResponse||working||playing||pendingTools>0||queuedResult;
+   // Stop accepting new turns at two minutes. The audio stream can outlive
+   // response.done, including when a tool has to request a second response.
+   const finishIfQuiet=()=>{
+    if(!ending||!active())return;
+    window.clearTimeout(s.drainTimer);
+    if(!busy())s.drainTimer=window.setTimeout(()=>{if(!busy())end()},500);
+   };
+   const endAfterTurn=()=>{
+    if(!active())return;
+    ending=true;
+    if(!hearing)enableMicrophone(false);
+    // Bound a stalled connection if a WebRTC completion event never arrives.
+    s.timer=window.setTimeout(end,120000);
+    finishIfQuiet();
+   };
    s.interrupt=()=>{
     if(!active()||!playing||s.interruptTimer!==undefined||channel.readyState!=="open")return;
     if(working&&(!playbackId||playbackId===generatingId)){
@@ -68,27 +86,29 @@ export function useAssistantLiveVoice(businessId:string,locale:string,onPdf?:(ar
     s.interruptTimer=window.setTimeout(()=>fail("network"),5000);
    };
    const answerTool=()=>{if(active()&&!working&&!pendingTools&&queuedResult&&channel.readyState==="open"){
-      queuedResult=false;channel.send(JSON.stringify({type:"response.create"}));
+      queuedResult=false;awaitingResponse=true;channel.send(JSON.stringify({type:"response.create"}));
    }};
    channel.onmessage=async(ev)=>{
     if(!active()||typeof ev.data!=="string")return;
     let message;try{message=JSON.parse(ev.data)}catch{return}
     if(!message||typeof message.type!=="string")return;
     switch(message.type){
-     case "input_audio_buffer.speech_started": if(playing)break;clearReply();setIssue(null);setPhase("hearing");break;
+     case "input_audio_buffer.speech_started": if(playing||ending)break;hearing=true;clearReply();setIssue(null);setPhase("hearing");break;
      case "input_audio_buffer.speech_stopped":
-      if(playing)break;
+      if(playing||ending&&!hearing)break;
+      hearing=false;awaitingResponse=true;if(ending)enableMicrophone(false);
       clearReply();setPhase("thinking");s.replyTimer=window.setTimeout(()=>{if(active())setIssue("no_reply")},18000);break;
-     case "response.created":working=true;generatingId=message.response?.id;setIssue(null);if(!playing)setPhase("thinking");break;
+     case "response.created":hearing=false;awaitingResponse=false;working=true;generatingId=message.response?.id;setIssue(null);if(!playing)setPhase("thinking");break;
      case "output_audio_buffer.started":
       // Use the WebRTC playback events, not generation events: audio can still be playing after response.done.
-      playing=true;playbackId=typeof message.response_id==="string"?message.response_id:undefined;
+      hearing=false;awaitingResponse=false;playing=true;playbackId=typeof message.response_id==="string"?message.response_id:undefined;
       enableMicrophone(false);clearReply();setIssue(null);setPhase("speaking");break;
      case "output_audio_buffer.stopped":case "output_audio_buffer.cleared":
       if(!playing||(playbackId&&message.response_id&&playbackId!==message.response_id))break;
       window.clearTimeout(s.interruptTimer);s.interruptTimer=undefined;
-      playing=false;playbackId=undefined;enableMicrophone(true);setPhase(working?"thinking":"listening");break;
+      playing=false;playbackId=undefined;enableMicrophone(!ending);setPhase(working?"thinking":"listening");break;
      case "response.done":
+      if(generatingId&&message.response?.id&&message.response.id!==generatingId)break;
       working=false;generatingId=undefined;answerTool();clearReply();if(message.response?.status==="failed"||message.response?.status==="incomplete"){setIssue(message.response?.status_details?.reason==="max_output_tokens"?"response_length":"provider");if(!playing)setPhase("listening");}
       else if(message.response?.status==="cancelled"&&!playing)setPhase("listening");
       break;
@@ -129,6 +149,7 @@ export function useAssistantLiveVoice(businessId:string,locale:string,onPdf?:(ar
      }
      case "error":if(interruptErrorId&&message.error?.event_id===interruptErrorId&&message.error?.code==="response_cancel_not_active")break;clearReply();setIssue("provider");if(!playing)setPhase("listening");break;
     }
+    finishIfQuiet();
    };
    const offer=await pc.createOffer();
    if(!active())return;

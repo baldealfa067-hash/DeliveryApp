@@ -131,7 +131,7 @@ const setup = (overrides = {}) => {
   return {values,calls,db,newActor:(x)=>{current=x}, later:()=>{tick+=16*60000},
     call:(action, more={})=>handle(new Request("https://local.test", {
       method:"POST", headers:more.noAuth?{}:{Authorization:"Bearer verified"},
-      body:JSON.stringify({action,businessId:id,note:"Comprei arroz.",...more}),
+      body:JSON.stringify({action,...(action==="phase1_plan"?{confirmationUi:"batch-v2"}:{}),businessId:id,note:"Comprei arroz.",...more}),
     })),
   };
 };
@@ -356,4 +356,13 @@ test("a edição de rascunho usa apenas o contexto desta conversa e evidência d
  assert.equal((await(await create("tira duas").call("phase1_plan",{message:"tira uma",marketContext:draft})).json()).intent,"clarify");
  assert.equal((await(await create("Tira 1",{operation:"add_stock"}).call("phase1_plan",{message:"Tira 1",marketContext:draft})).json()).intent,"clarify");
  assert.equal((await(await create("Tira 1",{quantity:null}).call("phase1_plan",{message:"Tira 1",marketContext:draft})).json()).intent,"clarify");
+});
+
+test("o painel antigo recebe apenas um aviso para atualizar antes de preparar a lista",async()=>{
+ const message="Cria uma lista de compras";
+ const app=setup({phase1Result:{intent:"market",authorization:"explicit",evidence:message,lines:[],automatic:true}});
+ const reply=await(await app.call("phase1_plan",{message,confirmationUi:undefined})).json();
+ assert.equal(reply.intent,"reply");
+ assert.match(reply.message,/Atualiza o painel/);
+ assert.ok(app.calls.every(c=>!/create_market_draft|edit_market_draft/.test(c.url)));
 });

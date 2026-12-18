@@ -45,7 +45,7 @@ let [A,B]=Array.from({length:2},()=>randomUUID());
 const [p1,p2,p3]=Array.from({length:3},()=>randomUUID());
 const n1="Fixture A caixa",n2="Fixture A saco";
 try{
- const a=await signup("owner-a"),b=await signup("owner-b"),c=await signup("cashier-a");
+ const a=await signup("owner-a"),b=await signup("owner-b"),c=await signup("cashier-a"),m=await signup("manager-a");
  if(full){
   const vars={ua:a.id,ub:b.id};
   sql(`INSERT INTO public.user_roles(user_id,role) VALUES (:'ua','business'),(:'ub','business') ON CONFLICT DO NOTHING;
@@ -58,18 +58,21 @@ try{
  sql(`BEGIN;
  ${full?"":`INSERT INTO public.profiles(id,user_id,name,category,phone,location,profile_type)
  VALUES (:'ba',:'ua','Fixture A','restaurant','111111111','Bissau','business'),(:'bb',:'ub','Fixture B','restaurant','222222222','Bissau','business');`}
- INSERT INTO public.restaurant_team(user_id,business_id,permissions) VALUES (:'uc',:'ba',ARRAY['orders','finance']);
+ INSERT INTO public.restaurant_team(user_id,business_id,permissions) VALUES (:'uc',:'ba',ARRAY['orders','finance']),(:'um',:'ba',ARRAY['orders','finance','commission']);
  INSERT INTO itudoo_ai_pilot_private.owners(business_id,owner_id,enabled,phase1_enabled) VALUES (:'ba',:'ua',true,true),(:'bb',:'ub',true,true);
  INSERT INTO public.restaurant_products(id,business_id,name,unit,kind,track_inventory,inventory_qty)
  VALUES (:'p1',:'ba','Fixture A caixa','un','consumable',true,10),(:'p2',:'ba','Fixture A saco','un','consumable',true,20),(:'p3',:'bb','Fixture B caixa','un','consumable',true,30);
- COMMIT;`,{ba:A,bb:B,ua:a.id,ub:b.id,uc:c.id,p1,p2,p3});
+ COMMIT;`,{ba:A,bb:B,ua:a.id,ub:b.id,uc:c.id,um:m.id,p1,p2,p3});
+ const mm=ok(await rpc(m,"get_my_restaurant_team_access",{}),"manager membership");
+ assert.ok(mm.some(x=>x.business_id===A&&x.permissions.includes("commission")));
+ hidden(await products(m,A),"manager private catalogue");
  const cm=ok(await rpc(c,"get_my_restaurant_team_access",{}),"cashier membership");
  assert.ok(cm.some(x=>x.business_id===A&&x.permissions.includes("orders")&&x.permissions.includes("finance")));
  assert.equal(qty(ok(await products(a,A),"A own catalogue"),p1),10);
  assert.equal(qty(ok(await products(b,B),"B own catalogue"),p3),30);
  hidden(await products(a,B),"A->B catalogue");hidden(await products(b,A),"B->A catalogue");
  hidden(await products(c,A),"cashier private catalogue");hidden(await products(null,A),"anonymous catalogue");
- for(const [u,bid,label] of [[a,B,"A->B"],[b,A,"B->A"],[c,A,"cashier"],[null,A,"anonymous"]]){
+ for(const [u,bid,label] of [[a,B,"A->B"],[b,A,"B->A"],[c,A,"cashier"],[m,A,"manager"],[null,A,"anonymous"]]){
   deny(await prep(u,bid,[add(n1,1)]),`${label} prepare`);
   deny(await apply(u,bid,randomUUID()),`${label} confirm`);
   deny(await receipts(u,bid),`${label} receipts`);
@@ -110,12 +113,19 @@ try{
  assert.ok(ok(await receipts(a,A),"A receipts").some(x=>x.id===batch.id));
  assert.ok(!ok(await receipts(b,B),"B receipts").some(x=>x.id===batch.id));
  const draftBody={p_business_id:A,p_request_id:randomUUID(),p_date:new Date(Date.now()-8*3600000).toISOString().slice(0,10),p_auto:false,p_items:[{name:n1,quantity:2,unit:"un",category:"bar",line_total:null}],p_supplier_name:null};
+ const juice="Jus de maracuja naturel",variant=juice+" (2)";
+ for(const name of [juice,variant,"Sumol"])ok(await addProduct(a,A,name),"distinct catalogue options");
+ const chooseJuice=name=>rpc(a,"itudoo_ai_create_market_draft",{...draftBody,p_request_id:randomUUID(),p_items:[{name,quantity:2,unit:"un",category:"bar"}]});
+ assert.equal(ok(await chooseJuice("Sumo"),"generic juice").status,"needs_input");
+ const chosen=ok(await chooseJuice(variant),"explicit variant");
+ assert.equal(chosen.status,"draft");
+ assert.deepEqual(chosen.lines.map(x=>[x.name,x.quantity,x.category]),[[variant,2,"bar"]]);
  ok(await addProduct(a,A,"Água"),"unbranded water in owner catalogue");
  const waterDraft=ok(await rpc(a,"itudoo_ai_create_market_draft",{...draftBody,p_request_id:randomUUID(),p_items:[{name:"Águas",quantity:2,unit:"unidades"}]}),"safe normalisation of a planned item");
  assert.equal(waterDraft.status,"draft"); assert.equal(waterDraft.lines[0].name,"Água"); assert.equal(Number(waterDraft.lines[0].quantity),2);
  const bodyWater={p_business_id:A,p_list_id:waterDraft.list_id,p_request_id:randomUUID(),p_before:waterDraft.lines,
   p_edits:[{operation:"subtract",name:"Águas",quantity:1}]};
- for(const user of [null,b,c])deny(await rpc(user,"itudoo_ai_edit_market_draft",bodyWater),"scoped edit denied");
+ for(const user of [null,b,c,m])deny(await rpc(user,"itudoo_ai_edit_market_draft",bodyWater),"scoped edit denied");
  const less=ok(await rpc(a,"itudoo_ai_edit_market_draft",bodyWater),"owner edits same draft");
  assert.equal(less.status,"draft");assert.equal(less.list_id,waterDraft.list_id);assert.equal(less.lines[0].quantity,1);
  assert.equal(ok(await rpc(a,"itudoo_ai_edit_market_draft",bodyWater),"edit idempotency").lines[0].quantity,1);
@@ -125,8 +135,8 @@ try{
  const draft=ok(await rpc(a,"itudoo_ai_create_market_draft",draftBody),"owner creates draft");assert.equal(draft.status,"draft");
  assert.equal(ok(await rpc(a,"itudoo_ai_create_market_draft",draftBody),"draft replay").list_id,draft.list_id);
  const market=u=>req(`/rest/v1/restaurant_market_lists?select=id,validated_at,purchase_id&business_id=eq.${A}&id=eq.${draft.list_id}`,{token:u?.token});
- assert.deepEqual(ok(await market(a),"A draft"),[{id:draft.list_id,validated_at:null,purchase_id:null}]);hidden(await market(b),"B draft denied");hidden(await market(c),"cashier draft denied");
- for(const u of [b,c,null]){
+ assert.deepEqual(ok(await market(a),"A draft"),[{id:draft.list_id,validated_at:null,purchase_id:null}]);hidden(await market(b),"B draft denied");hidden(await market(c),"cashier draft denied");hidden(await market(m),"manager draft denied");
+ for(const u of [b,c,m,null]){
   deny(await rpc(u,"itudoo_ai_create_market_draft",draftBody),"foreign draft create");
   deny(await rpc(u,"itudoo_ai_delete_market_draft",{p_business_id:A,p_list_id:draft.list_id}),"foreign draft delete");
  }
@@ -153,7 +163,7 @@ try{
  deny(await rpc(a,"itudoo_ai_pilot_access",{p_business_id:A,p_actor_id:a.id,p_reserve:true}),"legacy quota cannot be invoked by signed-in owner");
  assert.equal((await req("/rest/v1/monthly_policy?select=business_id",{token:a.token})).ok,false,"private budget table unreachable");
  console.log(full?"FULL_SCHEMA=true":"FULL_SCHEMA=false");
- console.log("PASS: GoTrue + JWTs normais, dois donos e caixa, isolamento HTTP, comprovativo só de leitura, reversão de lote, lote atómico, rascunho e orçamento mensal.");
+ console.log("PASS: GoTrue + JWTs normais, dois donos, gerente e caixa, isolamento HTTP, comprovativo só de leitura, reversão de lote, lote atómico, rascunho e orçamento mensal.");
 }finally{
  // Audit records are append-only. The caller must drop the entire disposable
  // database after this run, not deactivate audit guards to delete fixtures.

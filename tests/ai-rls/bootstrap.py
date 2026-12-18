@@ -26,5 +26,6 @@ ml=r('20261214215720_restaurant_market_lists.sql')
 print(ml[:ml.index("CREATE FUNCTION public.validate_restaurant_market_list")])
 pilot=r('20261216175614_itudoo_ai_pilot_readonly.sql')
 print(pilot[pilot.index('CREATE SCHEMA IF NOT EXISTS itudoo_ai_pilot_private'):])
-for x in ['20261216184402_itudoo_ai_stock_actions.sql','20261216194725_itudoo_ai_pilot_daily_allowances.sql','20261216195205_itudoo_ai_pilot_owner_daily_limit_opt_out.sql','20261216221518_itudoo_ai_stock_batches.sql','20261216221521_itudoo_ai_monthly_budget.sql','20261216221606_itudoo_ai_market_drafts.sql']:
+for x in ['20261216184402_itudoo_ai_stock_actions.sql','20261216194725_itudoo_ai_pilot_daily_allowances.sql','20261216195205_itudoo_ai_pilot_owner_daily_limit_opt_out.sql','20261216221518_itudoo_ai_stock_batches.sql','20261216221521_itudoo_ai_monthly_budget.sql','20261216221606_itudoo_ai_market_drafts.sql',
+          '20261216230031_itudoo_ai_stock_receipts_read_only.sql','20261216231141_itudoo_ai_market_safe_catalog_aliases.sql','20261217004813_itudoo_ai_market_conversation.sql','20261217214153_itudoo_ai_market_read_only_suggestion.sql']:
  print(r(x))

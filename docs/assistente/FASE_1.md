@@ -1,5 +1,7 @@
 # iTudoo AI · Entrega da Fase 1 para validação
 
+> Documento histórico de 16 de dezembro. Consultar o [estado atual do piloto](ESTADO.md).
+
 **16 de dezembro de 2026 · Alterações do piloto preparadas em ambiente isolado, ainda não ativadas no Ak House.**
 
 ## O que foi feito

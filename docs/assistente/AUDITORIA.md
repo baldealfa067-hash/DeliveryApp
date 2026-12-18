@@ -1,5 +1,7 @@
 # iTudoo AI · Auditoria da Fase 0
 
+> Documento histórico de 16 de dezembro. Consultar o [estado atual do piloto](ESTADO.md).
+
 **16 de dezembro de 2026 · Ak House · Base do código: `4dc1848`**
 **Resultado:** auditoria e plano para decisão. Nenhuma alteração ao código da aplicação, aos dados ou ao esquema de produção. Nada publicado.
 
