@@ -15,6 +15,8 @@ import type { Database } from "@/integrations/supabase/types";
 
 const DAILY_COUNT_PILOT_BUSINESS_ID = "68acd885-2cde-44c9-b174-2525a9091b7d";
 
+type Closure = {closed_at:string;counted_cash:number;counted_orange:number;expected_cash:number;expected_orange:number;sale_count:number};
+const dailyCloseRpc = supabase.rpc.bind(supabase) as unknown as (name:string,args:Record<string,unknown>)=>Promise<{data:Closure[]|null;error:{message:string;code?:string}|null}>;
 type CashierDay = Database["public"]["Functions"]["get_restaurant_cashier_day"]["Returns"][number];
 
 export function RestaurantCashier({ businessId, userId, businessName, view = "closing" }: { businessId: string; userId: string; businessName: string; view?: "closing" | "paid" }) {
@@ -36,6 +38,18 @@ export function RestaurantCashier({ businessId, userId, businessName, view = "cl
       }).single();
       if (error) throw error;
       return data;
+    },
+  });
+
+  const pastDailyClose = dailyCountPilot && showDailyCount && day < businessDay;
+  const closure = useQuery({
+    queryKey: ["ak-house-cashier-daily-closure",businessId,userId,day],
+    enabled: view === "closing" && settings.isSuccess && pastDailyClose,
+    refetchInterval: 15000,
+    queryFn: async () => {
+      const {data,error} = await dailyCloseRpc("get_ak_house_cashier_daily_closure",{p_business_id:businessId,p_day:day});
+      if(error) throw error;
+      return data?.[0] ?? null;
     },
   });
 
@@ -66,7 +80,7 @@ export function RestaurantCashier({ businessId, userId, businessName, view = "cl
       ) : (
         <section className="space-y-3 rounded-lg border bg-card p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-semibold">{showDailyCount ? t(dailyCountPilot ? "cashierOpening.dailyCount" : "cashierOpening.dailyHistory") : t("restaurantPos.closing")}</h2>
+            <h2 className="font-semibold">{pastDailyClose ? t("cashierOpening.dayClosing") : showDailyCount ? t(dailyCountPilot ? "cashierOpening.dailyCount" : "cashierOpening.dailyHistory") : t("restaurantPos.closing")}</h2>
             {showDailyCount && settings.data && <Button type="button" variant="outline" onClick={() => {
               setSelectedDay(null);
               setShowDailyOverride(false);
@@ -74,7 +88,7 @@ export function RestaurantCashier({ businessId, userId, businessName, view = "cl
           </div>
           <p className="text-sm text-muted-foreground">{t("cashier.myPayments")}</p>
           <p className="text-xs text-muted-foreground">{t("cashier.businessDay")}</p>
-          {showDailyCount && dailyCountPilot && <p className="text-sm text-muted-foreground">{t("cashierOpening.dailyCountHint", { defaultValue: "Confirma só a contagem desta data. Não fecha nem altera o turno." })}</p>}
+          {showDailyCount && dailyCountPilot && <p className="text-sm text-muted-foreground">{t(pastDailyClose ? "cashierOpening.dayClosingHint" : "cashierOpening.dailyCountHint")}</p>}
           <label className="block space-y-1 text-sm">
             <span>{t("cashier.day")}</span>
             <Input type="date" max={businessDay} value={day} onChange={(event) => {
@@ -83,7 +97,13 @@ export function RestaurantCashier({ businessId, userId, businessName, view = "cl
             }} />
           </label>
           {report.isError && <p role="alert" className="text-sm">{t("cashier.loadFailed")}</p>}
-          {report.data && <CountForm key={`${userId}-${day}`} businessId={businessId} day={day} summary={report.data} readOnly={showDailyCount && (!dailyCountPilot || day !== businessDay)} daily={showDailyCount} />}
+          {pastDailyClose && !closure.isSuccess && (closure.isError ?
+            <Button type="button" variant="outline" onClick={() => void closure.refetch()}>{t("common.tryAgain")}</Button> :
+            <p role="status">{t("common.loading")}</p>)}
+          {report.data && (!pastDailyClose || closure.isSuccess) &&
+            <CountForm key={`${businessId}-${userId}-${day}-${closure.data?.closed_at ?? "open"}`}
+              businessId={businessId} day={day} summary={report.data} readOnly={showDailyCount && !dailyCountPilot}
+              daily={showDailyCount} pastDailyClose={pastDailyClose} closure={pastDailyClose ? closure.data ?? null : null} />}
         </section>
       )}
 
@@ -91,13 +111,21 @@ export function RestaurantCashier({ businessId, userId, businessName, view = "cl
   );
 }
 
-function CountForm({ businessId, day, summary, readOnly, daily }: { businessId: string; day: string; summary: CashierDay; readOnly: boolean; daily: boolean }) {
+function CountForm({ businessId, day, summary, readOnly, daily, pastDailyClose, closure }: { businessId: string; day: string; summary: CashierDay; readOnly: boolean; daily: boolean; pastDailyClose: boolean; closure: Closure|null }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
-  const [cash, setCash] = useState(summary.counted_cash?.toString() ?? "");
-  const [orange, setOrange] = useState(summary.counted_orange?.toString() ?? "");
+  const [cash, setCash] = useState((closure?.counted_cash ?? summary.counted_cash)?.toString() ?? "");
+  const [orange, setOrange] = useState((closure?.counted_orange ?? summary.counted_orange)?.toString() ?? "");
   const save = useMutation({
     mutationFn: async () => {
+      if(pastDailyClose){
+        const {error} = await dailyCloseRpc("close_ak_house_cashier_day",{
+          p_business_id:businessId,p_day:day,p_cash:Number(cash),p_orange:Number(orange),
+          p_expected_cash:summary.cash,p_expected_orange:summary.orange,p_expected_sales:summary.sale_count,
+        });
+        if(error) throw error;
+        return;
+      }
       const { error } = await supabase.rpc("save_restaurant_cashier_count", {
         p_business_id: businessId, p_day: day, p_cash: Number(cash), p_orange: Number(orange),
       });
@@ -105,26 +133,39 @@ function CountForm({ businessId, day, summary, readOnly, daily }: { businessId: 
     },
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ["restaurant-cashier", businessId] });
-      toast.success(t("cashier.countSaved"));
+      if(pastDailyClose) await qc.invalidateQueries({queryKey:["ak-house-cashier-daily-closure",businessId]});
+      toast.success(t(pastDailyClose ? "cashierOpening.dayClosed" : "cashier.countSaved"));
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error: {message:string;code?:string}) => {
+      if(pastDailyClose && error.code==="PT409"){
+        void qc.invalidateQueries({queryKey:["restaurant-cashier",businessId]});
+        void qc.invalidateQueries({queryKey:["ak-house-cashier-daily-closure",businessId]});
+      }
+      toast.error(error.message);
+    },
   });
   const inputs = [
-    { method: "cash", value: cash, setValue: setCash, expected: summary.cash },
-    { method: "orange_money", value: orange, setValue: setOrange, expected: summary.orange },
+    { method: "cash", value: cash, setValue: setCash, expected: closure?.expected_cash ?? summary.cash },
+    { method: "orange_money", value: orange, setValue: setOrange, expected: closure?.expected_orange ?? summary.orange },
   ];
   const hasCount = summary.counted_cash !== null && summary.counted_orange !== null;
   const postedCountIsCurrent = hasCount && summary.expected_cash === summary.cash
     && summary.expected_orange === summary.orange && summary.expected_sales === summary.sale_count;
   const countsMatch = postedCountIsCurrent
     && Number(cash) === summary.counted_cash && Number(orange) === summary.counted_orange;
+  const canClose = hasCount || summary.sale_count>0 || summary.cash!==0 || summary.orange!==0;
+  const changedAfterClose = closure &&
+    (closure.expected_cash!==summary.cash || closure.expected_orange!==summary.orange || closure.sale_count!==summary.sale_count);
   return (
     <div className="space-y-3 text-sm">
-      {daily && !readOnly && <p role="status" className="text-muted-foreground">
+      {closure && <p role="status" className="font-medium">{t("cashierOpening.dayClosed")}</p>}
+      {changedAfterClose && <p role="alert">{t("cashierOpening.dayChangedAfterClose")}</p>}
+      {pastDailyClose && !closure && <p role="status">{t(canClose ? "cashierOpening.dailyCountPending" : "cashierOpening.dayNoActivity")}</p>}
+      {daily && !readOnly && !pastDailyClose && <p role="status" className="text-muted-foreground">
         {t(postedCountIsCurrent ? "cashier.countSaved" : hasCount
           ? "cashierOpening.dailyCountChanged" : "cashierOpening.dailyCountPending")}
       </p>}
-      <p className="font-medium">{t("cashier.saleCount", { count: summary.sale_count })} · {formatCFA(summary.cash + summary.orange)}</p>
+      <p className="font-medium">{t("cashier.saleCount", { count: closure?.sale_count ?? summary.sale_count })} · {formatCFA(inputs[0].expected + inputs[1].expected)}</p>
       <div className="grid gap-3 sm:grid-cols-2">
         {inputs.map(({ method, value, setValue, expected }) => {
           const difference = Number(value) - expected;
@@ -133,7 +174,7 @@ function CountForm({ businessId, day, summary, readOnly, daily }: { businessId: 
               <p className="font-medium">{t(`cashier.${method}`)} · {formatCFA(expected)}</p>
               <label className="block space-y-1">
                 <span>{t("cashier.counted", { method: t(`cashier.${method}`) })}</span>
-                <Input inputMode="numeric" maxLength={9} value={value} disabled={readOnly || save.isPending}
+                <Input inputMode="numeric" maxLength={9} value={value} disabled={readOnly || Boolean(closure) || save.isPending}
                   onChange={(event) => setValue(event.target.value.replace(/\D/g, ""))} />
               </label>
               {value !== "" && <p aria-live="polite">
@@ -144,9 +185,9 @@ function CountForm({ businessId, day, summary, readOnly, daily }: { businessId: 
           );
         })}
       </div>
-      {countsMatch && (!daily || readOnly) && <p>{t("cashier.countSaved")}</p>}
-      {!readOnly && <Button type="button" disabled={countsMatch || !cash || !orange || save.isPending} onClick={() => save.mutate()}>
-        {daily ? t("cashierOpening.confirmDailyCount", { defaultValue: "Confirmar contagem do dia" }) : t("cashier.saveCount")}
+      {countsMatch && !pastDailyClose && (!daily || readOnly) && <p>{t("cashier.countSaved")}</p>}
+      {!readOnly && !closure && <Button type="button" disabled={(pastDailyClose ? !canClose : countsMatch) || !cash || !orange || save.isPending} onClick={() => save.mutate()}>
+        {pastDailyClose ? t("cashierOpening.confirmDayClose") : daily ? t("cashierOpening.confirmDailyCount") : t("cashier.saveCount")}
       </Button>}
     </div>
   );
