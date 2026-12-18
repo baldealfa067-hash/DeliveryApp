@@ -173,3 +173,28 @@ it("mostra só o aviso correto quando a voz ao vivo atinge o limite do piloto",a
   if(prior)Object.defineProperty(navigator,"mediaDevices",prior);else Reflect.deleteProperty(navigator,"mediaDevices");
  }
 });
+
+it("recupera o arquivo por texto no painel sem chamar a OpenAI ou gravar o conteúdo", async () => {
+ await i18n.changeLanguage("pt");
+ invoke.mockClear();rpc.mockClear();
+ const id="68acd885-2cde-44c9-b174-2525a9091b7d";
+ const owner="aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
+ invoke.mockResolvedValue({data:{enabled:true,phase1:true}});
+ rpc.mockImplementation(async(name)=>{
+  if(name==="itudoo_ai_stock_batch_receipts")return {data:[]};
+  if(name==="itudoo_ai_text_thread")return {data:{status:"ok",generation:owner,turns:[]}};
+  if(name==="itudoo_ai_recall_day")return {data:{enabled:true,items:[{question:"Adiciona dois sumos",answer:"Era uma proposta."}]}};
+  throw Error("Unexpected write or lookup: "+name);
+ });
+ render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}>
+  <RestaurantAiReport businessId={id} threadOwnerId={owner} language="pt" embedded />
+ </QueryClientProvider>);
+ const field=await screen.findByPlaceholderText("Faz uma pergunta, pede uma ação ou anexa uma foto");
+ await waitFor(()=>expect(field).not.toBeDisabled());
+ fireEvent.change(field,{target:{value:"Do que falámos 2026-12-17?"}});
+ fireEvent.submit(field.closest("form")!);
+ expect(await screen.findByText(/Era uma proposta/)).toBeVisible();
+ expect(rpc).toHaveBeenCalledWith("itudoo_ai_recall_day",{p_business_id:id,p_day:"2026-12-17"});
+ expect(rpc.mock.calls.map(([name])=>name)).toEqual(["itudoo_ai_stock_batch_receipts","itudoo_ai_text_thread","itudoo_ai_recall_day"]);
+ expect(invoke.mock.calls.map(([,args])=>args.body.action)).toEqual(["status"]);
+});

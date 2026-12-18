@@ -1,3 +1,4 @@
+import { recallDay, recallReply } from "@/lib/itudoo-ai-recall";
 import {RestaurantAiHistory,useAiActivity} from "./RestaurantAiHistory";
 import { AiPayrollPaymentConversationCard } from "./AiPayrollPaymentConversationCard";
 import { isPayrollText } from "../../supabase/functions/_shared/itudoo-ai-payroll-plan";
@@ -84,8 +85,11 @@ export function RestaurantAiReport({ businessId, businessName, embedded = false,
   const localConversation=useRef<AiDrawerConversation>({businessId,entries:[],turns:[]});
   const phase1History=drawerConversation??localConversation;
   if(phase1History.current.businessId!==businessId)phase1History.current={businessId,entries:[],turns:[]};
-  const [agentTurns,setAgentTurns]=useState<AiTextTurn[]>(()=>phase1History.current.turns);
   const threadSessionKey=phase1?aiThreadSessionKey(threadOwnerId,businessId):null;
+  const activeArchiveScope=useRef(threadSessionKey);
+  activeArchiveScope.current=threadSessionKey;
+  const [displayTurns,setAgentTurns]=useState<(AiTextTurn&{archiveScope?:string})[]>(()=>phase1History.current.turns);
+  const agentTurns=displayTurns.filter(turn=>!turn.archiveScope||turn.archiveScope===threadSessionKey);
   const [resettingConversation,setResettingConversation]=useState(false);
   const [resetConversationError,setResetConversationError]=useState(false);
   const durableThread=useRestaurantAiTextThread(businessId,threadSessionKey,(restored,generation)=>{
@@ -353,8 +357,29 @@ export function RestaurantAiReport({ businessId, businessName, embedded = false,
     setPdfNotice(null);
     if(phase1&&allowAgent&&(message.trim()||photo)){
       if(phase1Busy||agentBusy||lookup.isPending||documentRequest.isPending||durableThread.restoring||resettingConversation)return;
-      setMenuReview(null);setPurchaseReview(null);setStaffProfileRequest(null);setPayrollRequest(null);setPayrollPaymentRequest(null);setSupplierPaymentRequest(null);setPriceAdviceRequest(null);
       const text=message.trim();
+      const archiveDay=threadSessionKey&&!photo&&source==="text"?recallDay(text):null;
+      if(archiveDay&&threadSessionKey){
+        const epoch=documentGeneration.current, archiveScope=threadSessionKey;
+        const rpc=supabase.rpc.bind(supabase) as unknown as (name:string,args:Record<string,unknown>)=>Promise<{data:unknown;error:unknown}>;
+        setQuestion("");setAgentBusy(true);
+        void (async()=>{
+          let result:unknown=null;
+          try{
+            const r=await rpc("itudoo_ai_recall_day",{p_business_id:businessId,p_day:archiveDay});
+            if(!r.error)result=r.data;
+          }catch{/* Report a failed archive lookup inside the chat. */}
+          if(epoch!==documentGeneration.current)return;
+          if(activeArchiveScope.current!==archiveScope){setAgentBusy(false);return;}
+          const answer=recallReply(result,detected,archiveDay);
+          // Display only. Recalled text never enters model inputs, proposal
+          // state, phase1History, durable history or write authorization.
+          setAgentTurns(rows=>[...rows,{question:text,answer,locale:detected,archiveScope}].slice(-12));
+          setAgentBusy(false);
+        })();
+        return;
+      }
+      setMenuReview(null);setPurchaseReview(null);setStaffProfileRequest(null);setPayrollRequest(null);setPayrollPaymentRequest(null);setSupplierPaymentRequest(null);setPriceAdviceRequest(null);
       // The model sees only an allowlisted, de-identified request phrase. Fields
       // remain local to this typed form, outside the planner history and photo/audio paths.
       const privateStaffRequest=typedStaffProfileRequest(text);
@@ -606,7 +631,7 @@ export function RestaurantAiReport({ businessId, businessName, embedded = false,
   useEffect(() => {
     const thread = conversation.current;
     if (thread) thread.scrollTop = thread.scrollHeight;
-  }, [answers, documents, agentTurns, stockChanges, menuReview, purchaseReview, staffProfileRequest, payrollRequest, payrollPaymentRequest, supplierPaymentRequest, priceAdviceRequest, agentBusy, documentRequest.isPending, pdfNotice, lookup.isPending, lookup.isError, clarify, receipt, awaitingPhoto, followup]);
+  }, [answers, documents, displayTurns, stockChanges, menuReview, purchaseReview, staffProfileRequest, payrollRequest, payrollPaymentRequest, supplierPaymentRequest, priceAdviceRequest, agentBusy, documentRequest.isPending, pdfNotice, lookup.isPending, lookup.isError, clarify, receipt, awaitingPhoto, followup]);
 
   const hasConversation=!!(menuReview||purchaseReview||staffProfileRequest||payrollRequest||payrollPaymentRequest||supplierPaymentRequest||priceAdviceRequest||answers.length || documents.length || documentRequest.isPending || receipt || awaitingPhoto || lookup.isPending || agentBusy || agentTurns.length || stockChanges.length || pdfNotice);
   const centered=pilot&&!hasConversation;
