@@ -3,11 +3,12 @@ import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 const db = new PGlite();
 const id = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
-const staff=id(1), customer=id(2), business=id(3), product=id(4);
+const staff=id(1), customer=id(2), business=id(3), product=id(4), akProduct=id(5);
+const akHouse="68acd885-2cde-44c9-b174-2525a9091b7d";
 await db.exec(`
 CREATE ROLE anon; CREATE ROLE authenticated; CREATE SCHEMA auth;
 CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS $$ SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
-CREATE FUNCTION has_restaurant_permission(uuid,text) RETURNS boolean LANGUAGE sql AS $$ SELECT auth.uid()='${staff}' AND $1='${business}' AND $2='orders' $$;
+CREATE FUNCTION has_restaurant_permission(uuid,text) RETURNS boolean LANGUAGE sql AS $$ SELECT auth.uid()='${staff}' AND $1 IN ('${business}','${akHouse}') AND $2='orders' $$;
 CREATE TABLE auth.users(id uuid, raw_user_meta_data jsonb, phone text, email text);
 CREATE TABLE profiles(id uuid,user_id uuid);
 CREATE TABLE restaurant_team(business_id uuid,user_id uuid,permissions text[]);
@@ -30,12 +31,13 @@ CREATE FUNCTION get_customer_orders(uuid) RETURNS SETOF orders LANGUAGE plpgsql 
  IF auth.uid() IS DISTINCT FROM $1 THEN RAISE EXCEPTION 'Acesso negado'; END IF;
  RETURN QUERY SELECT * FROM public.orders WHERE customer_id=$1; END; $$;
 INSERT INTO auth.users(id) VALUES('${staff}'),('${customer}');
-INSERT INTO profiles VALUES('${business}','${staff}');
-INSERT INTO menu_items VALUES('${product}','${business}','Pizza',1000,true,true,100,false,null,null,null);
+INSERT INTO profiles VALUES('${business}','${staff}'),('${akHouse}','${staff}');
+INSERT INTO menu_items VALUES('${product}','${business}','Pizza',1000,true,true,100,false,null,null,null),('${akProduct}','${akHouse}','Atiéké Poisson',9500,true,true,100,true,15,null,null);
 `);
 const root = new URL('../supabase/migrations/', import.meta.url);
 await db.exec(await readFile(new URL('20261211171442_round_menu_promotion_prices.sql',root),'utf8'));
 await db.exec(await readFile(new URL('20261212191029_extend_append_order_items.sql',root),'utf8'));
+await db.exec(await readFile(new URL('20261218220649_ak_house_manual_append_base_price.sql',root),'utf8'));
 await db.exec(`
 CREATE TABLE restaurant_order_receipts(order_id uuid,business_id uuid,recorded_by uuid,cashier_name text,
  orders jsonb,table_number int,method text,total numeric,received numeric,request_id uuid,payment_reference text,receipt_number int);
@@ -85,14 +87,33 @@ for(const table of ['restaurant_receipt_orders','restaurant_customer_credit_orde
  const target=await order(); await db.query(`insert into ${table}(order_id) values($1)`,[target]); await assert.rejects(append(target),/pago/);
 }
 const foreign=await order(); await db.query('update orders set business_id=$1 where id=$2',[id(999),foreign]); await assert.rejects(append(foreign),/Acesso negado/);
-const target=await order(); const stock=Number((await db.query('select stock_qty from menu_items')).rows[0].stock_qty);
+const target=await order(); const stock=Number((await db.query('select stock_qty from menu_items where id=$1',[product])).rows[0].stock_qty);
 await assert.rejects(append(target,{price:1}),/preços/);
-assert.equal(Number((await db.query('select stock_qty from menu_items')).rows[0].stock_qty),stock);
+assert.equal(Number((await db.query('select stock_qty from menu_items where id=$1',[product])).rows[0].stock_qty),stock);
 await assert.rejects(append(target,{qty:99,price:99000}),/Stock insuficiente/);
-await db.exec('update menu_items set promotion_enabled=true,promotion_percent=25');
+await db.query('update menu_items set promotion_enabled=true,promotion_percent=25 where id=$1',[product]);
 assert.equal((await append(target,{price:750})).total,2750);
-await db.exec('update menu_items set promotion_enabled=false');
+await db.query('update menu_items set promotion_enabled=false where id=$1',[product]);
 await assert.rejects(append(target),/pedido foi alterado/);
+
+
+// The Ak House POS uses base price without repricing old, already-discounted lines.
+await db.query("UPDATE menu_items SET promotion_enabled=true,promotion_percent=15 WHERE id=$1",[akProduct]);
+const akOrder=await order("manual","comer_no_local");
+await db.query("UPDATE orders SET business_id=$2 WHERE id=$1",[akOrder,akHouse]);
+const akStock=async()=>Number((await db.query("SELECT stock_qty FROM menu_items WHERE id=$1",[akProduct])).rows[0].stock_qty);
+const priorStock=await akStock();
+await assert.rejects(append(akOrder,{menu:akProduct,price:8050}),/preços/);
+assert.equal(await akStock(),priorStock);
+assert.equal((await append(akOrder,{menu:akProduct,price:9500})).total,11500);
+const akLines=(await db.query("SELECT items FROM orders WHERE id=$1",[akOrder])).rows[0].items;
+assert.equal(akLines[0].price,1000);
+assert.equal(akLines[1].price,9500);
+const akOnline=await order("app","entrega","novo");
+await db.query("UPDATE orders SET business_id=$2 WHERE id=$1",[akOnline,akHouse]);
+await actor(customer);
+assert.equal((await append(akOnline,{menu:akProduct,price:8050})).total,10050);
+await actor(staff);
 
 // Existing line keys remain stable when another unit of the same product is appended.
 const cooking=await order();
@@ -103,14 +124,14 @@ const afterLines=await kitchenLines();
 assert.equal(afterLines[0].line_key,originalKey);
 assert.notEqual(afterLines[1].line_key,originalKey);
 assert.equal(afterLines[1].station,'kitchen');
-await db.exec("update menu_items set preparation_station='bar'");
+await db.query("update menu_items set preparation_station='bar' where id=$1",[product]);
 const bar=await order(); await append(bar);
 assert.equal((await db.query('select station from restaurant_routed_order_items($1,$2,(select items from orders where id=$2))',[business,bar])).rows[1].station,'bar');
 // Cancellation returns the additional stock once.
-const beforeCancel=Number((await db.query('select stock_qty from menu_items')).rows[0].stock_qty);
+const beforeCancel=Number((await db.query('select stock_qty from menu_items where id=$1',[product])).rows[0].stock_qty);
 await db.query("update orders set status='cancelado' where id=$1",[cooking]);
 await db.query("update orders set status='cancelado' where id=$1",[cooking]);
-assert.equal(Number((await db.query('select stock_qty from menu_items')).rows[0].stock_qty),beforeCancel+3);
+assert.equal(Number((await db.query('select stock_qty from menu_items where id=$1',[product])).rows[0].stock_qty),beforeCancel+3);
 // The real checkout function rejects an outdated dialog and includes all added items.
 const first=await order(), second=await order();
 await db.query('update orders set restaurant_group_id=$1 where id=any($2::uuid[])',[id(9999),[first,second]]);

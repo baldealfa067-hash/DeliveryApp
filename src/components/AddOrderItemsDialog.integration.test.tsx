@@ -52,3 +52,22 @@ it("uses the same request after a network failure and prevents simultaneous clic
   await waitFor(() => expect(rpc).toHaveBeenCalledTimes(2));
   expect(rpc.mock.calls[1][1]).toEqual(rpc.mock.calls[0][1]);
 });
+
+it.each([
+  ["manual","68acd885-2cde-44c9-b174-2525a9091b7d",9500],
+  ["app","68acd885-2cde-44c9-b174-2525a9091b7d",8050],
+  ["manual","another-business",8050],
+] as const)("matches pricing for %s in %s", async (source, business_id, expected) => {
+  menu.mockResolvedValue({ error: null, data: [{ id: "atieke", name: "Atiéké Poisson", price: 9500,
+    is_orderable: true, track_stock: false, promotion_enabled: true, promotion_percent: 15 }] });
+  mount({ ...order, source, business_id, consumption_option: source === "app" ? "entrega" : "comer_no_local" });
+  fireEvent.click(screen.getByRole("button", { name: "Adicionar produtos" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Adicionar Atiéké Poisson" }));
+  const dialog = within(screen.getByRole("dialog"));
+  expect(dialog.getAllByText(expected.toLocaleString("pt-PT") + " FCFA").length).toBeGreaterThan(0);
+  if (expected === 9500) expect(dialog.queryByText((8050).toLocaleString("pt-PT") + " FCFA")).not.toBeInTheDocument();
+  fireEvent.click(dialog.getByRole("button", { name: "Confirmar produtos adicionais" }));
+  await waitFor(() => expect(rpc).toHaveBeenCalledWith("append_order_items", expect.objectContaining({
+    p_items: [{ menu_item_id: "atieke", qty: 1 }], p_expected_total: expected, p_expected_order_total: 2000,
+  })));
+});

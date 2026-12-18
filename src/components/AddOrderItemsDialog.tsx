@@ -48,7 +48,7 @@ const rpc = supabase.rpc.bind(supabase) as unknown as (
 const money = (n: number) =>
   n.toLocaleString("pt-PT") + " FCFA";
 
-const priceOf = getMenuPrice;
+const AK_HOUSE_BUSINESS_ID = "68acd885-2cde-44c9-b174-2525a9091b7d";
 
 export function AddOrderItemsDialog({
   order, staff = false,
@@ -57,6 +57,8 @@ export function AddOrderItemsDialog({
   staff?: boolean;
 }) {
   const { t } = useTranslation();
+  const useInternalPrice = order.source === "manual" && order.business_id === AK_HOUSE_BUSINESS_ID;
+  const priceOf = (item: MenuItem) => useInternalPrice ? item.price : getMenuPrice(item);
   const request = useRef<{ fingerprint: string; id: string }>();
   const qc = useQueryClient();
   const submitting = useRef(false);
@@ -74,7 +76,7 @@ export function AddOrderItemsDialog({
     queryFn: async () => {
       const { data, error } = await supabase
         .from("menu_items")
-        .select("*")
+        .select("id, name, price, photo_url, is_orderable, track_stock, stock_qty, promotion_enabled, promotion_percent, promotion_starts_at, promotion_ends_at")
         .eq("business_id", order.business_id)
         .order("name");
 
