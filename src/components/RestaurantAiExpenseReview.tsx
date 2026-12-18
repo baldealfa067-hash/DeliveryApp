@@ -17,7 +17,7 @@ const words={
  en:{title:"Review expense",kind:"Expense type",operational:"Operating expense",personal:"Personal expense",help:"Confirm an already-paid expense. This will not change inventory or create a supplier debt.",description:"Expense description",select:"Select",confirm:"Confirm expense",discard:"Discard preview",processing:"Confirming…",saved:"Expense recorded",retry:"Could not confirm the result. Retry using the same reference; a second expense will not be created."},
 } as const;
 
-export function RestaurantAiExpenseReview({businessId,draft,language,photo,initialKind}:{businessId:string;draft:Draft;language:AiLanguage;photo?:File|null;initialKind?:"operational"|"personal"|null}){
+export function RestaurantAiExpenseReview({businessId,draft,language,photo,initialKind,onDiscard}:{onDiscard?:()=>void;businessId:string;draft:Draft;language:AiLanguage;photo?:File|null;initialKind?:"operational"|"personal"|null}){
  const qc=useQueryClient(),t=words[language],l=(x:Parameters<typeof aiText>[1])=>aiText(language,x);
  const [date,setDate]=useState(draft.date??""),[description,setDescription]=useState(draft.description??"");
  const [kind,setKind]=useState<"operational"|"personal"|"">(initialKind??"");
@@ -60,6 +60,6 @@ export function RestaurantAiExpenseReview({businessId,draft,language,photo,initi
   </fieldset>
   {status==="uncertain"&&<p role="alert">{t.retry}</p>}
   <Button type="submit" disabled={status==="working"||(!command.current&&!valid)}>{status==="working"?t.processing:t.confirm}</Button>
-  {status==="review"&&<Button type="button" variant="ghost" onClick={()=>setStatus("discarded")}>{t.discard}</Button>}
+  {status==="review"&&<Button type="button" variant="ghost" onClick={()=>{onDiscard?.();setStatus("discarded")}}>{t.discard}</Button>}
  </form>;
 }

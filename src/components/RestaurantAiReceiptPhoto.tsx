@@ -1,3 +1,4 @@
+import { AI_BUSINESS_ID } from "../../supabase/functions/_shared/itudoo-ai-scope";
 import {useState} from "react";
 import {useQuery} from "@tanstack/react-query";
 import {Button} from "@/components/ui/button";
@@ -13,10 +14,10 @@ const extensions:Record<string,string>={"image/png":"png","image/jpeg":"jpg","im
 
 // Match the Ak House pilot's stable business ID. Keep saved attachments
 // accessible when the AI is paused, without querying the RPC for other shops.
-const RECEIPT_PHOTO_PILOT_BUSINESS_ID = "68acd885-2cde-44c9-b174-2525a9091b7d";
+
 export function useRecordedReceiptPhotos(businessId:string,kind:"purchase"|"expense",ids:string[]){
  return useQuery({
-  queryKey:["restaurant-ai-receipt-photos",businessId,kind,ids],enabled:businessId===RECEIPT_PHOTO_PILOT_BUSINESS_ID&&!!ids.length, retry:false,
+  queryKey:["restaurant-ai-receipt-photos",businessId,kind,ids],enabled:businessId===AI_BUSINESS_ID&&!!ids.length, retry:false,
   queryFn:async()=>{
    const found=new Set<string>();
    for(let i=0;i<ids.length;i+=200){

@@ -1,3 +1,4 @@
+import { AI_BUSINESS_ID } from "../_shared/itudoo-ai-scope.ts";
 import { createGroqNarrator } from "../_shared/itudoo-ai-groq.ts";
 import { explainReport } from "../_shared/itudoo-ai-provider.ts";
 
@@ -24,18 +25,17 @@ Deno.serve(async (request) => {
 
   const base = Deno.env.get("SUPABASE_URL");
   const anon = Deno.env.get("SUPABASE_ANON_KEY");
-  const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const groqKey = Deno.env.get("GROQ_API_KEY");
   const bearer = request.headers.get("Authorization");
   if (!bearer?.startsWith("Bearer ")) return json(null, 401);
-  if (!base || !anon || !service || !groqKey) return json(null);
+  if (!base || !anon) return json(null);
 
-  const rpc = async (name: string, args: Record<string, unknown>, privileged = false) => {
+  const rpc = async (name: string, args: Record<string, unknown>) => {
     const response = await fetch(`${base}/rest/v1/rpc/${name}`, {
       method: "POST",
       headers: {
-        apikey: privileged ? service : anon,
-        Authorization: privileged ? `Bearer ${service}` : bearer,
+        apikey: anon,
+        Authorization: bearer,
         "Content-Type": "application/json",
       },
       body: JSON.stringify(args),
@@ -52,9 +52,10 @@ Deno.serve(async (request) => {
       || typeof topic !== "string"
       || !(topic === "sales" || topic === "expenses" || Object.hasOwn(reports, topic))) return json(null, 400);
 
+    if(businessId!==AI_BUSINESS_ID)return json(null,403);
     const identity = { p_business_id: businessId };
     if (await rpc("is_business_owner", identity) !== true) return json(null, 403);
-    if (await rpc("itudoo_ai_reserve_provider_request", identity, true) !== true) return json(null);
+    if (!groqKey || await rpc("itudoo_ai_reserve_explanation", identity) !== true) return json(null);
 
     let report;
     if (topic === "sales") {

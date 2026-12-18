@@ -1,3 +1,4 @@
+import {AI_BUSINESS_ID} from "../../supabase/functions/_shared/itudoo-ai-scope.ts";
 /**
  * Instrument the actual local iTudoo Edge handler against the OpenAI Responses
  * API. Supabase is a fixture, not a deployment. This produces traces and usage,
@@ -13,7 +14,8 @@ import { pathToFileURL } from "node:url";
 const RATES = {input:0.75,cached:0.075,output:4.50};
 const MODEL="gpt-5.4-mini-2026-03-17";
 const API="https://api.openai.com/v1/responses";
-const DBA="00000000-0000-4000-a000-000000000001";
+// Only the mock API sees this identifier. No production endpoint or owner JWT is used.
+const DBA=AI_BUSINESS_ID;
 const DBB="00000000-0000-4000-a000-000000000002";
 const ACTOR="00000000-0000-4000-a000-000000000003";
 const FIXED_DATE=Date.parse(fixture.businessDate+"T12:00:00Z");

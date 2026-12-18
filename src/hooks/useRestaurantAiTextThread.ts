@@ -88,5 +88,5 @@ export function useRestaurantAiTextThread(businessId:string,key:string|null,refr
    return true;
   }catch{if(revision.current===epoch)setUnavailable(true);return false;}
  };
- return {restoring:!!key&&key!==loadedKey,unavailable,append,reset};
+ return {generation:()=>current.current?.generation,restoring:!!key&&key!==loadedKey,unavailable,append,reset};
 }

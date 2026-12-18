@@ -16,7 +16,7 @@ test("despesa não aceita forma de pagamento em dívida", () =>
 
 import { createHandler } from "../supabase/functions/itudoo-ai-ledger/index.ts";
 import { namedSupplier, receiptMessage, resolveQuestion } from "../supabase/functions/_shared/itudoo-ai-conversation.ts";
-const id = "5f920c31-11ef-4a20-8ec2-9a1748b3d1cc";
+const id = "68acd885-2cde-44c9-b174-2525a9091b7d";
 const actor = "abd67e69-acde-475a-88bc-8cf20a014023";
 const another = "6f920c31-11ef-4a20-8ec2-9a1748b3d1cc";
 const setup = (overrides = {}) => {
@@ -140,9 +140,9 @@ test("quem não tem sessão, não é dono ou está fora do piloto não chama a O
   assert.equal((await t.call("preview",{noAuth:true})).status,401);
   assert.equal(t.calls.length,0);
   assert.equal((await t.call("preview",{businessId:another})).status,403);
-  assert.equal(t.calls.length,1);
+  assert.equal(t.calls.length,0);
   assert.equal((await t.call("preview")).status,403);
-  assert.equal(t.calls.length,2);
+  assert.equal(t.calls.length,1);
   assert.equal(t.calls.some(c=>c.url.includes("openai.com")),false);
   assert.equal((await setup().call("preview",{businessId:another})).status,403);
 });
@@ -365,4 +365,12 @@ test("o painel antigo recebe apenas um aviso para atualizar antes de preparar a 
  assert.equal(reply.intent,"reply");
  assert.match(reply.message,/Atualiza o painel/);
  assert.ok(app.calls.every(c=>!/create_market_draft|edit_market_draft/.test(c.url)));
+});
+
+test("outro negócio nem chega às ferramentas ou ao fornecedor, mesmo com o piloto ativo",async()=>{
+ const t=setup();
+ for(const action of ["status","agent","phase1_plan","stock_apply","voice_report","realtime","sales_export","phase1_pause"]){
+  assert.equal((await t.call(action,{businessId:another})).status,403);
+ }
+ assert.equal(t.calls.length,0);
 });

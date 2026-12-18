@@ -1,6 +1,6 @@
 # Fase 1 · RLS em HTTP com JWT normal
 
-O teste `node scripts/ai-phase1-rls-http.mjs` usa **GoTrue Auth e PostgREST reais** para testar o isolamento, tanto na API de tabelas como nas RPCs. Os três JWTs vêm de signup + login locais: dono A, dono B e caixa associado a A. O script recusa URLs externas, redirecionamentos e uma base que já contenha utilizadores/perfis. **Não executar em produção.** O psql é usado só para instalar e limpar dados sintéticos. Nunca se envia `service_role` nos pedidos.
+O teste `node scripts/ai-phase1-rls-http.mjs` usa **GoTrue Auth e PostgREST reais** para testar o isolamento, tanto na API de tabelas como nas RPCs. Os quatro JWTs vêm de signup e login locais. Há dois donos de empresas homónimas, um gerente e um caixa. O estabelecimento A usa o identificador permitido apenas na base descartável. O segundo está inscrito para provar que a inscrição sozinha não autoriza o acesso. O script recusa URLs externas, redirecionamentos e uma base que já contenha utilizadores/perfis. **Não executar em produção.** O psql é usado só para instalar e limpar dados sintéticos. Nunca se envia `service_role` nos pedidos.
 
 ## Em Supabase local descartável
 
@@ -52,3 +52,5 @@ o mesmo nome no outro restaurante foi aceite. UPDATE, DELETE e TRUNCATE foram
 recusados pelo gatilho de auditoria em testes locais da base.
 Depois de cada execução, descarta a **instalação isolada** por inteiro, nunca
 tentes apagar as linhas de auditoria para voltar a usar a mesma base.
+
+Na G1.1 o recorte inclui as RPCs de IA e o histórico. A simulação de cron guarda os comandos da migração para execução manual no teste. O proxy também encaminha PATCH para exercitar a edição de um preço fictício com RLS. A política da tabela de menu deste recorte é uma fixture mínima.

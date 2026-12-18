@@ -1,3 +1,4 @@
+import { AI_BUSINESS_ID } from "../../supabase/functions/_shared/itudoo-ai-scope";
 import { RestaurantMarketLists } from "@/components/RestaurantMarketLists";
 import { RestaurantAiAssistant } from "@/components/RestaurantAiAssistant";
 import { RestaurantPrintContext } from "@/components/RestaurantPrintContext";
@@ -325,7 +326,7 @@ const BusinessDashboard = () => {
         )}
       />
 
-      {owner && profile && <RestaurantAiAssistant key={profile.id+profile.user_id} businessId={profile.id} businessName={profile.name} ownerId={profile.user_id} onNavigate={setSelectedTab} />}
+      {owner && profile?.id===AI_BUSINESS_ID && <RestaurantAiAssistant key={profile.id+profile.user_id} businessId={profile.id} businessName={profile.name} ownerId={profile.user_id} onNavigate={setSelectedTab} />}
 
       <RestaurantPrintContext.Provider value={{ name: profile?.name, phone: profile?.phone, id: profile?.id }}>
       <main className="w-full px-3 pt-3 sm:px-5 2xl:px-8 pb-[calc(5rem+env(safe-area-inset-bottom))]">

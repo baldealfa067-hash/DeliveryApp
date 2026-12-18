@@ -1,3 +1,4 @@
+import { AI_BUSINESS_ID } from "../../supabase/functions/_shared/itudoo-ai-scope";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -43,7 +44,7 @@ export function AdminItudooAi({ userId, restaurants }: { userId: string; restaur
       <select className="block h-10 w-full rounded-md border bg-background px-2" value={businessId}
         disabled={save.isPending} onChange={(event) => { setBusinessId(event.target.value); setChange(undefined); }}>
         <option value="">{t("adminIntegrations.chooseRestaurant")}</option>
-        {restaurants.map((restaurant) => <option key={restaurant.id} value={restaurant.id}>{restaurant.name}</option>)}
+        {restaurants.filter(r=>r.id===AI_BUSINESS_ID).map((restaurant) => <option key={restaurant.id} value={restaurant.id}>{restaurant.name}</option>)}
       </select>
     </label>
     {businessId && settings.isPending && <p role="status">{t("common.loading")}</p>}

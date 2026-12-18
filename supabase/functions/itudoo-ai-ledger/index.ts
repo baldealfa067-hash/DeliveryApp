@@ -1,3 +1,4 @@
+import { AI_BUSINESS_ID } from "../_shared/itudoo-ai-scope.ts";
 import { safeStaffModelRequest, staffProfileIntentInstructions, staffProfileIntentSchema } from "../_shared/itudoo-ai-staff-profile-intent.ts";
 import { priceAdvicePlannerInstructions, safePriceAdviceProposal } from "../_shared/itudoo-ai-price-advice-plan.ts";
 import { safeSupplierPaymentProposal, supplierPaymentPlannerInstructions } from "../_shared/itudoo-ai-supplier-payment-plan.ts";
@@ -31,6 +32,7 @@ export const createHandler = (get: (key: string) => string | undefined, http: ty
     const input = JSON.parse(raw + decoder.decode());
     const id = input?.businessId;
     if (typeof id !== "string" || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) return json({ error: "business" }, 400);
+    if(id!==AI_BUSINESS_ID)return json({error:"disabled"},403);
     const apiKey = get("ITUDOO_OPENAI_API_KEY");
     const model = get("ITUDOO_OPENAI_MODEL") ?? "gpt-5.4-mini";
     if (!apiKey || !model) return input.action === "status" ? json({ enabled: false }) : json({ error: "disabled" }, 403);

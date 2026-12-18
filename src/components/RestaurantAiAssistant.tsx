@@ -18,6 +18,7 @@ export function RestaurantAiAssistant({ businessId,businessName,ownerId,onNaviga
   const [open,setOpen]=useState(false);
   const [language,setLanguage]=useState<AiLanguage>(()=>toAiLanguage(i18n.resolvedLanguage??i18n.language));
   const {data:pilot}=useRestaurantAiPilot(businessId);
+  if(!pilot)return null;
   const nav = [
     ["menu-pos","home",Home],["vendas","sales",BarChart3],["stock","stock",Box],["fornecedores","suppliers",Users],
   ] as const;

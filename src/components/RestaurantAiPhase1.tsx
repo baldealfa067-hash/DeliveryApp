@@ -71,7 +71,7 @@ const number=(v:string)=>v.trim()!==""&&Number.isFinite(Number(v))?Number(v):nul
 const fields="grid gap-2 rounded-xl border p-3 sm:grid-cols-2";
 const err=(r:unknown)=>{if(!r||typeof r!=="object")throw new Error("response");return r as Reply};
 
-export function RestaurantAiPhase1({businessId,command,language,onBusy,onPending,onRoute}:{businessId:string;command:Phase1Command|null;language:AiLanguage;onBusy:(busy:boolean)=>void;onPending?:(pending:boolean)=>void;onRoute?:(route:Phase1Route,command:Phase1Command)=>void}) {
+export function RestaurantAiPhase1({businessId,command,language,onBusy,onPending,onRoute,onTool}:{onTool?:(tool:string,id:string,outcome?:"cancelled"|"failed")=>void;businessId:string;command:Phase1Command|null;language:AiLanguage;onBusy:(busy:boolean)=>void;onPending?:(pending:boolean)=>void;onRoute?:(route:Phase1Route,command:Phase1Command)=>void}) {
  const qc=useQueryClient();const running=useRef(false);const scope=useRef(businessId);scope.current=businessId;
  const activeMarket=useRef<MarketDraft|null>(null);
  const pendingMarket=useRef<PreparedPlan|null>(null);
@@ -174,6 +174,7 @@ export function RestaurantAiPhase1({businessId,command,language,onBusy,onPending
       result=r.data;
      }
      if(latest.current!==current.id||scope.current!==businessId)return;
+     if(["stock","market","market_edit"].includes(result.intent))onTool?.(result.intent,current.id);
      if(result.intent==="market_edit"){
       if(!currentLines){setMessage("draftUnavailable");return;}
       const projected=projectMarketEdits(currentLines,result.edits);
@@ -298,7 +299,7 @@ export function RestaurantAiPhase1({businessId,command,language,onBusy,onPending
     {marketEdit.draft.supplier&&<p>{copy("supplier")}: {marketEdit.draft.supplier}</p>}
     <ul>{marketEdit.lines.map((x,i)=><li key={i}>{marketLineName(x)}: {x.quantity} {x.unit??""} · {copy(x.category==="bar"?"bar":"kitchen")}{x.line_total!=null?` · ${x.line_total} FCFA`:""}</li>)}</ul>
     <Button type="button" onClick={()=>void confirmMarketEdit(marketEdit,command.id)}>{copy("approveDraftEdit")}</Button>
-    <Button type="button" variant="ghost" onClick={()=>{setDone(marketEdit.draft);setEdit(null);setMessage(null);}}>{copy("cancel")}</Button>
+    <Button type="button" variant="ghost" onClick={()=>{onTool?.("market_edit",command.id,"cancelled");setDone(marketEdit.draft);setEdit(null);setMessage(null);}}>{copy("cancel")}</Button>
    </fieldset>}
    {plan&&!done&&<fieldset disabled={working} className="space-y-3">
     <legend className="font-semibold">{copy(plan.intent==="stock"?"stock":"market")}</legend>
@@ -343,6 +344,7 @@ export function RestaurantAiPhase1({businessId,command,language,onBusy,onPending
     <Button type="button" variant="ghost" onClick={async()=>{
      if(!startWorking())return;
      try{if(batchId.current){await action("itudoo_ai_cancel_stock_batch",{p_batch_id:batchId.current});batchId.current=null;}
+      else onTool?.(plan.intent,command.id,"cancelled");
       if(plan.intent==="market"){pendingMarket.current=null;localFocus.current=null;setSuggestedMarket(false);}setPlan(null);setReview(null);setMessage(null);}
      catch{setMessage("failed");}finally{finish();}
     }}>{copy("cancel")}</Button>

@@ -16,5 +16,6 @@ class Proxy(BaseHTTPRequestHandler):
   self.send_error(404)
  do_GET=route
  do_POST=route
+ do_PATCH=route
  def log_message(self,*args):pass
 ThreadingHTTPServer(('127.0.0.1',54321),Proxy).serve_forever()

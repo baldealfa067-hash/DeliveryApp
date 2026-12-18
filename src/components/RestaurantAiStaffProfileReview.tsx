@@ -15,7 +15,7 @@ type StaffResult={status:"duplicate_name"}|{status:"created";id:string};
 const createStaff=supabase.rpc.bind(supabase) as unknown as
   (name:"itudoo_ai_create_staff_profile",command:StaffProfileCommand)=>Promise<{data:StaffResult|null;error:unknown}>;
 
-type Props={businessId:string;language:AiLanguage;proposal:StaffProfileProposal};
+type Props={onDiscard?:()=>void;businessId:string;language:AiLanguage;proposal:StaffProfileProposal};
 export function RestaurantAiStaffProfileReview(props:Props){
  const {businessId,language}=props,t=words[language];
  const categories=useQuery({
@@ -31,7 +31,7 @@ export function RestaurantAiStaffProfileReview(props:Props){
  return <StaffProfileForm {...props} categories={categories.data}/>;
 }
 
-function StaffProfileForm({businessId,language,proposal,categories}:Props&{categories:StaffCategory[]}){
+function StaffProfileForm({businessId,language,proposal,categories,onDiscard}:Props&{categories:StaffCategory[]}){
  const qc=useQueryClient(),t=words[language];
  const [draft,setDraft]=useState(()=>initialStaffProfile(proposal,categories));
  const [status,setStatus]=useState<"review"|"saving"|"uncertain"|"duplicate"|"saved"|"discarded">("review");
@@ -73,6 +73,6 @@ function StaffProfileForm({businessId,language,proposal,categories}:Props&{categ
   {status==="duplicate"&&<p role="alert">{t.duplicate}</p>}
   {status==="uncertain"&&<p role="alert">{t.retry}</p>}
   <Button type="submit" disabled={status==="saving"||(!command.current&&"error" in check)}>{status==="saving"?t.saving:t.confirm}</Button>
-  {editable&&<Button type="button" variant="ghost" onClick={()=>setStatus("discarded")}>{t.discard}</Button>}
+  {editable&&<Button type="button" variant="ghost" onClick={()=>{onDiscard?.();setStatus("discarded")}}>{t.discard}</Button>}
  </form>;
 }

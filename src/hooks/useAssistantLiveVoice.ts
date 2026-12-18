@@ -6,11 +6,12 @@ type VoiceIssue="microphone"|"network"|"provider"|"no_reply"|"limit"|"startup"|"
 type VoicePhase="listening"|"hearing"|"thinking"|"speaking";
 export type VoicePdfArgs={from:string|null;to:string|null;language:"pt"|"fr"|"en"};
 type LiveSession={pc?:RTCPeerConnection;channel?:RTCDataChannel;stream?:MediaStream;audio?:HTMLAudioElement;timer?:number;drainTimer?:number;grace?:number;replyTimer?:number;connected?:boolean;interrupt?:()=>void;interruptTimer?:number;seen:Set<string>};
-export function useAssistantLiveVoice(businessId:string,locale:string,onPdf?:(args:VoicePdfArgs)=>Promise<boolean>,onStockForm?:(lines:unknown)=>boolean) {
+export function useAssistantLiveVoice(businessId:string,locale:string,onPdf?:(args:VoicePdfArgs)=>Promise<boolean>,onStockForm?:(lines:unknown)=>boolean,onReport?:()=>void) {
  const [status,setStatus]=useState<"idle"|"connecting"|"live"|"error"|"ended">("idle");
  const [phase,setPhase]=useState<VoicePhase>("listening");
  const [soundBlocked,setSoundBlocked]=useState(false);
  const [issue,setIssue]=useState<VoiceIssue|null>(null);
+ const report=useRef(onReport);report.current=onReport;
  const pdf=useRef(onPdf);pdf.current=onPdf;
  const stockForm=useRef(onStockForm);stockForm.current=onStockForm;
  const current=useRef<LiveSession|null>(null);
@@ -129,6 +130,7 @@ export function useAssistantLiveVoice(businessId:string,locale:string,onPdf?:(ar
        }else if(message.name==="prepare_stock_form"){
         output={prepared:stockForm.current?.(args.lines)??false};
        }else if(typeof args.topic==="string"&&from!==undefined&&to!==undefined&&(args.name===null||typeof args.name==="string"&&args.name.length<=120)){
+        report.current?.();
         const {data,error}=await supabase.functions.invoke("itudoo-ai-ledger",{body:{action:"voice_report",businessId,topic:args.topic,from,to,name:args.name}});
         if(!error&&data?.ok===true)output=data;
         else {

@@ -1,3 +1,4 @@
+import {RestaurantAiHistory,useAiActivity} from "./RestaurantAiHistory";
 import { AiPayrollPaymentConversationCard } from "./AiPayrollPaymentConversationCard";
 import { isPayrollText } from "../../supabase/functions/_shared/itudoo-ai-payroll-plan";
 import { AiPriceAdviceConversationCard } from "./RestaurantAiPriceAdviceReport";
@@ -97,10 +98,11 @@ export function RestaurantAiReport({ businessId, businessName, embedded = false,
     phase1History.current.entries=restored.map(({question,answer})=>({question,answer}));
     setAgentTurns(restored);
   });
+  const activity=useAiActivity(businessId,threadSessionKey,durableThread.generation);
   const threadWords={
-    pt:{restoring:"A recuperar a conversa…",unavailable:"O histórico não está sincronizado.",resetError:"Não foi possível apagar a conversa guardada. Tenta novamente."},
-    fr:{restoring:"Récupération de la conversation…",unavailable:"L’historique n’est pas synchronisé.",resetError:"Impossible d’effacer la conversation enregistrée. Réessaie."},
-    en:{restoring:"Restoring the conversation…",unavailable:"Conversation history is not synced.",resetError:"Couldn’t erase the saved conversation. Try again."},
+    pt:{restoring:"A recuperar a conversa…",unavailable:"O histórico não está sincronizado.",resetError:"Não foi possível iniciar uma nova conversa. Tenta novamente."},
+    fr:{restoring:"Récupération de la conversation…",unavailable:"L’historique n’est pas synchronisé.",resetError:"Impossible de commencer une nouvelle conversation. Réessaie."},
+    en:{restoring:"Restoring the conversation…",unavailable:"Conversation history is not synced.",resetError:"Couldn’t start a new conversation. Try again."},
   };
   const rememberPhase1=(question:string,answer:string)=>{
     if(phase1History.current.businessId!==businessId)return;
@@ -156,7 +158,7 @@ export function RestaurantAiReport({ businessId, businessName, embedded = false,
     if(phase1Busy||phase1Pending)return false;
     const plan=voiceStockPlan(lines,day);if(!plan)return false;
     setPhase1Command({id:crypto.randomUUID(),message:phase1Text("voiceSource",language),locale:language,plan});return true;
-  }:undefined);
+  }:undefined,()=>activity.log("voice_report",crypto.randomUUID()));
   const liveWords={
     pt:["Voz ao vivo","Terminar chamada","A ligar…","Chamada ativa · consulta de vendas e caixa","Não foi possível ligar. Verifica o microfone e tenta novamente.","Disponível depois de ligar a API."],
     fr:["Voix en direct","Terminer l’appel","Connexion…","Appel en cours · ventes et caisse","Connexion impossible. Vérifiez le microphone et réessayez.","Disponible après connexion de l’API."],
@@ -209,6 +211,7 @@ export function RestaurantAiReport({ businessId, businessName, embedded = false,
   const valid = !!from && !!to && from <= to && to <= day && Date.parse(to) - Date.parse(from) <= 30 * dayMs;
   const documentRequest=useMutation({
     mutationFn:async ({window,locale,question,id,epoch}:{window:PdfWindow;locale:AiLanguage;question:string;id:string;epoch:number})=>{
+      activity.log("pdf",id);
       const {data,error}=await supabase.functions.invoke<SalesExport>("itudoo-ai-ledger",{
         body:{action:"sales_export",businessId,from:window.from,to:window.to}
       });
@@ -216,7 +219,7 @@ export function RestaurantAiReport({ businessId, businessName, embedded = false,
       return {file:await salesPdf(data,locale,!!pilotStatus?.demo),locale,question,id,epoch,fictitious:!!pilotStatus?.demo};
     },
     onSuccess:({epoch,...doc})=>{if(epoch===documentGeneration.current)setDocuments(old=>[...old,doc].slice(-8));},
-    onError:(_,args)=>{if(args.epoch===documentGeneration.current)setPdfNotice({text:pdfTerms(args.locale).failure,locale:args.locale});}
+    onError:(_,args)=>{activity.log("pdf",args.id,"failed");if(args.epoch===documentGeneration.current)setPdfNotice({text:pdfTerms(args.locale).failure,locale:args.locale});}
   });
   const lookup = useMutation({
     mutationFn: async ({ topic, from, to, question, supplierName, productName, replyLanguage }: QuestionIntent & { question?: string; supplierName?: string; productName?: string; replyLanguage?: AiLanguage }) => {
@@ -269,6 +272,10 @@ export function RestaurantAiReport({ businessId, businessName, embedded = false,
 
   const receivePhase1=(result:Phase1Route,command:Phase1Command)=>{
     const {message:question,locale}=command;
+    if(!["reply","clarify","unsupported","pdf"].includes(result.intent)){
+      const tool=result.intent==="purchase_review"?"purchase":result.intent==="expense_review"?"expense":result.intent;
+      activity.log(tool,command.id);
+    }
     if(result.intent==="price_advice"){
       if(pilot&&phase1&&threadSessionKey&&!command.photo&&result.priceAdvice)
         setPriceAdviceRequest({id:command.id,proposal:result.priceAdvice,locale});
@@ -356,6 +363,7 @@ export function RestaurantAiReport({ businessId, businessName, embedded = false,
         if(transcriptReady)setVoiceSubmitted(true);
         if(source==="text"&&!photo&&threadSessionKey&&privateStaffRequest.intent==="staff_profile_review"){
           const epoch=documentGeneration.current,id=crypto.randomUUID(),ownerScope=threadSessionKey;
+          activity.log("staff_profile_review",id);
           const failed={
             pt:"Não consegui preparar o perfil salarial. Nenhum registo foi criado.",
             fr:"Impossible de préparer le profil de paie. Aucun profil n’a été créé.",
@@ -616,7 +624,7 @@ export function RestaurantAiReport({ businessId, businessName, embedded = false,
       <div className="flex flex-wrap items-center gap-2">
         {pilot && <span className="rounded-full border border-orange-200 bg-orange-50 px-3 py-1 text-sm text-orange-950">{pdfTerms(language).auto}</span>}
         {!pilot && <RestaurantAiWhatsApp businessId={businessId} />}
-        {(!!answers.length || !!documents.length || !!receipt || !!awaitingPhoto || agentTurns.length>0 || stockChanges.length>0 || menuReview || purchaseReview || staffProfileRequest || payrollRequest || payrollPaymentRequest || supplierPaymentRequest || priceAdviceRequest) && <Button type="button" variant="ghost" className="gap-2" disabled={lookup.isPending||phase1Busy||durableThread.restoring||resettingConversation}
+        {(!!answers.length || !!documents.length || !!receipt || !!awaitingPhoto || agentTurns.length>0 || stockChanges.length>0 || phase1Command || menuReview || purchaseReview || staffProfileRequest || payrollRequest || payrollPaymentRequest || supplierPaymentRequest || priceAdviceRequest) && <Button type="button" variant="ghost" className="gap-2" disabled={lookup.isPending||phase1Busy||durableThread.restoring||resettingConversation}
           onClick={async () => {
             setResetConversationError(false);setResettingConversation(true);
             try{
@@ -628,6 +636,7 @@ export function RestaurantAiReport({ businessId, businessName, embedded = false,
           <RotateCcw className="h-4 w-4" aria-hidden="true" />{t("itudooAi.newConversation")}
         </Button>}
       </div>
+      {threadSessionKey&&<RestaurantAiHistory businessId={businessId} ownerKey={threadSessionKey} language={language} failed={activity.failed}/>}
     </header>
     <div className={pilot ? "flex min-w-0 flex-col gap-3" : "overflow-hidden rounded-2xl border bg-card shadow-sm"}>
       <div className="min-w-0">
@@ -722,7 +731,7 @@ export function RestaurantAiReport({ businessId, businessName, embedded = false,
         {pilot&&phase1&&threadSessionKey&&supplierPaymentRequest&&<AiSupplierPaymentConversationCard key={threadSessionKey+supplierPaymentRequest.id}
           businessId={businessId} ownerScope={threadSessionKey} proposal={supplierPaymentRequest.proposal} language={supplierPaymentRequest.locale}/>}
         {pilot&&phase1&&threadSessionKey&&staffProfileRequest?.ownerScope===threadSessionKey&&staffProfileRequest&&
-          <RestaurantAiStaffProfileReview key={threadSessionKey+staffProfileRequest.id} businessId={businessId}
+          <RestaurantAiStaffProfileReview onDiscard={()=>activity.log("staff_profile_review",staffProfileRequest.id,"cancelled")} key={threadSessionKey+staffProfileRequest.id} businessId={businessId}
             proposal={staffProfileRequest.proposal} language={staffProfileRequest.locale}/>}
         {pilot&&phase1&&threadSessionKey&&payrollPaymentRequest?.ownerScope===threadSessionKey&&payrollPaymentRequest&&
           <AiPayrollPaymentConversationCard key={threadSessionKey+payrollPaymentRequest.id}
@@ -730,10 +739,10 @@ export function RestaurantAiReport({ businessId, businessName, embedded = false,
         {pilot&&phase1&&threadSessionKey&&payrollRequest&&<AiPayrollConversationCard key={threadSessionKey+payrollRequest.id}
           businessId={businessId} day={day} month={payrollRequest.month} locale={payrollRequest.locale}/>}
         {phase1&&purchaseReview&&(purchaseReview.draft.kind==="expense"?
-          <RestaurantAiExpenseReview key={businessId+purchaseReview.id} businessId={businessId} draft={purchaseReview.draft} language={purchaseReview.locale} photo={purchaseReview.photo} initialKind={purchaseReview.expenseKind}/>:
-          <RestaurantAiPurchaseReview key={businessId+purchaseReview.id} businessId={businessId} draft={purchaseReview.draft} language={purchaseReview.locale} photo={purchaseReview.photo}/>)}
-        {phase1&&menuReview&&<RestaurantAiMenuReview key={businessId+menuReview.id} businessId={businessId} proposal={menuReview.proposal} locale={menuReview.locale} onDismiss={()=>setMenuReview(null)}/>}
-        {phase1&&<RestaurantAiPhase1 key={businessId} businessId={businessId} command={phase1Command} language={language} onBusy={setPhase1Busy} onPending={setPhase1Pending} onRoute={receivePhase1}/>}
+          <RestaurantAiExpenseReview onDiscard={()=>activity.log("expense",purchaseReview.id,"cancelled")} key={businessId+purchaseReview.id} businessId={businessId} draft={purchaseReview.draft} language={purchaseReview.locale} photo={purchaseReview.photo} initialKind={purchaseReview.expenseKind}/>:
+          <RestaurantAiPurchaseReview onDiscard={()=>activity.log("purchase",purchaseReview.id,"cancelled")} key={businessId+purchaseReview.id} businessId={businessId} draft={purchaseReview.draft} language={purchaseReview.locale} photo={purchaseReview.photo}/>)}
+        {phase1&&menuReview&&<RestaurantAiMenuReview requestId={menuReview.id} key={businessId+menuReview.id} businessId={businessId} proposal={menuReview.proposal} locale={menuReview.locale} onDismiss={()=>{activity.log("menu_change",menuReview.id,"cancelled");setMenuReview(null)}}/>}
+        {phase1&&<RestaurantAiPhase1 key={businessId} businessId={businessId} command={phase1Command} language={language} onBusy={setPhase1Busy} onPending={setPhase1Pending} onRoute={receivePhase1} onTool={activity.log}/>}
         {phase1&&pilotStatus.providerBudget&&<div className="flex flex-wrap items-center gap-2 px-4 text-sm">
           {typeof pilotStatus.providerBudget.limit==="number"&&<span>{phase1Text("reserved",language)}: {((pilotStatus.providerBudget.reserved??0)/1e6).toFixed(2)} / {(pilotStatus.providerBudget.limit/1e6).toFixed(2)}</span>}
           {!pilotStatus.providerBudget.adminPaused&&<Button type="button" size="sm" variant="outline" disabled={pauseBusy} onClick={async()=>{

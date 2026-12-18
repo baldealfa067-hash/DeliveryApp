@@ -1,6 +1,6 @@
 # Piloto Ak House · 18 de dezembro de 2026
 
-Os relatórios de 16 de dezembro descrevem a situação nessa data. Este ponto de situação cobre o código até `68d8546` e as correções de interface desta entrega. A G1 ainda aguarda aprovação.
+Os relatórios de 16 de dezembro descrevem a situação nessa data. Este ponto de situação cobre o código até `68d8546` e as correções de interface desta entrega. Este relatório regista a etapa 0. Ver [G1.1](G1.1.md) para a versão seguinte e [inventário](MODULOS.md) para os lotes ainda por aprovar.
 
 ## O que existe
 

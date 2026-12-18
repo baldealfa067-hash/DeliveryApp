@@ -20,16 +20,16 @@ const words={
 } as const;
 const invalidates=["restaurant-purchases","restaurant-ai-receipt-photos","restaurant-products","restaurant-inventory","restaurant-stock","restaurant-movements","menu-items","menu-para-manual","business","restaurant-monthly-spending","restaurant-recipe","restaurant-operations-finance","restaurant-station-finance","restaurant-supplier-payments"];
 
-export function RestaurantAiPurchaseReview({businessId,draft,language,photo}:{businessId:string;draft:Draft;language:AiLanguage;photo?:File|null}) {
+export function RestaurantAiPurchaseReview({businessId,draft,language,photo,onDiscard}:{onDiscard?:()=>void;businessId:string;draft:Draft;language:AiLanguage;photo?:File|null}) {
  const products=useCatalog(businessId),suppliers=useSuppliers(businessId);
  const a=words[language],l=(x:Parameters<typeof aiText>[1])=>aiText(language,x);
  if(products.isError||suppliers.isError)return <p role="alert">{a.load}</p>;
  if(!products.isSuccess||!suppliers.isSuccess)return <p role="status">{l("processing")}</p>;
- return <PurchaseForm businessId={businessId} draft={draft} language={language} photo={photo} products={products.data} suppliers={suppliers.data}/>;
+ return <PurchaseForm businessId={businessId} draft={draft} language={language} photo={photo} onDiscard={onDiscard} products={products.data} suppliers={suppliers.data}/>;
 }
 
-type Props={businessId:string;draft:Draft;language:AiLanguage;photo?:File|null;products:NonNullable<ReturnType<typeof useCatalog>["data"]>;suppliers:NonNullable<ReturnType<typeof useSuppliers>["data"]>};
-function PurchaseForm({businessId,draft,language,photo,products,suppliers}:Props){
+type Props={onDiscard?:()=>void;businessId:string;draft:Draft;language:AiLanguage;photo?:File|null;products:NonNullable<ReturnType<typeof useCatalog>["data"]>;suppliers:NonNullable<ReturnType<typeof useSuppliers>["data"]>};
+function PurchaseForm({businessId,draft,language,photo,products,suppliers,onDiscard}:Props){
  const q=useQueryClient(),a=words[language],l=(x:Parameters<typeof aiText>[1])=>aiText(language,x);
  const [review,setReview]=useState(()=>initialPurchaseReview(draft,products,suppliers));
  const [status,setStatus]=useState<"review"|"saving"|"uncertain"|"saved"|"discarded">("review");
@@ -51,17 +51,13 @@ function PurchaseForm({businessId,draft,language,photo,products,suppliers}:Props
    }
    try{
      if(!command.current)throw new Error("purchase_missing");
-     if(photo||newProducts.current.length){
-       const x=command.current;
-       if(!attachedCommand.current)attachedCommand.current={p_business_id:x.p_business_id,p_request_id:x.p_id,p_kind:"purchase",
-         p_date:x.p_date,p_method:x.p_method??"unpaid",p_amount:committedTotal.current,p_supplier_id:x.p_supplier_id,p_lines:x.p_lines,
-         ...(photo?{p_photo:await fileData(photo)}:{}),...(newProducts.current.length?{p_new_products:newProducts.current}:{})};
-       const response=await supabase.rpc("itudoo_ai_record_receipt",attachedCommand.current);
-       if(response.error||response.data?.status!=="saved"||response.data.id!==x.p_id||response.data.has_photo!==!!photo)throw new Error("purchase_unconfirmed");
-     }else{
-       const response=await supabase.rpc("record_restaurant_purchase",command.current);
-       if(response.error)throw response.error;
-     }
+     // Always use the existing receipt RPC so a text purchase has the same audit evidence.
+     const x=command.current;
+     if(!attachedCommand.current)attachedCommand.current={p_business_id:x.p_business_id,p_request_id:x.p_id,p_kind:"purchase",
+       p_date:x.p_date,p_method:x.p_method??"unpaid",p_amount:committedTotal.current,p_supplier_id:x.p_supplier_id,p_lines:x.p_lines,
+       ...(photo?{p_photo:await fileData(photo)}:{}),...(newProducts.current.length?{p_new_products:newProducts.current}:{})};
+     const response=await supabase.rpc("itudoo_ai_record_receipt",attachedCommand.current);
+     if(response.error||response.data?.status!=="saved"||response.data.id!==x.p_id||response.data.has_photo!==!!photo)throw new Error("purchase_unconfirmed");
      setStatus("saved");
      for(const key of invalidates)void q.invalidateQueries({queryKey:[key,businessId]});
    }catch{setStatus("uncertain");}finally{acknowledged.current=false;}
@@ -114,6 +110,6 @@ function PurchaseForm({businessId,draft,language,photo,products,suppliers}:Props
   {"total" in checks&&<strong>{l("total")}: {formatCFA(checks.total)} · {review.method==="unpaid"?a.debt:a.paid}</strong>}
   {status==="uncertain"&&<p role="alert">{a.retry}</p>}
   <Button type="submit" disabled={(!command.current&&"error" in checks)||status==="saving"}>{status==="saving"?l("processing"):a.button}</Button>
-  {status==="review"&&<Button type="button" variant="ghost" onClick={()=>setStatus("discarded")}>{a.cancel}</Button>}
+  {status==="review"&&<Button type="button" variant="ghost" onClick={()=>{onDiscard?.();setStatus("discarded")}}>{a.cancel}</Button>}
  </form>;
 }

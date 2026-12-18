@@ -11,7 +11,7 @@ const copy={
  fr:["Menu public · À confirmer","Actuel","Nouveau","Confirmer la modification","Annuler","Modification enregistrée dans le menu public.","L’article a changé ou n’est plus disponible. Demandez un nouvel aperçu.","Aucun article unique de ce nom dans le menu public.","Consultation du menu…","Aucune modification.","Si une promotion est active, ses règles déterminent le prix final.","Impossible de consulter le menu public."],
  en:["Public menu · Awaiting confirmation","Current","New","Confirm change","Discard","Change saved to the public menu.","The item changed or is unavailable. Request a new preview.","I couldn’t match one public menu item by that name.","Checking the menu…","No change.","If a promotion is active, its rules determine the final price.","I couldn’t look up the public menu."],
 } as const;
-export function RestaurantAiMenuReview({businessId,proposal,locale,onDismiss}:{businessId:string;proposal:MenuProposal;locale:AiLanguage;onDismiss:()=>void}) {
+export function RestaurantAiMenuReview({businessId,proposal,locale,onDismiss,requestId}:{requestId:string;businessId:string;proposal:MenuProposal;locale:AiLanguage;onDismiss:()=>void}) {
  const qc=useQueryClient(), t=copy[locale], inFlight=useRef(false);
  const [row,setRow]=useState<MenuItem|null>(null);
  const [status,setStatus]=useState<"loading"|"ready"|"unmatched"|"unavailable"|"saving"|"saved"|"stale">("loading");
@@ -41,7 +41,7 @@ export function RestaurantAiMenuReview({businessId,proposal,locale,onDismiss}:{b
    const update=isPrice?{price:proposal.price}:{name:proposal.name};
    const r=await supabase.from("menu_items").update(update).eq("business_id",businessId).eq("id",row.id)
     .eq("name",row.name).eq("price",row.price).eq("promotion_enabled",row.promotion_enabled)
-    .eq("promotion_percent",row.promotion_percent).select("id").maybeSingle();
+    .eq("promotion_percent",row.promotion_percent).select("id").setHeader("X-Client-Info","itudoo-menu/"+requestId).maybeSingle();
    if(r.error||!r.data)setStatus("stale");
    else{setStatus("saved");void qc.invalidateQueries();}
   }catch{setStatus("stale");}finally{inFlight.current=false;}
