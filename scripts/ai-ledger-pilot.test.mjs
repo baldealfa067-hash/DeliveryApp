@@ -374,3 +374,19 @@ test("outro negócio nem chega às ferramentas ou ao fornecedor, mesmo com o pil
  }
  assert.equal(t.calls.length,0);
 });
+
+test("a rota antiga só valida o dono e nunca pede relatórios ou chama narrador externo",async()=>{
+ const {legacyExplanation}=await import("../supabase/functions/itudoo-ai-explain/index.ts");
+ const calls=[];
+ const run=(businessId,allowed)=>legacyExplanation(new Request("https://local.test",{method:"POST",headers:{Authorization:"Bearer test"},body:JSON.stringify({businessId})}),
+  k=>({SUPABASE_URL:"https://db.test",SUPABASE_ANON_KEY:"anon"})[k],async(url,init)=>{
+   calls.push(url);
+   assert.equal(init.headers.Authorization,"Bearer test");
+   return new Response(null,{status:allowed?204:403});
+  });
+ assert.equal((await run(another,true)).status,403);
+ assert.equal(calls.length,0);
+ assert.equal((await run(id,false)).status,403);
+ assert.equal(await (await run(id,true)).json(),null);
+ assert.deepEqual(calls,Array(2).fill("https://db.test/rest/v1/rpc/itudoo_ai_require_access"));
+});

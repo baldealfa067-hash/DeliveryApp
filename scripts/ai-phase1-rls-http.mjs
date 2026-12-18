@@ -91,6 +91,25 @@ try{
   deny(await rpc(u,"itudoo_ai_start_whatsapp_pairing",{p_business_id:bid}),"pairing denied");
   deny(await rpc(u,"itudoo_ai_reserve_explanation",{p_business_id:bid}),"narration denied");
  }
+ // Exercise the Edge handler against actual local Auth and PostgREST. The
+ // provider is deliberately unreachable. Test keys are never used externally.
+ const {createHandler}=await import("../supabase/functions/itudoo-ai-ledger/index.ts");
+ let external=0;
+ const handler=createHandler(k=>({SUPABASE_URL:api.origin,SUPABASE_ANON_KEY:AI_RLS_ANON_KEY,
+  ITUDOO_OPENAI_API_KEY:"synthetic-not-a-real-key",ITUDOO_AI_PHASE1_ENABLED:"on"})[k],
+  (url,init)=>{
+   if(new URL(url).origin!==api.origin){external++;throw Error("offline");}
+   return fetch(url,{...init,redirect:"error"});
+  });
+ const runEdge=(user,businessId,action)=>handler(new Request(api.origin+"/probe",{
+  method:"POST",headers:{Authorization:"Bearer "+user.token},body:JSON.stringify({businessId,action})}));
+ assert.equal((await (await runEdge(a,A,"status")).json()).enabled,true);
+ for(const [user,business] of [[b,B],[b,A],[c,A],[m,A]]){
+  const status=await runEdge(user,business,"status");
+  assert.ok(status.status===403||(await status.json()).enabled===false);
+  for(const action of ["phase1_plan","realtime","sales_export","voice_report"])assert.equal((await runEdge(user,business,action)).status,403);
+ }
+ assert.equal(external,0);
  const methods=JSON.parse(sql(`SELECT json_agg(json_build_object('name',proname,'params',proargnames[1:pronargs]))
   FROM pg_proc WHERE pronamespace='public'::regnamespace AND left(proname,10)='itudoo_ai_'
    AND has_function_privilege('authenticated',oid,'execute');`));

@@ -3,7 +3,7 @@ root=pathlib.Path(sys.argv[1])/'supabase/migrations'
 r=lambda file:(root/file).read_text()
 print("""
 CREATE TABLE public.profiles(id uuid PRIMARY KEY,user_id uuid REFERENCES auth.users(id) ON DELETE CASCADE,name text,category text,phone text,location text,profile_type text);
-CREATE FUNCTION public.is_business_owner(uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$select exists (select 1 from public.profiles p where p.id=$1 and p.user_id=auth.uid())$$;
+CREATE FUNCTION public.is_business_owner(p_business_id uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$select exists (select 1 from public.profiles p where p.id=$1 and p.user_id=auth.uid())$$;
 CREATE FUNCTION public.has_role(uuid,text) RETURNS boolean LANGUAGE sql STABLE AS $$select false$$;
 CREATE TABLE public.menu_items(id uuid PRIMARY KEY,business_id uuid,name text,stock_qty integer,track_stock boolean,price numeric);
 ALTER TABLE public.menu_items ENABLE ROW LEVEL SECURITY;
