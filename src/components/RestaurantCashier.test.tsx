@@ -13,7 +13,7 @@ vi.mock("@/components/RestaurantCashierSessions", () => ({ RestaurantCashierSess
 vi.mock("@/components/RestaurantSalesDay", () => ({ RestaurantSalesDay: () => null }));
 vi.mock("@/components/RestaurantCashierQueue", () => ({ RestaurantCashierHistory: () => null }));
 vi.mock("react-i18next", () => ({ useTranslation: () => ({
-  t: (key: string, params?: { defaultValue?: string; method?: string }) => params?.defaultValue ?? params?.method ?? (key === "cashierOpening.dailyCount" ? "Contagem diária" : key),
+  t: (key: string, params?: { defaultValue?: string; method?: string }) => params?.defaultValue ?? params?.method ?? (key === "cashierOpening.dailyCount" ? "Contagem diária" : key === "cashierOpening.confirmDailyCount" ? "Confirmar contagem do dia" : key),
 }) }));
 
 const akHouse = "68acd885-2cde-44c9-b174-2525a9091b7d";
@@ -23,7 +23,7 @@ function setup(businessId = akHouse) {
     data: { sale_count: 8, cash: 72000, orange: 0, counted_cash: null, counted_orange: null,
       expected_cash: null, expected_orange: null, expected_sales: null },
     error: null,
-  }) } : Promise.resolve({ error: null }));
+  }) } : Promise.resolve({ data: name === "get_ak_house_cashier_daily_closure" ? [] : null, error: null }));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={client}>
     <RestaurantCashier businessId={businessId} businessName="Teste" userId="operator-test" />
@@ -78,12 +78,12 @@ describe("Contagem diária da caixa em modo por turno", () => {
     expect(screen.queryByRole("button", { name: "Confirmar contagem do dia" })).not.toBeInTheDocument();
   });
 
-  it("deixa o histórico em modo de leitura", async () => {
+  it("selecionar a data antiga não grava nem fecha automaticamente", async () => {
     setup();
     await screen.findByRole("button", { name: "Confirmar contagem do dia" });
     fireEvent.change(screen.getByLabelText("cashier.day"), { target: { value: "2026-12-15" } });
-    expect(await screen.findByLabelText("cashier.cash")).toBeDisabled();
+    expect(await screen.findByLabelText("cashier.cash")).toBeEnabled();
     expect(screen.queryByRole("button", { name: "Confirmar contagem do dia" })).not.toBeInTheDocument();
-    expect(rpc.mock.calls.every(([name]) => name === "get_restaurant_cashier_day")).toBe(true);
+    expect(rpc.mock.calls.every(([name]) => ["get_restaurant_cashier_day", "get_ak_house_cashier_daily_closure"].includes(name))).toBe(true);
   });
 });
