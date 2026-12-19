@@ -1,3 +1,5 @@
+import SendPage from "./SendPage";
+import { useFleetPickupRuns } from "@/hooks/useFleetPickup";
 import { FleetRoutePrices } from "@/components/FleetRoutePrices";
 import { DeliveryNeighborhoodCoverage } from "@/components/DeliveryNeighborhoodCoverage";
 import { PasswordInput } from "@/components/ui/password-input";
@@ -65,9 +67,11 @@ const FleetDashboard = () => {
   const [signingOut, setSigningOut] = useState(false);
   const { data: financas } = useFleetFinancials();
   const { data: metrics, isLoading } = useFleetMetrics();
+  const fleetRuns=useFleetPickupRuns(metrics?.fleet_id);
   const { data: drivers = [] } = useFleetDrivers();
 
   const addDriver = useAddDriver();
+  const [newDelivery, setNewDelivery] = useState(false);
   const [phone, setPhone] = useState("");
   const [name, setName] = useState("");
   const [driverPin, setDriverPin] = useState("");
@@ -161,6 +165,7 @@ const FleetDashboard = () => {
     );
   }
 
+  if(newDelivery) return <SendPage fleet={{id:metrics.fleet_id,name:metrics.fleet_name}} onReturn={()=>setNewDelivery(false)}/>;
   return (
     <div className="max-w-2xl mx-auto p-4 space-y-4 pb-24">
       <div className="flex items-center gap-3">
@@ -172,6 +177,15 @@ const FleetDashboard = () => {
         {logoutButton}
       </div>
 
+      <Button className="gap-2" onClick={()=>setNewDelivery(true)}><Plus className="size-4"/>{t("fleetDashboard.newDelivery","Nova entrega")}</Button>
+      {!!fleetRuns.data?.length&&<Card><CardContent className="p-4 space-y-2">
+        <h2 className="font-semibold">{t("fleetDashboard.opsRuns","Corridas de recolha")}</h2>
+        <ul className="space-y-2">{fleetRuns.data.map(r=><li key={r.id} className="rounded-lg border p-2 text-sm">
+          <p>#{r.order_number} · {r.pickup} → {r.destination}</p>
+          <p>{r.status==="pendente"?t("orderStatus.aguardando_motorista"):t(`orderStatus.${r.status}`,r.status)}
+            {r.driver_name? ` · ${r.driver_name}` : ""} · {formatCFA(r.fee)}</p>
+        </li>)}</ul>
+      </CardContent></Card>}
       <DeliveryContactImageUpload kind="fleet" id={metrics.fleet_id} />
 
       <div className="grid grid-cols-2 gap-3">

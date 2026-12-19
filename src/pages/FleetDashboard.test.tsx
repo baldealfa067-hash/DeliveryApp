@@ -1,3 +1,4 @@
+vi.mock("@/hooks/useFleetPickup", () => ({useFleetPickupRuns:() => ({data:[]})}));
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { expect, it, vi } from "vitest";

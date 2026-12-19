@@ -36,6 +36,7 @@ const Models = lazy(() => import("./pages/Models"));
 const Profile = lazy(() => import("./pages/Profile"));
 const MyOrdersPage = lazy(() => import("./pages/MyOrdersPage"));
 const SendPage = lazy(() => import("./pages/SendPage"));
+const FleetPickupClaimPage=lazy(()=>import("./pages/FleetPickupClaimPage"));
 const OrderTrackingPage = lazy(() => import("./pages/OrderTrackingPage"));
 const MyAppointmentsPage = lazy(() => import("./pages/MyAppointmentsPage"));
 const DriverDashboard = lazy(() => import("./pages/DriverDashboard"));
@@ -137,6 +138,7 @@ const App = () => (
                     de cliente porque criar um envio exige sessao; o ecra
                     redirecciona para o login se nao houver. */}
                 <Route path="/enviar" element={<SendPage />} />
+                <Route path="/acompanhar-entrega" element={<FleetPickupClaimPage />} />
                 <Route path="/pedido/:id" element={<OrderTrackingPage />} />
                 <Route path="/meus-agendamentos" element={<MyAppointmentsPage />} />
                 <Route path="/perfil" element={<Profile />} />

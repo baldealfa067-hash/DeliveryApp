@@ -15,6 +15,11 @@ vi.mock("@/hooks/useGeolocation", () => {
   const detect = vi.fn();
   return { useGeolocation: () => ({ detect, position: { lat: 11.85, lng: -15.58 } }) };
 });
+vi.mock("@/hooks/useFleetPickup", () => ({
+  useFleetPickupPilot: () => ({ data: null }),
+  useFleetPickupPrice: () => ({ data: null }),
+  useCreateFleetPickupOrder: () => ({ mutate: vi.fn(), isPending: false }),
+}));
 vi.mock("@/hooks/useSendOrder", () => ({
   useDeliveryPrice: () => ({ data: { preco: 1000, fleet_name: "Frota" } }),
   useCreateSendOrder: () => ({ mutate: submit, isPending: false }),

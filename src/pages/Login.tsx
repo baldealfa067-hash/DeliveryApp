@@ -1,3 +1,4 @@
+import {pendingFleetClaim} from "@/lib/fleetPickupClaim";
 import { PasswordInput } from "@/components/ui/password-input";
 import { isRestaurantStaffPin, RESTAURANT_STAFF_PIN_LENGTH, restaurantStaffCredentials, restaurantStaffPhone } from "@/lib/restaurantStaffAuth";
 import { LoadError } from "@/components/LoadError";
@@ -73,6 +74,10 @@ const Login = () => {
       return;
     }
 
+    if(searchParams.get("voltar")==="entrega"&&pendingFleetClaim()){
+      navigate("/acompanhar-entrega",{replace:true});
+      return;
+    }
     let active = true;
     void getPostLoginDestination(user.id, roles).then((destination) => {
       if (active) navigate(destination, { replace: true });

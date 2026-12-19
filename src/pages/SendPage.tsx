@@ -1,6 +1,6 @@
 import { DeliveryQuoteStatus } from "@/components/DeliveryQuoteStatus";
 import { deliveryQuoteExpired } from "@/hooks/useDeliveryTariff";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -20,6 +20,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useBairros } from "@/hooks/useBairros";
 import { useGeolocation, type GeoPosition } from "@/hooks/useGeolocation";
 import { useDeliveryPrice, useCreateSendOrder, type TipoEnvio } from "@/hooks/useSendOrder";
+import { useFleetPickupPilot, useFleetPickupPrice, useCreateFleetPickupOrder, type FleetPickupPilot } from "@/hooks/useFleetPickup";
 import { formatCustomerPrice } from "@/lib/format";
 
 const DeliveryLocationMap = lazy(() => import("@/components/DeliveryLocationMap"));
@@ -45,13 +46,21 @@ const TIPOS: { valor: TipoEnvio; chave: string; icone: typeof FileText }[] = [
   { valor: "outro", chave: "sendPage.typeOther", icone: PackageOpen },
 ];
 
-const SendPage = () => {
+const SendPage = ({ fleet, onReturn }: {fleet?: FleetPickupPilot; onReturn?:()=>void} = {}) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { user, loading } = useAuth();
   const { data: bairros = [] } = useBairros();
   const geo = useGeolocation();
   const criar = useCreateSendOrder();
+  const criarRecolha = useCreateFleetPickupOrder();
+  const piloto = useFleetPickupPilot(fleet ? undefined : user?.id);
+  const tokenRequest = useRef<string>();
+  const [createdManual,setCreatedManual]=useState<{order:number;link:string|null}>();
+  const [recolherComida, setRecolherComida] = useState(!!fleet);
+  const [restauranteRecolha, setRestauranteRecolha] = useState("");
+  const frotaRecolha = recolherComida ? (fleet ?? piloto.data) : null;
+  const aEnviar = criar.isPending || criarRecolha.isPending;
 
   const [tipo, setTipo] = useState<TipoEnvio>("documento");
   const [descricao, setDescricao] = useState("");
@@ -75,7 +84,7 @@ const SendPage = () => {
 
   // Preenche nome e telefone do perfil, para não os pedir outra vez.
   useEffect(() => {
-    if (!user?.id) return;
+    if (!user?.id || fleet) return;
     void (async () => {
       const { data } = await supabase
         .from("profiles").select("name, phone").eq("user_id", user.id).maybeSingle();
@@ -83,25 +92,28 @@ const SendPage = () => {
       if (data?.phone && !telefone) setTelefone(data.phone);
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id]);
+  }, [user?.id, fleet]);
 
-  const pontoRecolha = recolhaPonto ?? geo.position;
-  const pricing = useDeliveryPrice(destinoBairro || null, { pickup: pontoRecolha, destination: destinoPonto });
-  const { data: preco, isLoading: aCarregarPreco } = pricing;
+  const pontoRecolha = recolherComida ? recolhaPonto : (recolhaPonto ?? geo.position);
+  const pricing = useDeliveryPrice(recolherComida ? null : (destinoBairro || null), { pickup: pontoRecolha, destination: destinoPonto });
+  const precoFrota = useFleetPickupPrice(frotaRecolha, recolhaBairro, destinoBairro);
+  const preco = recolherComida ? precoFrota.data : pricing.data;
+  const aCarregarPreco = recolherComida ? precoFrota.isFetching : pricing.isLoading;
+  const erroPreco = recolherComida ? precoFrota.isError : pricing.isError;
   const podeEnviar = Boolean(recolhaBairro && destinoBairro && telefone.trim() && preco
-    && pontoRecolha && destinoPonto && !pricing.isError && !pricing.priceChanged);
+    && pontoRecolha && destinoPonto && !erroPreco && !pricing.priceChanged
+    && (!recolherComida || !!(frotaRecolha && restauranteRecolha.trim().length >= 2 && !aCarregarPreco)));
 
   const submeter = () => {
-    if (!podeEnviar || criar.isPending) return;
-    if (deliveryQuoteExpired(preco)) {
+    if (!podeEnviar || aEnviar) return;
+    if (!recolherComida && deliveryQuoteExpired(pricing.data)) {
       void pricing.refetch();
       toast.info(t("deliveryTariff.checkPrice"));
       return;
     }
-    criar.mutate(
-      {
+    const envio = {
         tipo, descricao,
-        deliveryQuoteId: preco?.quoteId,
+        deliveryQuoteId: recolherComida ? undefined : pricing.data?.quoteId,
         recolhaMorada: [recolhaBairro, recolhaReferencia.trim()].filter(Boolean).join(" - "),
         recolhaBairro,
         recolhaVoz,
@@ -114,15 +126,25 @@ const SendPage = () => {
         destinoLng: destinoPonto?.lng ?? null,
         nome: nome.trim() || t("sendPage.defaultName"),
         telefone: telefone.trim(),
-      },
-      {
+      };
+    const callbacks = {
         // A confirmação é o OrderPlacedDialog, já no ecrã do envio.
-        onSuccess: (r) => navigate(`/pedido/${r.order_id}`, {
-          state: { criado: true, repetido: !!r.repetido } satisfies AcabadoDeCriar,
-        }),
-        onError: (e) => toast.error(e.message),
-      },
-    );
+        onSuccess: (r: {order_id:string;order_number:number;repetido:boolean;tracking_token?:string}) => {
+          if (fleet) {
+            setCreatedManual({order:r.order_number,link:r.tracking_token?`${window.location.origin}/acompanhar-entrega#${r.tracking_token}`:null});
+            tokenRequest.current=undefined;
+          } else navigate(`/pedido/${r.order_id}`, {
+            state: { criado: true, repetido: !!r.repetido } satisfies AcabadoDeCriar,
+          });
+        },
+        onError: (e: Error) => { toast.error(e.message); if (recolherComida) void precoFrota.refetch(); },
+    };
+    if (recolherComida && frotaRecolha && preco) {
+      if(fleet&&!tokenRequest.current)tokenRequest.current=crypto.randomUUID();
+      criarRecolha.mutate({ ...envio, requestKey:fleet?tokenRequest.current:undefined, fleetId: frotaRecolha.id, expectedPrice: preco.preco, restaurant: restauranteRecolha.trim() }, callbacks);
+    } else if (!recolherComida) {
+      criar.mutate(envio, callbacks);
+    }
   };
 
   if (loading) {
@@ -131,14 +153,23 @@ const SendPage = () => {
     </div>;
   }
 
+  if(createdManual) return <Card><CardContent className="p-4 space-y-3">
+      <h2 className="font-semibold">Entrega #{createdManual.order} registada</h2>
+      <p className="text-sm text-muted-foreground">A corrida entrou na fila da tua frota.</p>
+      {createdManual.link&&<label className="block text-sm">Link privado para o cliente
+        <Input readOnly value={createdManual.link} onFocus={(e)=>e.currentTarget.select()}/>
+      </label>}
+      <Button type="button" onClick={()=>onReturn?.()}>Voltar ao painel</Button>
+    </CardContent></Card>;
+
   return (
     <div className="max-w-lg mx-auto px-4 pt-6 pb-8 space-y-4">
       <div className="flex items-center gap-2">
-        <Button variant="ghost" size="icon" onClick={() => navigate(-1)} aria-label={t("common.back")}>
+        <Button variant="ghost" size="icon" onClick={() => fleet?onReturn?.():navigate(-1)} aria-label={t("common.back")}>
           <ArrowLeft className="h-5 w-5" />
         </Button>
         <div>
-          <h1 className="text-xl font-bold">{t("sendPage.title")}</h1>
+          <h1 className="text-xl font-bold">{fleet?t("fleetDashboard.newDelivery","Nova entrega"):t("sendPage.title")}</h1>
           <p className="text-xs text-muted-foreground">{t("sendPage.subtitle")}</p>
         </div>
       </div>
@@ -146,15 +177,20 @@ const SendPage = () => {
       {/* 1. O quê */}
       <Card><CardContent className="p-4 space-y-3">
         <Label>{t("sendPage.whatToSend")}</Label>
-        <div className="grid grid-cols-3 gap-2">
+        {!fleet&&<div className="grid grid-cols-3 gap-2">
           {TIPOS.map(({ valor, chave, icone: Icone }) => (
-            <Button key={valor} type="button" variant={tipo === valor ? "default" : "outline"}
-              className="h-16 flex-col gap-1" onClick={() => setTipo(valor)}>
+            <Button key={valor} type="button" variant={!recolherComida && tipo === valor ? "default" : "outline"}
+              className="h-16 flex-col gap-1" onClick={() => { setRecolherComida(false); setTipo(valor); }}>
               <Icone className="h-5 w-5" />
               <span className="text-xs">{t(chave)}</span>
             </Button>
           ))}
-        </div>
+        </div>}
+        {!fleet&&piloto.data && <Button type="button" className="w-full" variant={recolherComida ? "default" : "outline"}
+          onClick={() => setRecolherComida(true)}>{t("sendPage.pickupFood", "Recolher comida")}</Button>}
+        {recolherComida && <label className="block text-sm font-medium">{t("sendPage.externalRestaurant", "Nome do restaurante")}
+          <Input required maxLength={150} value={restauranteRecolha} onChange={(e) => setRestauranteRecolha(e.target.value)} />
+        </label>}
         <Textarea placeholder={t("sendPage.describePlaceholder")}
           value={descricao} onChange={(e) => setDescricao(e.target.value)} className="min-h-16" />
       </CardContent></Card>
@@ -196,11 +232,11 @@ const SendPage = () => {
             </div>
           )}
         </div>
-        <VoiceRecorderField
+        {!fleet&&<VoiceRecorderField
           titulo={t("sendPage.pickupVoiceTitle")}
           ajuda={t("sendPage.pickupVoiceHelp")}
           valor={recolhaVoz} aoMudar={setRecolhaVoz} pasta="envios/recolha"
-        />
+        />}
       </CardContent></Card>
 
       {/* 3. Para onde — é este bairro que decide o preço */}
@@ -240,11 +276,11 @@ const SendPage = () => {
             </div>
           )}
         </div>
-        <VoiceRecorderField
+        {!fleet&&<VoiceRecorderField
           titulo={t("sendPage.dropVoiceTitle")}
           ajuda={t("sendPage.dropVoiceHelp")}
           valor={destinoVoz} aoMudar={setDestinoVoz} pasta="envios/entrega"
-        />
+        />}
       </CardContent></Card>
 
       {/* 4. Contacto */}
@@ -262,11 +298,15 @@ const SendPage = () => {
         <CardContent className="p-4">
           {!destinoBairro ? (
             <p className="text-sm text-muted-foreground">{t("sendPage.pickBairroToSeePrice")}</p>
+          ) : recolherComida && erroPreco ? (
+            <p role="alert" className="text-sm text-destructive">{t("sendPage.priceUnavailable", "Não foi possível consultar o preço.")}</p>
+          ) : recolherComida && !recolhaBairro ? (
+            <p className="text-sm text-muted-foreground">{t("sendPage.pickupBairro")}</p>
           ) : pricing.isError ? (
             <DeliveryQuoteStatus pricing={pricing} />
-          ) : pricing.byRoad && !pricing.canQuote ? (
+          ) : !recolherComida && pricing.byRoad && !pricing.canQuote ? (
             <p className="text-sm text-muted-foreground">{t("sendPage.mapPointsRequired")}</p>
-          ) : aCarregarPreco || pricing.tariffPending ? (
+          ) : aCarregarPreco || (!recolherComida && pricing.tariffPending) ? (
             <p className="text-sm text-muted-foreground">{t("sendPage.loadingPrice")}</p>
           ) : preco ? (
             <>
@@ -277,11 +317,11 @@ const SendPage = () => {
               {preco.fleet_name && <p className="text-xs text-muted-foreground mt-1">
                 {t("sendPage.byFleet", { fleet: preco.fleet_name })}
               </p>}
-              <DeliveryQuoteStatus pricing={pricing} />
+              {!recolherComida && <DeliveryQuoteStatus pricing={pricing} />}
             </>
           ) : (
             <p className="text-sm text-destructive">
-              {t("sendPage.noFleet", { bairro: destinoBairro })}
+              {recolherComida ? t("sendPage.routeNeedsQuote", "Este trajeto ainda não tem preço. Pede uma cotação à frota.") : t("sendPage.noFleet", { bairro: destinoBairro })}
             </p>
           )}
         </CardContent>
@@ -290,9 +330,9 @@ const SendPage = () => {
       {(!pontoRecolha || !destinoPonto) && (
         <p className="text-sm text-muted-foreground">{t("sendPage.mapPointsRequired")}</p>
       )}
-      <Button className="w-full h-14 text-base" disabled={!podeEnviar || criar.isPending}
+      <Button className="w-full h-14 text-base" disabled={!podeEnviar || aEnviar}
         onClick={submeter}>
-        {criar.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+        {aEnviar && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
         {preco ? t("sendPage.confirmWithPrice", { price: formatCustomerPrice(preco.preco) }) : t("sendPage.confirm")}
       </Button>
     </div>
