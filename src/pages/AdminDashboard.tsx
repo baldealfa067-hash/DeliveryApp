@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 20369)
-Total output lines: 1546
-
 import { FleetOpsPilotAdmin } from "@/components/FleetOpsPilotAdmin";
 import { AdminItudooAi } from "@/components/AdminItudooAi";
 import { AdminOrderIntegrations } from "@/components/AdminOrderIntegrations";
@@ -817,7 +814,38 @@ const AdminDashboard = () => {
           <div className="px-4 py-2 flex items-center justify-between">
             {/* /inicio e nao "/": a raiz devolve contas de trabalho ao seu
                 painel, e um admin que tambem seja motorista era atirado de
-      …369 tokens truncated…          {menu === "overview" && (
+                volta para /painel-motorista sem forma de sair. */}
+            <Link to="/inicio" className="flex items-center gap-2">
+              <img src={logo} alt="iTudoo" className="h-7 w-auto" />
+            </Link>
+            <div className="flex items-center gap-2">
+              <Link to="/inicio">
+                <Button variant="outline" size="sm" className="gap-1">
+                  <ArrowLeft className="h-4 w-4" /> {t("common.viewSite")}
+                </Button>
+              </Link>
+              <LanguageSelector />
+              <Badge variant="secondary">{t("admin.admin")}</Badge>
+              <Button variant="ghost" size="icon" onClick={() => signOut().then(() => navigate("/"))}>
+                <LogOut className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+          {navList(true)}
+        </header>
+        <header className="hidden md:flex border-b px-6 py-3 items-center justify-between">
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Link to="/inicio" className="hover:text-foreground inline-flex items-center gap-1">
+              {t("common.home")}
+            </Link>
+            <ChevronRight className="h-3.5 w-3.5" />
+            <span className="text-foreground font-medium">{menuItems.find((m) => m.key === menu)?.label}</span>
+          </div>
+          <LanguageSelector />
+        </header>
+
+        <main className="flex-1 p-4 md:p-6 w-full max-w-5xl">
+          {menu === "overview" && (
             <div className="flex flex-col gap-4">
               <h1 className="text-2xl font-bold">{t("admin.overview")}</h1>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
